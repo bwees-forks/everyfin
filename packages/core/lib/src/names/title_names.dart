@@ -192,8 +192,9 @@ class TitleNames {
     var next = namesLife;
     try {
       await _recall();
-      await _untilFree();
-      await _load(limit);
+      if (await _untilFree(limit)) {
+        await _load(limit);
+      }
     } on Exception catch (error, stack) {
       _logger.error('Could not get the names of the titles', error, stack);
       next = namesInterval;
@@ -222,10 +223,13 @@ class TitleNames {
     }
   }
 
-  Future<void> _untilFree() async {
-    while (_isBusy() && !_isWanted && _stop != null) {
+  /// Somebody who is about to search has nothing else going on, so that changes nothing here. Returns whether anybody
+  /// still wants what goes by this [limit].
+  Future<bool> _untilFree(String limit) async {
+    while (_isBusy() && _stop != null) {
       await Future<void>.delayed(namesPause);
     }
+    return _stop != null && _limit == limit;
   }
 
   Future<void> _load(String limit) async {
@@ -238,7 +242,7 @@ class TitleNames {
 
     _isChanged = false;
     final views = (await _client.userView.getUserViews(includeHidden: true)).items;
-    _isFlooded = !isOld && !await _addNew(known, views, at: at);
+    _isFlooded = !isOld && !await _addNew(known, views, limit: limit, at: at);
     if (isOld || _isFlooded) {
       await _loadAll(views, limit: limit, at: at);
     }
@@ -250,8 +254,7 @@ class TitleNames {
       builder.beginList();
       await for (final items in _pagesOf(view)) {
         await _read(items, view, into: builder);
-        await _untilFree();
-        if (_stop == null || _limit != limit) {
+        if (!await _untilFree(limit)) {
           return;
         }
 
@@ -265,7 +268,7 @@ class TitleNames {
   }
 
   /// Returns false when so much is new that all of it has to come again.
-  Future<bool> _addNew(NameIndex old, List<BaseItemDto> views, {required DateTime at}) async {
+  Future<bool> _addNew(NameIndex old, List<BaseItemDto> views, {required String limit, required DateTime at}) async {
     final since = _checkedAt!.subtract(namesOverlap);
     final builder = NameIndexBuilder(old)..beginList();
     final ids = <String>{};
@@ -277,6 +280,9 @@ class TitleNames {
 
       await _read(items, view, into: builder);
       ids.addAll(items.map((item) => item.id!));
+      if (!await _untilFree(limit)) {
+        return true;
+      }
     }
     _checkedAt = at;
     if (ids.isNotEmpty) {

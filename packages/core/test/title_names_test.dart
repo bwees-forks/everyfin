@@ -54,6 +54,9 @@ class _Context {
   bool isKnown = true;
   bool isBusy = false;
 
+  /// Whether a video begins while the server is asked for titles.
+  bool hasVideoSoon = false;
+
   late final server = FakeServer({
     'GET /Users/Me': () => {'Id': 'u1', 'Name': 'Someone', 'Policy': policy},
     'GET /DisplayPreferences/usersettings': <String, Object?>{},
@@ -62,6 +65,7 @@ class _Context {
       'Items': [_newItem(201, 'Kanal 5', type: 'TvChannel')],
     },
     'GET /Items': (ApiRequest request) {
+      isBusy = isBusy || hasVideoSoon;
       final query = request.uri.queryParameters;
       final from = query.containsKey('minDateLastSaved') ? fresh : items;
       final found = from[query['parentId']] ?? const [];
@@ -183,6 +187,39 @@ void main() {
     await ctx.want();
 
     expect(ctx.find('heat'), ['Heat']);
+  });
+
+  test('waits for a video also when somebody was about to search', () async {
+    final ctx = _Context(films: [for (var i = 0; i < namesPerRequest + 3; i++) 'Film $i'].join(','));
+    await ctx.start();
+    ctx.hasVideoSoon = true;
+    await ctx.want();
+    await ctx.pass(namesPause * 3);
+    expect(ctx.asked, hasLength(1));
+
+    ctx.isBusy = ctx.hasVideoSoon = false;
+    await ctx.pass(namesPause);
+    await ctx.until(() => ctx.sut.index != null);
+    expect(ctx.find('film ${namesPerRequest + 2}'), hasLength(1));
+  });
+
+  test('waits between two libraries when a video begins while it asks what is new', () async {
+    final ctx = _Context();
+    await ctx.begin();
+    final asked = ctx.asked.length;
+    ctx
+      ..hasVideoSoon = true
+      ..fresh = {
+        'films': [_newItem(3, 'Hereafter')],
+      };
+    ctx.timers.run(ctx.sut.noteChange);
+    await ctx.pass(namesDelay);
+    await ctx.pass(namesPause);
+    expect(ctx.asked, hasLength(asked + 1));
+
+    ctx.isBusy = ctx.hasVideoSoon = false;
+    await ctx.pass(namesPause);
+    expect(ctx.find('here'), ['Hereafter']);
   });
 
   test('has the names of the last time at once, and asks only for what is new', () async {
