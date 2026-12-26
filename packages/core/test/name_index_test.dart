@@ -117,6 +117,20 @@ void main() {
       expect(find(sut, 'dark', libraryId: 'music'), isEmpty);
     });
 
+    test('has a title once that is in several libraries', () {
+      final sut =
+          (NameIndexBuilder()
+                ..beginList()
+                ..add(newTitle(1, 'Dark', libraryId: 'films'))
+                ..beginList()
+                ..add(newTitle(1, 'Dark', libraryId: 'classics'))
+                ..add(newTitle(2, 'Dark Matter', libraryId: 'classics')))
+              .build();
+      expect(find(sut, 'dark'), ['Dark', 'Dark Matter']);
+      expect(find(sut, 'dark', libraryId: 'films'), ['Dark']);
+      expect(find(sut, 'dark', libraryId: 'classics'), ['Dark', 'Dark Matter']);
+    });
+
     test('has no more than asked for', () {
       final sut = newIndex([for (var i = 0; i < 50; i++) 'Dark $i']);
       expect(sut.find('dark', most: 6).hits, hasLength(6));

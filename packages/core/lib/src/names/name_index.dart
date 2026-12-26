@@ -157,6 +157,7 @@ class NameIndex {
   /// Where each title is in [_titles].
   final ByteData _places;
   final Uint8List _titles;
+  late final _titleData = ByteData.sublistView(_titles);
 
   int get length => _places.lengthInBytes ~/ _intSize;
 
@@ -211,13 +212,13 @@ class NameIndex {
       for (final id in ids)
         if (_bytesOf(id) case final Uint8List bytes) ByteData.sublistView(bytes).getUint32(0),
     };
-    final data = ByteData.sublistView(_titles);
     return _first = starts.isEmpty
         ? const {}
         : {
             for (var entry = 0; entry < length; entry++)
               // To write down every ID would take much longer.
-              if (_placeOf(entry) case final at when starts.contains(data.getUint32(at)) && ids.contains(_idAt(at)))
+              if (_placeOf(entry) case final at
+                  when starts.contains(_titleData.getUint32(at)) && ids.contains(_idAt(at)))
                 entry,
           };
   }
@@ -242,8 +243,10 @@ class NameIndex {
     var entry = 0;
     var best = _Rank.none;
     late _Match match;
+    // Libraries can share a folder, and then they have the same titles.
+    final found = <int>{};
     void note() {
-      if (best != _Rank.none && ranks[best].length < most) {
+      if (best != _Rank.none && ranks[best].length < most && found.add(_shortIdAt(match.entry))) {
         ranks[best].add(match);
       }
       best = _Rank.none;
@@ -286,6 +289,9 @@ class NameIndex {
       },
     );
   }
+
+  /// Half of the ID, which no two titles share.
+  int _shortIdAt(int entry) => _titleData.getUint64(_placeOf(entry) + _idSize ~/ 2);
 
   int _libraryOf(int entry) => _titles[_placeOf(entry) + _idSize + 1];
 
