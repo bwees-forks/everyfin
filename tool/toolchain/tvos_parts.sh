@@ -17,17 +17,32 @@ if [ "$(cat "$FLUTTER_TVOS_ROOT/bin/internal/flutter.version")" != "$flutter_com
 fi
 ln -sfn "$OFFICIAL_FLUTTER_ROOT" "$FLUTTER_TVOS_ROOT/flutter"
 
-# It takes the engine from this folder before it fetches any.
+# It takes the engine from the folder "artifacts" beside it before it fetches any. That may be somebody else's, who keeps all
+# that was in there. An engine that is not whole goes too: the next time the tool would fetch one itself, and check nothing.
+engine=$FLUTTER_TVOS_ROOT/engine_artifacts
 downloads=$(dirname "$FLUTTER_TVOS_ROOT")/artifacts
-if [ ! -d "$FLUTTER_TVOS_ROOT/engine_artifacts" ]; then
-  release=https://github.com/fluttertv/engine-artifacts/releases/download/$(cat "$FLUTTER_TVOS_ROOT/bin/internal/engine.version")
+fetched=()
+tidy() {
+  local code=$? file
+  # The bash of a Mac takes an empty list for one that was never set.
+  for file in ${fetched[@]+"${fetched[@]}"}; do rm -f "$file"; done
+  [ -z "$is_ours" ] || rmdir "$downloads" || true
+  [ "$code" = 0 ] || rm -rf "$engine"
+}
+if [ ! -d "$engine" ]; then
+  is_ours=$([ -d "$downloads" ] || echo yes)
+  trap tidy EXIT
   mkdir -p "$downloads"
+  release=https://github.com/fluttertv/engine-artifacts/releases/download/$(cat "$FLUTTER_TVOS_ROOT/bin/internal/engine.version")
   while read -r _ name sum; do
-    curl -fsSL "$release/$name" -o "$downloads/$name"
-    echo "$sum  $downloads/$name" | shasum -a 256 -c - >/dev/null || { echo "$release/$name is not what it was"; exit 1; }
+    file=$downloads/$name
+    if [ ! -e "$file" ]; then
+      fetched+=("$file")
+      curl -fsSL "$release/$name" -o "$file"
+    fi
+    echo "$sum  $file" | shasum -a 256 -c - >/dev/null || { echo "$file is not what $release/$name was"; exit 1; }
   done < <(grep -v '^#' "$root/tool/toolchain/tvos.txt")
 fi
 "$flutter_tvos" --no-version-check precache --tvos --no-ios --no-android --no-macos --no-web
 # These two would be another 400 MB that no build here needs. It fetches all again as long as it misses one of them.
-mkdir -p "$FLUTTER_TVOS_ROOT"/engine_artifacts/{tvos_debug_arm64,tvos_profile_arm64}
-rm -rf "$downloads"
+mkdir -p "$engine"/{tvos_debug_arm64,tvos_profile_arm64}
