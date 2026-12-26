@@ -31,6 +31,13 @@ const _digits = [
   LogicalKeyboardKey.digit9,
 ];
 
+/// Somebody with an age limit.
+const _limited = {
+  'Id': 'u1',
+  'Name': 'Someone',
+  'Policy': {'MaxParentalRating': 6},
+};
+
 /// The number keys of a remote.
 List<LogicalKeyboardKey> _keys(String digits) => [for (final digit in digits.split('')) _digits[int.parse(digit)]];
 
@@ -240,6 +247,94 @@ void main() {
     await ctx.settle();
     expect(line(tester), 'far');
     expect(cards(tester).first, 'Fargo');
+    await ctx.finish();
+  });
+
+  testWidgets('names that have nothing to do with it leave what somebody with an age limit sees as it is', (
+    tester,
+  ) async {
+    final ctx = await open(tester, policy: {'MaxParentalRating': 6});
+    await ctx.press(_keys('327'));
+    await ctx.settle();
+    expect(line(tester), 'dar');
+
+    ctx.server.answers['GET /Items'] = (ApiRequest request) => fail('Nobody asks for ${request.uri}');
+    unawaited(ctx.session.names.forget({idOf(4)}));
+    await ctx.settle();
+    expect(line(tester), 'dar');
+    expect(words(tester), ['dark', 'east', 'fargo']);
+    ctx.server.answers['GET /Items'] = newPage(const []);
+    await ctx.finish();
+  });
+
+  testWidgets('nothing that was found stays when somebody may see less, also while they choose', (tester) async {
+    final held = Completer<Object?>();
+    final ctx = await open(tester);
+    await ctx.press([..._keys('3275'), select]);
+    expect((highlighted(tester), line(tester)), ('Dark City', 'dark'));
+
+    ctx.server.answers['GET /Users/Me'] = _limited;
+    ctx.server.answers['GET /Items'] = (ApiRequest request) => held.future;
+    unawaited(ctx.session.profile.reload());
+    await ctx.settle();
+    expect(find.byType(ItemCard), findsNothing);
+    expect(line(tester), '3275');
+
+    held.complete(newPage([_newItem(3)]));
+    await ctx.settle();
+    expect(cards(tester).toSet(), {'Fargo'});
+    await ctx.press([left, left]);
+    expect(tester.widget<TvKeyboard>(find.byType(TvKeyboard)).focusNode!.hasFocus, isTrue);
+    await ctx.finish();
+  });
+
+  testWidgets('a search on a phone that is not in front withdraws at once, and asks when it is again', (tester) async {
+    final ctx = await open(tester, phone: const Size(390, 844));
+    await ctx.openPlace('Search');
+    await ctx.type('dark');
+    await ctx.openPlace('Home');
+    Iterable<ItemCard> kept() => tester
+        .widgetList<ItemCard>(find.byType(ItemCard, skipOffstage: false))
+        .where((card) => card.item.name == 'About dark');
+    expect(kept(), isNotEmpty);
+
+    ctx.server.answers['GET /Users/Me'] = _limited;
+    final asked = terms(ctx).length;
+    unawaited(ctx.session.profile.reload());
+    await ctx.settle();
+    expect(kept(), isEmpty);
+    expect(terms(ctx), hasLength(asked));
+
+    await ctx.openPlace('Search');
+    await ctx.settle();
+    expect(kept(), isNotEmpty);
+    await ctx.finish();
+  });
+
+  testWidgets('what was typed before the names were there is asked again once they say what it means', (tester) async {
+    final held = Completer<void>();
+    final ctx = await open(
+      tester,
+      prepare: (ctx) {
+        final answer = ctx.server.answers['GET /Items']! as Object? Function(ApiRequest);
+        ctx.server.answers['GET /Items'] = (ApiRequest request) =>
+            request.uri.queryParameters['enableImages'] == 'false'
+            ? held.future.then((_) => answer(request))
+            : answer(request);
+      },
+    );
+    await ctx.press(_keys('3275'));
+    await ctx.settle(searchDelay);
+    await ctx.settle();
+    expect(line(tester), '3275');
+    expect(cards(tester), ['About 3275']);
+
+    held.complete();
+    await ctx.settle();
+    await ctx.settle(searchDelay);
+    await ctx.settle();
+    expect(line(tester), 'dark');
+    expect(cards(tester), ['Dark City', 'Dark Waters', 'About dark']);
     await ctx.finish();
   });
 

@@ -107,6 +107,9 @@ class _SearchViewState extends State<SearchView> {
   /// What the server found last. It stays there until it has found something else.
   List<Shelf> _below = const [];
 
+  /// What they were allowed to see when all of this was found, see [TitleNames.limit].
+  String? _limit;
+
   /// Whether somebody types with the number keys of the remote, and has not touched the others since.
   bool _isDialling = false;
 
@@ -120,6 +123,7 @@ class _SearchViewState extends State<SearchView> {
   @override
   void initState() {
     super.initState();
+    _limit = _session.names.limit;
     _stops = [
       _session.library.revision.listen((_) {
         for (final shelves in [_offered, _found]) {
@@ -134,8 +138,7 @@ class _SearchViewState extends State<SearchView> {
       ).downloads?.revision.listen((_) => _session.here!.hasAny == _hasHere ? null : _noteHere()),
       // The row for what the library does not have comes or goes.
       _session.seerr.state.listen((_) => _searched.isEmpty ? null : unawaited(_find(_term))),
-      // Nothing moves under somebody who chooses.
-      _session.names.revision.listen((_) => _term.isEmpty || _results.hasFocus ? null : _onChanged(_term)),
+      _session.names.revision.listen((_) => _onNames()),
     ];
     unawaited(_prepare());
     _lookIn(widget.library ?? (_session.isWithoutServer.value ? _hereLibrary : null));
@@ -171,6 +174,37 @@ class _SearchViewState extends State<SearchView> {
     if (transcriber != null && mounted) {
       setState(() => _transcriber = transcriber);
     }
+  }
+
+  void _onNames() {
+    final before = _limit;
+    _limit = _session.names.limit;
+    if (before == null || before == _limit) {
+      return KeptPage.whenShown(context, _guessAgain);
+    }
+
+    // They may no longer see what is here.
+    for (final shelves in [_offered, _found]) {
+      shelves.dispose();
+    }
+    setState(() {
+      _offered = Shelves();
+      _found = Shelves();
+      _dropGuess();
+    });
+    KeptPage.whenShown(context, _lookAgain);
+  }
+
+  void _guessAgain() {
+    // Nothing moves under somebody who chooses.
+    if (_term.isNotEmpty && !_results.hasFocus) {
+      _onChanged(_term);
+    }
+  }
+
+  void _lookAgain() {
+    setState(() => _lookIn(_search.library));
+    _session.names.want();
   }
 
   void _noteHere() => setState(() => _hasHere = _session.here!.hasAny);
@@ -209,8 +243,14 @@ class _SearchViewState extends State<SearchView> {
 
   /// What this device knows is there with every press. The server is asked once somebody takes a breath.
   void _makeGuess(String term) {
-    _stopGuess?.call();
-    final guess = _guess = _search.guess(term);
+    final guess = _search.guess(term);
+    // Rows with the same ID stay as they are, so the cards would come to the one before.
+    if (guess != null && guess.shelf.id == _guess?.shelf.id) {
+      return;
+    }
+
+    _dropGuess();
+    _guess = guess;
     if (guess != null) {
       _stopGuess = guess.shelf.items.listen((_) => setState(() {}));
       _found.show([guess.shelf, ..._below]);
@@ -218,13 +258,17 @@ class _SearchViewState extends State<SearchView> {
     }
   }
 
+  void _dropGuess() {
+    _stopGuess?.call();
+    _guess = null;
+  }
+
   void _forget() {
     _found.dispose();
-    _stopGuess?.call();
     setState(() {
       _found = Shelves();
       _below = const [];
-      _guess = null;
+      _dropGuess();
       _searched = '';
       _isDialling = false;
     });

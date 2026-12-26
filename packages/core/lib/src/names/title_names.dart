@@ -66,7 +66,6 @@ class TitleNames {
   final revision = Observable(0);
   NameIndex? _index;
 
-  /// See [_describeLimit].
   String? _limit;
 
   /// When the server last said who this person is.
@@ -89,6 +88,9 @@ class TitleNames {
   Future<void> _changes = Future.value();
 
   static String fileOf(String accountId) => accountId.replaceAll('/', '-');
+
+  /// All that decides what this person can see. Null while that is not known.
+  String? get limit => _limit;
 
   /// Null until they are there, and for as long as nobody knows what this person may see.
   NameIndex? get index => _limit != null && _limit == _index?.header.limit ? _index : null;
@@ -141,7 +143,6 @@ class TitleNames {
     }
   }
 
-  /// All that decides what a person can see. Null while that is not known.
   String? _describeLimit() => switch (_profile.policy) {
     final UserPolicy policy => jsonEncode([
       policy.isAdministrator,
