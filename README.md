@@ -118,12 +118,14 @@ If you cannot install that, open a terminal in the folder with the file, and sta
 
 This is for whoever runs the server. On Samsung and LG TVs, iPhones, iPads, Apple TVs and Chromecasts, the server has to get subtitles out of a film before they can be shown. The first time that somebody turns them on, it reads the whole file for that. On Android and on computers Everyfin finds them in the film by itself.
 
-Jellyfin's own plugin [Subtitle Extract](https://github.com/jellyfin/jellyfin-plugin-subtitleextract) has the server do that beforehand. It has run here on Jellyfin 12.4 and 10.11 with a film of 20 GB, with plain subtitles, styled ones, and the pictures of Blu-ray discs (PGS):
+Jellyfin's own plugin [Subtitle Extract](https://github.com/jellyfin/jellyfin-plugin-subtitleextract) has the server do that beforehand. It has run here on Jellyfin 12.4 and 10.11 with a film of 20 GB, and got out plain subtitles, styled ones, and the pictures of Blu-ray discs (PGS). These are the times for plain ones, with the server and Everyfin on the same PC:
 
-| From turning subtitles on until they were there | Without | With |
+| From turning plain subtitles on until they were there | Without | With |
 | --- | --- | --- |
 | Fast disk | 8 to 27 seconds | less than half a second |
 | Disk that reads 150 MB a second, as a hard disk may | 2 minutes 8 seconds | less than half a second |
+
+The server gets all subtitles of a film out at once, so the other kinds save the same wait. Pictures are large, though, and still have to come over your network. Jellyfin 12.4 sends them piece by piece. 10.11 sends all of them, 60 MB in our film, before Everyfin can show the first.
 
 1. In Jellyfin, open Dashboard, Plugins, and choose "Available". Open "Subtitle Extract", press Install, and restart the server.
 2. By itself it does nothing yet. Open it again under Plugins, press Settings, turn on "Extract subtitles and attachments during library scan", and save. From then on every scan does it for what is new, and takes longer. Leave "Text Subtitles" and "Graphical Subtitles" on, as they are.
