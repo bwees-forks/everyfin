@@ -412,6 +412,7 @@ String describeShelf(Shelf shelf, {required DateTime today}) {
     ShelfKind.directedBy => t('directed_by', {'names': shelf.name ?? ''}),
     ShelfKind.starring => t('starring', name),
     ShelfKind.suggestions => t('suggestions'),
+    ShelfKind.bestMatches => t('best_matches'),
     ShelfKind.genre || ShelfKind.pinned || ShelfKind.outsideRow => shelf.name ?? '',
     ShelfKind.day => describeDay(shelf.day!, today: today),
     ShelfKind.itemKind => describeKind(shelf.all!.kinds.first),

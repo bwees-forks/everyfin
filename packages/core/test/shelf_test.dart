@@ -34,6 +34,23 @@ void main() {
       expect(sut.failure.value, isA<ServerUnreachable>());
     });
 
+    test('shows what is known of it until it has loaded', () async {
+      final answer = Completer<List<BaseItemDto>>();
+      final sut = Shelf(
+        id: 'a',
+        kind: ShelfKind.bestMatches,
+        load: () => answer.future,
+        logger: MemoryLogger(),
+        known: [newItem('name')],
+      );
+      final loading = sut.ensure();
+      expect(sut.items.value!.single.id, 'name');
+
+      answer.complete([newItem('card')]);
+      await loading;
+      expect(sut.items.value!.single.id, 'card');
+    });
+
     test('says what kind of row failed, and not what someone searched for', () async {
       final logger = MemoryLogger();
       final sut = Shelf(

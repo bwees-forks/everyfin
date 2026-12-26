@@ -43,6 +43,9 @@ enum ShelfKind {
   /// All of one kind, such as films. [Shelf.all] says which.
   itemKind,
 
+  /// What fits best to what somebody types, of any kind.
+  bestMatches,
+
   // What there is besides the library.
   notInLibrary,
   waitingRequests,
@@ -63,6 +66,7 @@ enum ShelfKind {
 
 /// A row of items that loads by itself.
 class Shelf {
+  /// Shows what is [known] of it until it has loaded.
   Shelf({
     required this.id,
     required this.kind,
@@ -77,15 +81,18 @@ class Shelf {
     this.limit,
     this.day,
     this.isLazy = false,
+    List<BaseItemDto>? known,
   }) : _load = load,
        _logger = logger,
-       _given = null;
+       _given = null,
+       items = Observable(known);
 
   /// For items that someone else keeps up to date.
   Shelf.of(List<BaseItemDto> items, {required this.id, required this.kind})
     : _load = null,
       _logger = null,
       _given = items,
+      items = Observable(items),
       name = null,
       day = null,
       view = null,
@@ -133,7 +140,7 @@ class Shelf {
 
   /// Null until the first answer. Stays as it is while loading again, and when that fails.
   /// A lazy row that fails keeps its place, because the remote may be on it.
-  late final items = Observable<List<BaseItemDto>?>(_given);
+  final Observable<List<BaseItemDto>?> items;
 
   /// Whether there may be more than what is here.
   bool get hasMore => limit != null && (items.value?.length ?? 0) >= limit!;
@@ -228,6 +235,7 @@ class Shelf {
       ShelfKind.latest => isShown || change.isIn(view!),
       ShelfKind.genre ||
       ShelfKind.suggestions ||
+      ShelfKind.bestMatches ||
       ShelfKind.becauseWatched ||
       ShelfKind.becauseLiked ||
       ShelfKind.directedBy ||

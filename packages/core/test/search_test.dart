@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'memory_files.dart';
+import 'names.dart';
 
 final _now = DateTime.utc(2026, 6, 10, 20);
 
@@ -36,8 +40,160 @@ Map<String, Object?> _newShowing(String id, String name, {required int start, in
 
 List<String> _kindsOf(List<Shelf> rows) => [for (final row in rows) row.all!.kinds.map((kind) => kind.value).join('+')];
 
+/// A search with these [names] on the device.
+Future<({Search sut, FakeServer server, TitleNames names})> _newGuessing(
+  List<String> names, {
+  Map<String, Object?> policy = const {},
+  Set<int> gone = const {},
+  Set<String> begun = const {},
+  BaseItemDto? library,
+}) async {
+  final server = FakeServer({
+    'GET /UserViews': _newPage([_newView('films', CollectionType.movies)]),
+    'GET /Users/Me': {'Id': 'u1', 'Name': 'Someone', 'Policy': policy},
+    'GET /Items': (ApiRequest request) {
+      final ids = request.uri.queryParametersAll['ids'];
+      return _newPage([
+        for (var number = 0; number < names.length; number++)
+          if (!gone.contains(number) && (ids?.contains(idOf(number)) ?? true))
+            {'Id': idOf(number), 'Name': names[number], 'Type': 'Movie', if (ids != null) 'ProductionYear': 1995},
+      ]);
+    },
+  });
+  final client = server.client();
+  final profile = Profile(client: client, logger: MemoryLogger());
+  final titles = TitleNames(
+    client: client,
+    files: MemoryFiles(),
+    accountId: 's1/u1',
+    profile: profile,
+    isKnown: () => true,
+    isBusy: () => false,
+    now: () => _now,
+    logger: MemoryLogger(),
+  );
+  await profile.load();
+  titles.start();
+  addTearDown(titles.stop);
+  final isThere = Completer<void>();
+  titles
+    ..revision.listen((_) => titles.index == null || isThere.isCompleted ? null : isThere.complete())
+    ..want();
+  await isThere.future;
+  server.requests.clear();
+  final sut = Search(
+    client: client,
+    logger: MemoryLogger(),
+    now: () => _now,
+    library: library,
+    names: titles,
+    begun: begun,
+  );
+  return (sut: sut, server: server, names: titles);
+}
+
+List<String> _namesOf(Shelf shelf) => [for (final item in shelf.items.value ?? const <BaseItemDto>[]) item.name!];
+
 void main() {
+  group('guess', () {
+    test('has titles at once, without asking the server', () async {
+      final ctx = await _newGuessing(['Heat', 'Into the Dark', 'Dark City']);
+
+      final guess = ctx.sut.guess('dark')!;
+
+      expect(_namesOf(guess.shelf), ['Dark City', 'Into the Dark']);
+      expect(ctx.server.requests, isEmpty);
+    });
+
+    test('says what the number keys mean, and what else they can', () async {
+      final ctx = await _newGuessing(['Dark City', 'Dark Waters', 'East of Eden', 'Fargo']);
+
+      final guess = ctx.sut.guess(keysOf('327'))!;
+
+      expect([guess.reading, ...guess.words], ['dar', 'dark', 'east', 'fargo']);
+    });
+
+    test('shows the whole cards once the server has sent them, also for the next press', () async {
+      final ctx = await _newGuessing(['Heat', 'Hereafter']);
+
+      final guess = ctx.sut.guess('he')!;
+      await guess.shelf.ensure();
+      expect(guess.shelf.items.value!.map((item) => item.productionYear), [1995, 1995]);
+
+      expect(ctx.sut.guess('hea')!.shelf.items.value!.single.productionYear, 1995);
+    });
+
+    test('drops what the server no longer has, for good', () async {
+      final ctx = await _newGuessing(['Heat', 'Hereafter'], gone: {0});
+
+      final guess = ctx.sut.guess('he')!;
+      await guess.shelf.ensure();
+
+      expect(_namesOf(guess.shelf), ['Hereafter']);
+      expect(ctx.sut.guess('heat'), isNull);
+    });
+
+    test('puts first what somebody is in the middle of', () async {
+      final ctx = await _newGuessing(['Dark City', 'Dark Waters'], begun: {idOf(1)});
+
+      expect(_namesOf(ctx.sut.guess('dark')!.shelf), ['Dark Waters', 'Dark City']);
+    });
+
+    test('is null when no name fits, or there are none', () async {
+      final ctx = await _newGuessing(['Heat']);
+
+      expect(ctx.sut.guess('zzz'), isNull);
+      expect(_newContext({}).sut.guess('heat'), isNull);
+    });
+
+    test('stays inside a library', () async {
+      final ctx = await _newGuessing(['Heat'], library: BaseItemDto(_newView('other', CollectionType.movies)));
+
+      expect(ctx.sut.guess('heat'), isNull);
+    });
+
+    test('names nothing to somebody with an age limit before the server has', () async {
+      final ctx = await _newGuessing(['Heat', 'Hereafter'], policy: {'MaxParentalRating': 6}, gone: {0});
+
+      final guess = ctx.sut.guess(keysOf('43'))!;
+      expect((guess.shelf.items.value, guess.reading, guess.words.isEmpty), (null, null, true));
+
+      await guess.shelf.ensure();
+      expect((_namesOf(guess.shelf).single, guess.reading), ('Hereafter', 'he'));
+    });
+  });
+
   group('find', () {
+    test('asks the server for what the number keys most likely mean', () async {
+      final ctx = await _newGuessing(['Dark City', 'East of Eden']);
+      final guess = ctx.sut.guess(keysOf('3275'));
+
+      final [first, films, ...] = await ctx.sut.find(keysOf('3275'), guess: guess);
+      await films.load();
+
+      expect(first, same(guess!.shelf));
+      expect(ctx.server.to('/Items').last.uri.queryParameters['searchTerm'], 'dark');
+    });
+
+    test('asks for the digits when no name fits', () async {
+      final ctx = await _newGuessing(['Heat']);
+
+      final rows = await ctx.sut.find(keysOf('1917'));
+      await rows.first.load();
+
+      expect(ctx.server.to('/Items').last.uri.queryParameters['searchTerm'], '1917');
+    });
+
+    test('shows no title twice', () async {
+      final ctx = await _newGuessing(['Heat', 'Alien']);
+
+      final [_, films, ...] = await ctx.sut.find('heat', guess: ctx.sut.guess('heat'));
+
+      await films.load();
+
+      expect(_namesOf(films), ['Alien']);
+    });
+
     test('looks for what the libraries can hold, in a fixed order', () async {
       final ctx = _newContext({
         'GET /UserViews': _newPage([_newView('tv', CollectionType.tvshows), _newView('films', CollectionType.movies)]),

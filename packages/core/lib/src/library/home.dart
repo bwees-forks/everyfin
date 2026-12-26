@@ -118,6 +118,13 @@ class Home {
     now: _liveTv.now,
   );
 
+  /// The IDs of what this person is in the middle of, as far as the rows show it.
+  Set<String> get begun => {
+    for (final shelf in shelves.visible.value ?? const <Shelf>[])
+      if (const {ShelfKind.continueWatching, ShelfKind.keepWatching, ShelfKind.nextUp}.contains(shelf.kind))
+        for (final item in shelf.items.value ?? const <BaseItemDto>[]) item.seriesId ?? item.id!,
+  };
+
   /// Changes when there may be other libraries, or in another order.
   final viewsRevision = Observable(0);
 

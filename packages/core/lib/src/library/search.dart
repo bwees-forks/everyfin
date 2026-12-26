@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../downloads/here_groups.dart';
 import '../downloads/person_downloads.dart';
+import '../names/heard_names.dart';
+import '../names/name_index.dart';
+import '../names/number_keys.dart';
+import '../names/title_names.dart';
 import '../once.dart';
 import '../ports.dart';
 import '../words.dart';
@@ -39,6 +45,35 @@ const _suggested = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.musicA
 /// The ID of a library that stands for what is on this device, for whoever wants to search in that.
 const hereLibraryId = 'here';
 
+/// What somebody most likely looks for, going by the names on this device.
+class Guess {
+  Guess._(List<NameHit> hits, {required this.next, required this.shelf})
+    : _hits = {for (final hit in hits) hit.title.id: hit};
+
+  final Map<String, NameHit> _hits;
+
+  /// The letters and digits that lead on to some title.
+  final Set<String> next;
+
+  /// The titles. Whatever is told of this guess comes from what is in there.
+  final Shelf shelf;
+
+  Iterable<NameHit> get _shown => (shelf.items.value ?? const []).map((item) => _hits[item.id]).nonNulls;
+
+  bool has(BaseItemDto item) => _hits.containsKey(item.id);
+
+  /// What was typed, in letters. Null while nobody knows.
+  String? get reading => _shown.firstOrNull?.reading;
+
+  /// The words that can be meant, the most likely one first.
+  List<String> get words => [
+    ...{for (final hit in _shown) hit.word}.take(wordLimit),
+  ];
+
+  /// The word that led to [item].
+  String? wordOf(BaseItemDto item) => _hits[item.id]?.word;
+}
+
 /// Finds things by name, in everything or in one [library]. With [here] that is what is on this device, and nobody has to
 /// be asked.
 class Search {
@@ -49,7 +84,11 @@ class Search {
     this.library,
     this.here,
     this.beyond,
-  }) : _client = client,
+    TitleNames? names,
+    Set<String> begun = const {},
+  }) : _names = names,
+       _begun = begun,
+       _client = client,
        _logger = logger,
        _now = now,
        // Titles are told apart by their number elsewhere.
@@ -60,10 +99,17 @@ class Search {
 
   /// The row for what the library does not have, below what it has.
   final Shelf? Function(String term, List<Shelf> above)? beyond;
+  final TitleNames? _names;
+
+  /// What somebody is in the middle of comes before what they are not.
+  final Set<String> _begun;
   final JellyfinClient _client;
   final Logger _logger;
   final DateTime Function() _now;
   final ItemSource _source;
+
+  /// What the server has said about titles since somebody came here to search.
+  final _cards = <String, BaseItemDto>{};
   late final _kinds = Once(_findKinds);
 
   /// Something to pick without typing: favourites first, then whatever comes up.
@@ -104,22 +150,84 @@ class Search {
     enableTotalRecordCount: false,
   )).items;
 
+  NameIndex? get _index => here == null ? _names?.index : null;
+
+  /// At once, and without asking anybody. Null when no name fits, or there are none here.
+  Guess? guess(String typed) {
+    final found = _index?.find(typed, libraryId: library?.id, first: _begun);
+    if (found == null || found.hits.isEmpty) {
+      return null;
+    }
+
+    final titles = [for (final hit in found.hits) hit.title];
+    return Guess._(
+      found.hits,
+      next: found.next,
+      shelf: Shelf(
+        id: ['best', typed, ?library?.id].join(' '),
+        kind: ShelfKind.bestMatches,
+        logger: _logger,
+        // For whoever wants to know what is in the library.
+        all: ItemQuery(term: withDigits(typed), kinds: {for (final title in titles) title.kind}.toList()),
+        known: _nameKnown(titles),
+        load: () => _fillIn(titles),
+      ),
+    );
+  }
+
+  /// Where something may be kept from somebody, only what the server has shown them.
+  List<BaseItemDto>? _nameKnown(List<NamedTitle> titles) {
+    final isProven = titles.every((title) => _cards.containsKey(title.id));
+    return isProven || !_names!.isGuarded ? [for (final title in titles) _cards[title.id] ?? title.toItem()] : null;
+  }
+
+  Future<List<BaseItemDto>> _fillIn(List<NamedTitle> titles) async {
+    final cards = await _source.getInOrder([for (final title in titles) title.id]);
+    final ids = {for (final card in cards) card.id!};
+    _cards.addAll({for (final card in cards) card.id!: card});
+    unawaited(
+      _names!.forget({
+        for (final title in titles)
+          if (!ids.contains(title.id)) title.id,
+      }),
+    );
+    return cards;
+  }
+
+  /// What somebody most likely said, out of all that was [heard].
+  String understand(List<String> heard) => _index?.understand(heard) ?? heard.first;
+
   /// Nothing else has channels, and Jellyfin 10.11 finds none of them inside of Live TV.
   String? get _parentId => library?.collectionType == CollectionType.livetv ? null : library?.id;
 
-  /// A row for each kind that a library here can hold.
-  Future<List<Shelf>> find(String term) async {
+  /// What there is in the end: a [guess] about the same, and a row for each kind that a library here can hold, without
+  /// what is in the guess already.
+  Future<List<Shelf>> find(String typed, {Guess? guess}) async {
     if (here case final PersonDownloads here) {
-      return _findHere(here, term);
+      return _findHere(here, withDigits(typed));
     }
 
     final kinds = await _getKinds();
+    final term = await _read(typed, guess);
     final rows = [
+      ?guess?.shelf,
       for (final row in _rows)
         if ([...row.where(kinds.contains)] case final List<BaseItemKind> found when found.isNotEmpty)
-          _row(term, ItemQuery(term: term, kinds: found, parentId: _parentId)),
+          _row(
+            typed,
+            ItemQuery(term: term, kinds: found, parentId: _parentId),
+            guess: guess,
+          ),
     ];
     return [...rows, ?beyond?.call(term, rows)];
+  }
+
+  /// The server knows nothing of number keys.
+  Future<String> _read(String typed, Guess? guess) async {
+    if (guess != null && hasNumberKeys(typed)) {
+      await guess.shelf.ensure();
+    }
+    return hasNumberKeys(typed) ? guess?.reading ?? withDigits(typed) : typed;
   }
 
   /// Titles, and what they belong to.
@@ -149,17 +257,22 @@ class Search {
     ];
   }
 
-  Shelf _row(String term, ItemQuery query) {
+  Shelf _row(String typed, ItemQuery query, {Guess? guess}) {
     final isProgramme = query.kinds.contains(BaseItemKind.liveTvProgram);
     return Shelf(
       // Rows with the same ID keep what they show.
-      id: [query.kinds.first.value, term, ?library?.id].join(' '),
+      id: [query.kinds.first.value, typed, ?library?.id].join(' '),
       kind: ShelfKind.itemKind,
       logger: _logger,
       all: query,
       // The whole list would have every showing of every programme.
-      limit: isProgramme ? null : searchLimit,
-      load: isProgramme ? () => _getProgrammes(term) : () => _source.getFirst(query, limit: searchLimit),
+      limit: isProgramme ? null : searchLimit - (guess?._hits.length ?? 0),
+      load: isProgramme
+          ? () => _getProgrammes(query.term!)
+          : () async => [
+              for (final item in await _source.getFirst(query, limit: searchLimit))
+                if (!(guess?.has(item) ?? false)) item,
+            ],
     );
   }
 

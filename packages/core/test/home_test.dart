@@ -194,6 +194,22 @@ void main() {
     expect(asked.last['enableRewatching'], 'true');
   });
 
+  test('knows what somebody is in the middle of, episodes by their series', () async {
+    final ctx = newContext(
+      sections: {'homesection0': 'resume', 'homesection1': 'nextup', 'homesection2': 'latestmedia'},
+      answers: {
+        'GET /Shows/NextUp': newPage([
+          {'Id': 'episode', 'SeriesId': 'series', 'Type': 'Episode'},
+        ]),
+      },
+    );
+    expect(ctx.sut.begun, isEmpty);
+
+    await ctx.sut.show(const [films]);
+    await pumpEventQueue();
+    expect(ctx.sut.begun, {'half', 'series'});
+  });
+
   group('with Continue watching and Next up in one row', () {
     const last = {
       'Id': 'e1',
