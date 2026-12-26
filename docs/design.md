@@ -1151,10 +1151,10 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 #### Which page a device gets
 
-`everyfinCastPage` is the ID that Google gives our page. It is empty until the page is registered, and then the app asks no device for it and does everything as before. With an ID nothing else has to be changed.
+`everyfinCastPage` is the ID that Google has given our page (26 December 2026). It is no secret. Without one the app would ask no device for it and do everything as before.
 
 - **The device is asked whether it knows our page** (`GET_APP_AVAILABILITY`), on the same line that is used after that, and has two seconds for the answer. Before Google has published the page, only the devices know it that were named for it in Google's console.
-- **Jellyfin's page comes in its place without a word** when the device does not know ours, when it refuses to begin with it, and when ours says nothing for ten seconds. Then this device is not asked for it again while the app runs, so nobody waits those seconds twice.
+- **Jellyfin's page comes in its place without a word** when the device does not know ours, when it refuses to begin with it, and when ours says nothing for ten seconds. None of these is asked for it again while the app runs, so nobody waits twice.
 - **It is Jellyfin's page from the start** on speakers and on Google's screens for a table, which ours is not made for yet. Channels go to neither.
 - **What plays there goes on where it is.** With a film of this person on one of the two pages, choosing the device again takes that page.
 - **The link to our page guesses nothing,** because the page says how it is whenever that changes. It keeps the last wish until the page has it, greets the page every two seconds until that says its first word, and lets go when the page has something with another `run`.

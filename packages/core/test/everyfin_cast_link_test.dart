@@ -87,8 +87,8 @@ void main() {
   });
 
   group('without a page of ours', () {
-    test('the app names none, or one as Google does', () {
-      expect(everyfinCastPage, matches(RegExp(r'^([0-9A-F]{8})?$')));
+    test('the app names one as Google does', () {
+      expect(everyfinCastPage, matches(RegExp(r'^[0-9A-F]{8}$')));
     });
 
     check('everything is as it was, also on a device that would know one', (ctx) async {
@@ -118,25 +118,40 @@ void main() {
       expect(ctx.remote.item, isNull);
     });
 
-    checkOurs('that does not know it has the one of Jellyfin, without a word', (ctx) async {
+    checkOurs('that does not know it has the one of Jellyfin, without a word, and is not asked again', (ctx) async {
       ctx.device.pages.remove('ours');
 
       expect(await ctx.cast(), isTrue);
 
       expect(ctx.news, ['connecting', 'starting', 'ready']);
       expect(ctx.lines, 1);
+      expect(ctx.deviceWords().where((word) => word == 'GET_APP_AVAILABILITY'), hasLength(1));
       expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
       expect(ctx.device.page, ctx.page);
+
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+      ctx.device.asked.clear();
+      expect(await ctx.cast(), isTrue);
+      expect(ctx.deviceWords(), isNot(contains('GET_APP_AVAILABILITY')));
     });
 
-    checkOurs('that says nothing to the question has the one of Jellyfin', (ctx) async {
+    checkOurs('that says nothing to the question has the one of Jellyfin after two seconds, once', (ctx) async {
       ctx.device.ignores = (words) => words['type'] == 'GET_APP_AVAILABILITY';
 
       final done = ctx.choose();
-      await ctx.time.pass(second * 8);
+      await ctx.time.pass(second);
+      expect(ctx.deviceWords(), isNot(contains('LAUNCH')));
+      await ctx.time.pass(second * 7);
 
       expect(await done, isTrue);
       expect(ctx.device.page, ctx.page);
+
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+      ctx.device.asked.clear();
+      expect(await ctx.cast(), isTrue);
+      expect(ctx.deviceWords(), isNot(contains('GET_APP_AVAILABILITY')));
     });
 
     checkOurs('that refuses it has the one of Jellyfin, and is not asked again', (ctx) async {

@@ -1304,7 +1304,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### CST-7: our own page on the TV
 
-It is at `https://everyfin.org/cast/`, and used from the day on that the app knows its ID (CST-9). Channels, recordings that still run, speakers and displays such as the Nest Hub come later.
+It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9). Channels, recordings that still run, speakers and displays such as the Nest Hub come later.
 
 - It looks like the rest of Everyfin, also on the first Chromecasts: what is ready, what is coming with its picture, the title and the line with the time for five seconds, songs with their cover and their words. A picture that stands for more than three minutes is dimmed.
 - Films, episodes and songs play from a place, with the sound and the subtitles that were chosen, and one follows the other. The next episode is announced when the app would do that too, and has been fetched by the time it is due. A film in HDR stays one where the TV can show it.
@@ -1325,7 +1325,7 @@ It is at `https://everyfin.org/cast/`, and used from the day on that the app kno
 
 ### CST-9: our own page where the device knows it
 
-- From the day on that the app has the ID of our page (CST-7), it is the one that plays on Chromecasts and TVs with Google Cast. Until then nothing is different, and no device is asked for it.
+- Our page (CST-7) is the one that plays on Chromecasts and TVs with Google Cast that know it. Until Google has published it, those are only the ones that were named there, and on all others nothing is different.
 - A device that does not know our page, does not begin with it, or on which it says nothing for ten seconds gets Jellyfin's page, and nobody hears of that. Speakers and displays such as the Nest Hub have that one anyway.
 - While somebody looks for a place on the line here, the TV shows it, with its picture as in CST-7. Letting go goes there, and leaving the page here ends it.
 - An intro and the like can be skipped here while the TV offers it, with one button at the lower right of the picture. When it goes, nothing comes under the thumb in its place.
@@ -1333,7 +1333,7 @@ It is at `https://everyfin.org/cast/`, and used from the day on that the app kno
 - When the server of the TV is away, that is said here, and is over by itself when the film goes on.
 - The switch of CST-2 is for this page as well.
 
-**Check:** the tests in `packages/core/test/everyfin_cast_link_test.dart` and `apps/client/test/cast_own_page_test.dart`, with a pretended device that has both pages. Once the page is registered: choose the TV, and see our page there. Hold the mark on the line of the phone and move it: the picture on the TV follows. Skip an intro from the phone. Pause with the remote of the TV: the phone shows it. Take the ID out of the app again, or choose a device that was not named to Google: Jellyfin's page comes, and nothing is said.
+**Check:** the tests in `packages/core/test/everyfin_cast_link_test.dart` and `apps/client/test/cast_own_page_test.dart`, with a pretended device that has both pages. On a TV that was named to Google: choose it, and see our page there. Hold the mark on the line of the phone and move it: the picture on the TV follows. Skip an intro from the phone. Pause with the remote of the TV: the phone shows it. Choose a device that was not named to Google: Jellyfin's page comes as quickly as before, and nothing is said.
 
 ## On Android TV
 

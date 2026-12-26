@@ -257,7 +257,7 @@ void main() {
       ctx.restart(address: 'http://localhost:8096');
       await expectTrouble(ctx, CastTrouble.outOfReach);
       expect('${ctx.last!.server}', 'http://localhost:8096');
-      expect(ctx.deviceWords(), isEmpty);
+      expect(ctx.deviceWords(), everyElement('GET_APP_AVAILABILITY'));
     });
 
     check('when the server does not answer', (ctx) async {

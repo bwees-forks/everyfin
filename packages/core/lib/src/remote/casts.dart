@@ -206,7 +206,8 @@ class Casts {
   /// The one that the sign-in for devices belongs to, and that ends it.
   _Cast? _letIn;
 
-  /// Devices on which our own page did not come up. They are not asked for it again while the app runs.
+  /// Devices that do not know our own page, or on which it did not come up. They are not asked for it again while the app
+  /// runs.
   final _passedOver = <String>{};
 
   /// Below the name of the person, so it goes when they do.
@@ -382,11 +383,17 @@ class Casts {
         return kept._place;
       }
 
-      return await device.knows(_ownPage) ? (id: _ownPage, isOwn: true) : _theirs;
+      if (await device.knows(_ownPage)) {
+        return (id: _ownPage, isOwn: true);
+      }
+      _passedOver.add(id);
+    } on CastUnanswered catch (error) {
+      _logger.debug('The Chromecast does not say whether it knows our own page: $error');
+      _passedOver.add(id);
     } on CastException catch (error) {
       _logger.debug('Could not ask the Chromecast for our own page: $error');
-      return _theirs;
     }
+    return _theirs;
   }
 
   CastLink _create(_Cast cast) {
