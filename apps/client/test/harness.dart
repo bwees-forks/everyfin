@@ -853,7 +853,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   @override
   final FakeDeviceClock clock;
 
-  final pictures = FakePictures();
+  FakePictures pictures = FakePictures();
 
   @override
   PictureStore openPictures(
