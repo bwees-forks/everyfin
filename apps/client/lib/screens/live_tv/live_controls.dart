@@ -9,6 +9,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../player/timeline.dart';
 import '../player_controls.dart';
 import 'live_tv_texts.dart';
 import 'on_channel.dart';
@@ -25,6 +26,8 @@ class LiveControls extends StatelessWidget {
     required this.buttonsNode,
     required this.actionsFor,
     required this.isReady,
+    this.note,
+    required this.onPoint,
   });
 
   /// Room they take at the bottom of the screen.
@@ -43,6 +46,12 @@ class LiveControls extends StatelessWidget {
   /// Whether the picture of this channel is there.
   final bool isReady;
 
+  /// See [PlayerControls.note].
+  final Widget? note;
+
+  /// See [Timeline.onPoint].
+  final ValueChanged<bool> onPoint;
+
   @override
   Widget build(BuildContext context) => OnChannel(
     scrubber: scrubber,
@@ -59,6 +68,8 @@ class LiveControls extends StatelessWidget {
         programme: times,
         heading: _Heading(channel: channel, now: now, next: next),
         line: programme == null ? null : ProgrammeLine(programme: programme, time: time),
+        note: note,
+        onPoint: onPoint,
       );
     },
   );

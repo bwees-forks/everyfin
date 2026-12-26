@@ -27,6 +27,7 @@ import '../live_tv/programme_rows.dart';
 import '../unnoted.dart';
 import 'hand_buttons.dart';
 import 'seek_bubble.dart';
+import 'subtitle_wait.dart';
 import 'timeline.dart';
 import 'video_clock.dart';
 import 'video_stage.dart';
@@ -78,6 +79,8 @@ class HandControls extends StatelessWidget {
     required this.isReady,
     this.programme,
     this.line,
+    this.note,
+    required this.onPoint,
     this.before,
     this.after,
     this.info,
@@ -141,6 +144,12 @@ class HandControls extends StatelessWidget {
 
   /// Stands where the timeline does while there is none.
   final Widget? line;
+
+  /// A quiet word right above the timeline. Only below the picture.
+  final Widget? note;
+
+  /// See [Timeline.onPoint].
+  final ValueChanged<bool> onPoint;
 
   /// What comes before and after this: another video, or another channel. Null where it has no button.
   final HandTool? before;
@@ -238,7 +247,14 @@ class HandControls extends StatelessWidget {
   Widget _buildLine() => SizedBox(
     height: _lineHeight,
     child: isReady && player.canSeek
-        ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode, programme: programme, form: stage.form)
+        ? Timeline(
+            player: player,
+            scrubber: scrubber,
+            focusNode: timelineNode,
+            programme: programme,
+            form: stage.form,
+            onPoint: onPoint,
+          )
         : line,
   );
 
@@ -348,7 +364,13 @@ class _Block extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          // Nothing moves when it comes.
+          Container(
+            height: SubtitleWait.heightIn(context),
+            margin: const EdgeInsets.only(top: 2),
+            alignment: AlignmentDirectional.centerStart,
+            child: controls.note,
+          ),
           controls._buildLine(),
           const SizedBox(height: 10),
           Padding(

@@ -33,6 +33,7 @@ class Timeline extends StatefulWidget {
     required this.focusNode,
     this.programme,
     this.form = ControlsForm.bar,
+    this.onPoint,
   });
 
   final QueuePlayer player;
@@ -44,6 +45,9 @@ class Timeline extends StatefulWidget {
 
   /// Of the controls it is one of. Under a finger it is larger while that holds it, and says where one was before.
   final ControlsForm form;
+
+  /// Whether a mouse has something above the line now, or no longer.
+  final ValueChanged<bool>? onPoint;
 
   @override
   State<Timeline> createState() => _TimelineState();
@@ -169,6 +173,7 @@ class _TimelineState extends State<Timeline> {
                         onHold: (spot) => _hold(span, spot),
                         onDrop: _drop,
                         onCancel: _cancel,
+                        onPoint: widget.onPoint,
                         child: track,
                       ),
               ),

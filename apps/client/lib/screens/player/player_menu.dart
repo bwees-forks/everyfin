@@ -41,6 +41,7 @@ class PlayerMenu {
     required PlaybackCapabilities Function() findCapabilities,
     required this.open,
     required this.onPanelGone,
+    required this.onSubtitles,
     required this.say,
     required this.toggleInfo,
     required this.hasInfo,
@@ -55,6 +56,9 @@ class PlayerMenu {
 
   /// Called when what follows leaves the side of the screen free.
   final VoidCallback onPanelGone;
+
+  /// Called when someone has chosen subtitles, which may be long in coming.
+  final VoidCallback onSubtitles;
 
   /// Shows a short message over the video.
   final void Function(String text) say;
@@ -219,6 +223,7 @@ class PlayerMenu {
       case final int index:
         // The menu is over by now, while the server may take minutes.
         unawaited(_player.selectSubtitle(index == noSubtitles ? null : index));
+        onSubtitles();
       case _SubtitleStep.second when context.mounted:
         await _chooseSecondSubtitles(context);
       case _SubtitleStep.search when context.mounted:
@@ -266,6 +271,7 @@ class PlayerMenu {
     );
     if (choice != null) {
       unawaited(_player.selectSecondSubtitle(choice.value == noSubtitles ? null : choice.value));
+      onSubtitles();
     }
   }
 

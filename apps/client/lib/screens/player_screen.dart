@@ -85,6 +85,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     findCapabilities: () => _services.platform.capabilities,
     open: (menu) => unawaited(_openMenu(menu)),
     onPanelGone: () => setState(() => _hasPanel = false),
+    onSubtitles: () => _isChoiceNew = true,
     say: _say,
     toggleInfo: () => setState(() => _isInfoShown.value = !_isInfoShown.value),
     hasInfo: () => _isInfoShown.value,
@@ -106,6 +107,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Beside what is offered on a picture that does not fill the page.
   static const _offerMargin = 12.0;
+
+  /// Around the line about subtitles on their way: from the subtitles in another language, and from what is offered.
+  static const _waitGap = 4.0;
+  static const _waitMargin = 16.0;
 
   /// Has focus while there is nothing on the screen but the video.
   final _screen = FocusNode();
@@ -145,6 +150,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Runs while a tap has only just brought the controls. The next one may still be for the video behind them.
   Timer? _arrival;
+
+  /// Runs until subtitles on their way are worth a word, and then for as long as that is read aloud.
+  Timer? _patience;
+  bool _isWaitLong = false;
+  bool _isWaitNew = false;
+
+  /// A mouse has what is there above the timeline.
+  bool _isLinePointed = false;
+
+  /// Someone chose subtitles, and the controls are to stay until it was to be seen that something happens.
+  bool _isChoiceNew = false;
   bool _hasControls = true;
   bool _isDim = false;
   bool _hasPanel = false;
@@ -208,6 +224,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ControlsForm.below => 0,
   };
 
+  /// Above the controls on a picture that fills the page, see [_buildFoot].
+  double get _waitHeight =>
+      _stage.form == ControlsForm.over && _hasControls && _isWaitLong ? SubtitleWait.heightIn(context) + _waitGap : 0;
+
   double get _offerInset => switch (_stage.form) {
     ControlsForm.below => _offerMargin,
     _ when _hasControls => _controlsHeight,
@@ -232,7 +252,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final bottom = switch (offerHeight) {
       _ when hasSheet => _stage.picture.height - _headOfSheets,
       > 0 => _offerInset + offerHeight,
-      _ => _controlsHeight,
+      _ => _controlsHeight + _waitHeight,
     };
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
@@ -281,6 +301,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _scrubber.target.listen(_onScrub),
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
+      _playback.subtitleWait.listen((_) => _onSubtitleWait()),
       if (_hands case final Hands hands) hands.uses.stream.listen((_) => _onHand()).cancel,
       if (_services.platform.screenCare case final ScreenCare care) care.canTurn.listen((_) => _refresh()),
       if (_small case final SmallPicture small) small.isOn.listen((_) => _onSmall()),
@@ -291,6 +312,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     HardwareKeyboard.instance.addHandler(_onAnyKey);
     _hideSoon();
     _settleFocus();
+    _awaitSubtitles();
   }
 
   @override
@@ -304,7 +326,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _hold.giveBack();
     _small?.close();
     _inSight.dispose();
-    for (final timer in [_hide, _offerEnd, _dimming, _arrival]) {
+    for (final timer in [_hide, _offerEnd, _dimming, _arrival, _patience]) {
       timer?.cancel();
     }
     for (final node in [_screen, _timeline, _buttons, _offer, _list]) {
@@ -432,6 +454,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  void _onSubtitleWait() {
+    _patience?.cancel();
+    if (_isWaitLong) {
+      setState(() => _isWaitLong = _isWaitNew = false);
+    }
+    _awaitSubtitles();
+  }
+
+  /// Subtitles that come at once need no word.
+  void _awaitSubtitles() {
+    if (_playback.subtitleWait.value != null) {
+      _stayForChoice();
+      _patience = Timer(subtitlePatience - _playback.subtitlesWaited, _onLongWait);
+    }
+  }
+
+  void _onLongWait() {
+    _stayForChoice();
+    _isChoiceNew = false;
+    setState(() => _isWaitLong = _isWaitNew = true);
+    _patience = Timer(noticeDuration, () => setState(() => _isWaitNew = false));
+  }
+
+  /// Whoever chose subtitles gets to see what became of that. Nobody else is kept from the picture by it.
+  void _stayForChoice() {
+    if (_isChoiceNew && _hasControls) {
+      _hideSoon();
+    }
+  }
+
+  void _onPoint(bool isPointed) => setState(() => _isLinePointed = isPointed);
+
   void _onScrub(Duration? target) {
     final isScrubbing = target != null;
     // The line shows where a pull on the picture leads. Taps have a sign for that.
@@ -557,6 +611,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _hideControls() {
     _hasControls = false;
+    _isChoiceNew = false;
+    _isLinePointed = false;
     _isOfferChosen = false;
     _hands?.hideMouse();
     _refresh();
@@ -832,6 +888,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: _services.platform.buildVideo(context),
                 ),
                 if (_isSmall) _buildSmall(state) else ..._buildFront(state, queue),
+                if (_isWaitNew) _buildSpokenWait(),
               ],
             ),
           ),
@@ -879,6 +936,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 buttonsNode: _buttons,
                 actionsFor: (programme) => _menu.actionsWith(_live.actionsFor(programme)),
                 isReady: _isReady && !_isCovered,
+                note: _wait,
+                onPoint: _onPoint,
               )
             : PlayerControls(
                 item: item,
@@ -888,6 +947,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 buttonsNode: _buttons,
                 actions: _isReady ? _menu.actionsWith(const []) : const [],
                 isReady: _isReady,
+                note: _wait,
+                onPoint: _onPoint,
               ),
       if (hasHandControls)
         _buildHandControls(queue.item, cover: cover)
@@ -900,14 +961,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       if (Hands.near(context) case final Hands hands when !hasHandControls) _buildArrow(hands),
       _onPicture([
-        if (_isReady && !_isCovered && !_isElsewhere && !_isScrubbing) ...[_buildSubtitles(), _buildSubtitleWait()],
-        if (_isOfferShown)
-          Positioned(
-            left: stage.isBelow ? _offerMargin : Room.sidesOf(context).left,
-            right: stage.isBelow ? _offerMargin : Room.sidesOf(context).right,
-            bottom: _offerInset,
-            child: _buildOffer(_player.offer.value),
-          ),
+        if (_isReady && !_isCovered && !_isElsewhere && !_isScrubbing) _buildSubtitles(),
+        if (_isOfferShown || stage.form == ControlsForm.over) _buildFoot(),
       ]),
       if (_isLocked) VideoLock(key: _lock, onUnlock: () => _setLock(isOn: false)),
     ];
@@ -918,16 +973,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
     child: VideoSubtitles(playback: _playback, insets: _subtitleInsets, isSmallerWithPicture: !_stage.isBar),
   );
 
-  Widget _buildSubtitleWait() => Observe(
-    _playback.subtitleWait,
-    builder: (context, since) => since == null
-        ? const SizedBox.shrink()
-        : SubtitleWait(
-            measure: () => _playback.subtitlesWaited,
-            insets: _subtitleInsets,
-            hasControls: _areControlsOut,
-            canDrawIn: _menu.canDrawInSubtitles,
-          ),
+  /// That subtitles are on their way, for whichever controls there are.
+  Widget? get _wait => _isWaitLong && !_isLinePointed
+      ? SubtitleWait(measure: () => _playback.subtitlesWaited, style: _stage.isBelow ? null : SubtitleWait.onPicture)
+      : null;
+
+  /// What stands at the foot of the picture, above the controls there. An offer goes before the line about subtitles
+  /// where there is no room for all of both.
+  Widget _buildFoot() {
+    final sides = _stage.isBelow ? const EdgeInsets.symmetric(horizontal: _offerMargin) : Room.sidesOf(context);
+    final offer = _isOfferShown ? _buildOffer(_player.offer.value) : null;
+    final hasWait = _stage.form == ControlsForm.over && _hasControls && !_isScrubbing;
+    return Positioned(
+      left: sides.left,
+      right: sides.right,
+      bottom: _offerInset,
+      child: _stage.isBar
+          ? offer!
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: IgnorePointer(
+                    child: Fading(
+                      isShown: hasWait && _isReady && !_isCovered && !_isElsewhere,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: _waitMargin),
+                        child: _wait,
+                      ),
+                    ),
+                  ),
+                ),
+                if (offer != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: _stage.picture.width - sides.horizontal),
+                    child: offer,
+                  ),
+              ],
+            ),
+    );
+  }
+
+  /// Says it to those who hear the app, once, also while the controls are away.
+  Widget _buildSpokenWait() => Positioned(
+    key: const ValueKey('spoken_wait'),
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 1,
+    child: Semantics(liveRegion: true, container: true, label: t('player_subtitles_wait')),
   );
 
   /// All that has room in the [SmallWindow].
@@ -996,18 +1090,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     void accept() => unawaited(_player.acceptOffer());
     return offer != null && _stage.isBar
         ? OfferView(offer: offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer)
-        : Align(
-            alignment: Alignment.centerRight,
-            heightFactor: 1,
-            child: offer == null
-                ? WhiteOffer(
-                    icon: AppIcons.liveTv,
-                    label: t('go_to_live'),
-                    focusNode: _offer,
-                    onAccept: () => unawaited(_player.catchUp()),
-                  )
-                : WhiteOffer.of(offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer),
-          );
+        : offer == null
+        ? WhiteOffer(
+            icon: AppIcons.liveTv,
+            label: t('go_to_live'),
+            focusNode: _offer,
+            onAccept: () => unawaited(_player.catchUp()),
+          )
+        : WhiteOffer.of(offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer);
   }
 
   /// The way back comes and goes with the controls, and with the pointer of a mouse.
@@ -1101,6 +1191,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
         isReady: _isReady && !_isCovered,
         programme: programme,
         line: line,
+        note: _stage.isBelow ? _wait : null,
+        onPoint: _onPoint,
         before: before,
         after: after,
         info: _isInfoShown.value && _isReady ? PlaybackInfo.within(playback: _playback) : null,

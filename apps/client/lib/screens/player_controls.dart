@@ -30,10 +30,16 @@ class PlayerControls extends StatelessWidget {
     this.heading,
     this.programme,
     this.line,
+    this.note,
+    required this.onPoint,
   });
 
   /// Room they take at the bottom of the screen.
   static const height = 230.0;
+
+  /// Above the title, where the shade begins.
+  static const _headRoom = 90.0;
+  static const _noteGap = 5.0;
   static const _timelineRoom = 42.0;
   static const _buttonsRoom = 45.0;
 
@@ -55,6 +61,12 @@ class PlayerControls extends StatelessWidget {
 
   /// Stands where the timeline does while there is none.
   final Widget? line;
+
+  /// A quiet word above everything else. It has its room also while there is none.
+  final Widget? note;
+
+  /// See [Timeline.onPoint].
+  final ValueChanged<bool> onPoint;
 
   @override
   Widget build(BuildContext context) => Align(
@@ -82,11 +94,14 @@ class PlayerControls extends StatelessWidget {
             // A click up here is for the picture, and one that just misses a button is for nothing.
             IgnorePointer(
               child: Padding(
-                padding: Room.marginsOf(context).copyWith(top: 90),
+                padding: Room.marginsOf(context),
                 // The preview above the timeline takes its place.
                 child: Observe(
                   scrubber.target,
-                  builder: (context, target) => Visibility.maintain(visible: target == null, child: _buildTitle()),
+                  builder: (context, target) => Visibility.maintain(
+                    visible: target == null,
+                    child: Column(children: [_buildNote(), _buildTitle()]),
+                  ),
                 ),
               ),
             ),
@@ -100,7 +115,13 @@ class PlayerControls extends StatelessWidget {
                     SizedBox(
                       height: _timelineRoom,
                       child: isReady && player.canSeek
-                          ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode, programme: programme)
+                          ? Timeline(
+                              player: player,
+                              scrubber: scrubber,
+                              focusNode: timelineNode,
+                              programme: programme,
+                              onPoint: onPoint,
+                            )
                           : line,
                     ),
                     const SizedBox(height: 10),
@@ -116,6 +137,13 @@ class PlayerControls extends StatelessWidget {
         ),
       ],
     ),
+  );
+
+  Widget _buildNote() => Container(
+    height: _headRoom,
+    alignment: AlignmentDirectional.bottomStart,
+    padding: const EdgeInsets.only(bottom: _noteGap),
+    child: note,
   );
 
   Widget _buildTitle() => Row(
