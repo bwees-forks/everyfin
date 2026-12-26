@@ -11,7 +11,7 @@ import 'item_menu.dart';
 import 'open_page.dart';
 
 /// Whether there is a browser that somebody would use. On a TV nobody would, and other apps there open videos alone.
-bool _hasBrowser(BuildContext context) {
+bool hasBrowser(BuildContext context) {
   final platform = ServicesScope.of(context).platform;
   return platform.isNear && platform.otherApps != null;
 }
@@ -21,7 +21,7 @@ Uri _serverPage(BuildContext context, String place) =>
     SessionScope.of(context).client.resolve('/web/').replace(fragment: place);
 
 /// The way to the pages where the server is looked after, for whoever does that. Null for all others.
-SettingRow? keeperRow(BuildContext context) => SessionScope.of(context).profile.isAdministrator && _hasBrowser(context)
+SettingRow? keeperRow(BuildContext context) => SessionScope.of(context).profile.isAdministrator && hasBrowser(context)
     ? SettingRow(
         label: t('server_manage'),
         detail: () => t('server_manage_detail'),
@@ -32,7 +32,7 @@ SettingRow? keeperRow(BuildContext context) => SessionScope.of(context).profile.
 
 /// The same for the texts and pictures of one title.
 ItemAction? editAction(BuildContext context, BaseItemDto item) =>
-    SessionScope.of(context).profile.isAdministrator && item.canRefresh && _hasBrowser(context)
+    SessionScope.of(context).profile.isAdministrator && item.canRefresh && hasBrowser(context)
     ? ItemAction(
         label: t('edit_in_browser'),
         icon: AppIcons.edit,
@@ -51,7 +51,7 @@ ItemAction? sitesAction(BuildContext context, BaseItemDto item) {
       ) when page.isScheme('https') || page.isScheme('http'))
         name: page,
   };
-  if (sites.isEmpty || !_hasBrowser(context)) {
+  if (sites.isEmpty || !hasBrowser(context)) {
     return null;
   }
 

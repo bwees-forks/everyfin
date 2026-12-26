@@ -11,6 +11,7 @@ import '../../components/qr_view.dart';
 import '../../components/reading_page.dart';
 import '../../components/setting_list.dart';
 import '../../components/step_page.dart';
+import '../../components/tmdb_logo.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -21,7 +22,10 @@ import '../../theme.dart';
 import '../new_version/new_version_panel.dart';
 import '../open_page.dart';
 import '../send_report.dart';
+import '../web_pages.dart';
 import 'settings_page.dart';
+
+const _codeSize = 180.0;
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
@@ -39,6 +43,14 @@ class AboutPage extends StatefulWidget {
         detail: () => t('report_send_detail'),
         icon: AppIcons.send,
         onSelect: (context) => unawaited(reportToServer(context)),
+      ),
+      SettingRow(
+        label: t('privacy'),
+        detail: () => privacyAddress,
+        icon: AppIcons.lock,
+        onSelect: (context) => hasBrowser(context)
+            ? openPage(context, Uri.parse('https://$privacyAddress'))
+            : Navigator.of(context).push(screenRoute<void>(const _PrivacyPage())),
       ),
       SettingRow(
         label: t('licences'),
@@ -105,8 +117,29 @@ class _AboutPageState extends State<AboutPage> {
     title: appName,
     detail: _describeDevice(_services),
     text: t('about_text', {'app': appName, 'address': sourceAddress}),
-    aside: AboutPage._opensCode(context) ? null : const QrView('https://$sourceAddress', size: 180),
+    aside: AboutPage._opensCode(context) ? null : const QrView('https://$sourceAddress', size: _codeSize),
+    notice: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        const TmdbLogo(width: 100),
+        Text(t('about_tmdb'), style: TextStyles.small),
+      ],
+    ),
     rows: AboutPage.rowsIn(context),
+  );
+}
+
+/// For a device without a browser that anybody would read it in.
+class _PrivacyPage extends StatelessWidget {
+  const _PrivacyPage();
+
+  @override
+  Widget build(BuildContext context) => SettingsPage(
+    title: t('privacy'),
+    text: t('privacy_text', {'app': appName, 'address': privacyAddress}),
+    aside: const QrView('https://$privacyAddress', size: _codeSize),
+    rows: const [],
   );
 }
 

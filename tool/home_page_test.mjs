@@ -1,7 +1,8 @@
-// The start page of everyfin.org, and what goes along with all of its files. Run by tool/test_site.sh.
+// The start page of everyfin.org, the pages of words, and what goes along with all of its files. Run by tool/test_site.sh.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const HOME = 'https://everyfin.org';
 const REPOSITORY = 'https://github.com/zackpollard/everyfin';
@@ -10,14 +11,18 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const findAll = (text, pattern) => [...text.matchAll(pattern)].map(([, found]) => found);
 
 const page = read('site/public/index.html');
+const pages = { '/': page, '/privacy': read('site/public/privacy.html'), '/support': read('site/public/support.html') };
 const lost = read('site/public/404.html');
 const style = read('site/public/style.css');
 const files = readdirSync(new URL('site/public', root), { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map(({ parentPath, name }) => `${parentPath}/${name}`.split('/site/public')[1]);
 
-const ids = findAll(page, /\sid="([^"]+)"/g);
-const links = findAll(page, /<a [^>]*href="([^"]+)"/g);
+const findIds = (text) => findAll(text, /\sid="([^"]+)"/g);
+const links = Object.entries(pages).flatMap(([address, text]) =>
+  findAll(text, /<a [^>]*href="([^"]+)"/g).map((link) => new URL(link, HOME + address)),
+);
+const inside = links.filter(({ origin }) => origin === HOME);
 
 /** The file that Cloudflare answers with. */
 const findFile = (path) => [path, `${path}index.html`, `${path}.html`].find((file) => files.includes(file));
@@ -33,7 +38,7 @@ function getLoaded(text, address) {
 }
 
 const loaded = [
-  ...getLoaded(page, `${HOME}/`),
+  ...Object.entries(pages).flatMap(([address, text]) => getLoaded(text, HOME + address)),
   ...getLoaded(lost, `${HOME}/an/address/that/nobody/has`),
   ...findAll(style, /url\(([^)]+)\)/g).map((name) => new URL(name, `${HOME}/style.css`)),
 ];
@@ -41,6 +46,9 @@ const loaded = [
 test('answers where people and phones look', () => {
   assert.equal(findFile('/'), '/index.html');
   assert.equal(findFile('/in'), '/in.html');
+  // Shops and the app lead to these two.
+  assert.equal(findFile('/privacy'), '/privacy.html');
+  assert.equal(findFile('/support'), '/support.html');
   assert.ok(findFile('/.well-known/assetlinks.json'));
 });
 
@@ -54,26 +62,70 @@ test('loads what is there, and nothing from anybody else', () => {
 });
 
 test('has no file that nobody asks for', () => {
-  const asked = [...loaded.map(({ pathname }) => pathname), ...links.map((link) => `/${link}`), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
+  const asked = [...[...loaded, ...inside].map(({ pathname }) => pathname), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
   const needed = new Set(asked.map(findFile));
   // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs.
   assert.deepEqual(files.filter((file) => !needed.has(file) && !file.startsWith('/cast/')), []);
 });
 
 test('has links that lead somewhere', () => {
-  assert.equal(new Set(ids).size, ids.length);
-  for (const link of links.filter((link) => !link.startsWith('https://'))) {
-    assert.ok(link.startsWith('#') ? ids.includes(link.slice(1)) : findFile(`/${link}`), link);
+  for (const text of Object.values(pages)) {
+    const ids = findIds(text);
+    assert.equal(new Set(ids).size, ids.length);
+  }
+
+  for (const { pathname, hash } of inside) {
+    assert.ok(findFile(pathname), pathname);
+    assert.ok(!hash || findIds(pages[pathname]).includes(hash.slice(1)), `${pathname}${hash}`);
   }
 
   for (const kind of findAll(read('site/public/page.js'), /\['(\w+)', \//g)) {
-    assert.ok(ids.includes(kind), kind);
+    assert.ok(findIds(page).includes(kind), kind);
+  }
+});
+
+// How the page about privacy calls each place that the app has an address of.
+const places = {
+  'everyfin.org': 'This site',
+  'github.com': 'GitHub',
+  'image.tmdb.org': 'TMDB',
+  'www.youtube.com': 'YouTube',
+  // Only to know them when a server names them.
+  'youtube-nocookie.com': 'YouTube',
+  'youtube.com': 'YouTube',
+};
+
+test('names every place that the app has an address of on the page about privacy', () => {
+  const code = ['apps/client', 'packages/core', 'packages/cast', 'packages/jellyfin_api'].flatMap((folder) =>
+    readdirSync(new URL(`${folder}/`, root), { recursive: true, withFileTypes: true })
+      .filter(({ name, parentPath }) => /\.(dart|kt|java|swift|cs|cc|cpp|h|mm)$/.test(name) && !/\/(test|build|dev|ephemeral|\.\w+)(\/|$)/.test(parentPath.slice(fileURLToPath(root).length - 1)))
+      .map(({ name, parentPath }) => readFileSync(`${parentPath}/${name}`, 'utf8')),
+  );
+  const lines = code.flatMap((text) => text.split('\n')).filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line));
+  // At the beginning of a text or of an address in it. Apps have names the other way round, and http://tizen.org is only how
+  // Samsung names things.
+  const pattern = /(?:https?:\/\/|["'])((?!(?:com|org)\.|tizen\.org)(?:[\w-]+\.)+(?:app|com|dev|io|net|org|tv))(?=[/"'])/g;
+  const hosts = lines.flatMap((line) => findAll(line, pattern));
+
+  assert.deepEqual([...new Set(hosts)].sort(), Object.keys(places).sort());
+  const titles = findAll(pages['/privacy'], /<h3>(.+)<\/h3>/g);
+  for (const name of Object.values(places)) {
+    assert.ok(titles.some((title) => title.startsWith(name)), name);
+  }
+});
+
+test('says on the page about privacy what shops want to read there', () => {
+  const [title] = findAll(pages['/privacy'], /<title>(.+)<\/title>/g);
+  assert.equal(title, 'Privacy policy of Everyfin');
+  assert.match(pages['/privacy'], /Last changed on \d+ \w+ \d{4}\./);
+  for (const address of ['/privacy', '/support']) {
+    assert.match(pages[address], /mailto:contact@everyfin\.org/);
   }
 });
 
 test('leads to parts of the README and files of the repository that are there', () => {
   const parts = findAll(read('README.md'), /^#+ (.+)$/gm).map((title) => title.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-'));
-  for (const link of links.filter((link) => link.startsWith(REPOSITORY))) {
+  for (const link of links.map(String).filter((link) => link.startsWith(REPOSITORY))) {
     const [, part, file] = /^(?:#(.+)|\/blob\/main\/(.+))$/.exec(link.slice(REPOSITORY.length)) ?? [];
     assert.ok(!part || parts.includes(part), link);
     assert.ok(!file || existsSync(new URL(file, root)), link);
@@ -111,7 +163,7 @@ test('comes with headers that let in only our own files, and leave the page for 
     assert.match(part, /^[\w-]+ '(self|none)'$/);
   }
 
-  for (const text of [page, lost]) {
+  for (const text of [...Object.values(pages), lost]) {
     assert.doesNotMatch(text, /<style|\s(style|on\w+)="|<script(?! src=)/);
   }
 

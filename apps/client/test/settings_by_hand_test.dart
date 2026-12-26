@@ -276,6 +276,18 @@ void main() {
     });
   }
 
+  for (final (where, window) in [('a phone', null), ('a computer', const Size(1280, 800))]) {
+    testWidgets('what is private opens in the browser of $where', (tester) async {
+      final ctx = await _open(tester, 'About Everyfin', window: window);
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Privacy')));
+      await ctx.settle();
+
+      expect(ctx.platform.otherApps!.opened.single, Uri.parse('https://everyfin.org/privacy'));
+      await ctx.finish();
+    });
+  }
+
   group('the code of the app', () {
     testWidgets('opens in the browser of a phone', (tester) async {
       final ctx = await _open(tester, 'About Everyfin');

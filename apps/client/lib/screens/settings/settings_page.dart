@@ -29,6 +29,7 @@ class SettingsPage extends StatefulWidget {
     this.text,
     this.picture,
     this.aside,
+    this.notice,
   }) : child = SettingList(rows: rows),
        sample = null;
 
@@ -36,7 +37,8 @@ class SettingsPage extends StatefulWidget {
   const SettingsPage.of({super.key, required this.title, required this.child, this.text, this.sample})
     : detail = null,
       picture = null,
-      aside = null;
+      aside = null,
+      notice = null;
 
   static const width = 680.0;
 
@@ -55,6 +57,9 @@ class SettingsPage extends StatefulWidget {
 
   /// Stands beside the text, or below it on a narrow page.
   final Widget? aside;
+
+  /// Stands below both.
+  final Widget? notice;
 
   /// Shows what is set here. It stays in sight while there is room for it and for the list.
   final Widget? sample;
@@ -195,6 +200,11 @@ class _SettingsPageState extends State<SettingsPage> {
           Padding(
             padding: EdgeInsets.only(bottom: bottom),
             child: _buildText(text),
+          ),
+        if (widget.notice case final Widget notice)
+          Padding(
+            padding: EdgeInsets.only(top: 8, bottom: bottom),
+            child: notice,
           ),
       ],
     );

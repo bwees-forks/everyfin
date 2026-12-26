@@ -186,6 +186,23 @@ dt { text-align: right; font-weight: 500; color: var(--soft) }
 .get { isolation: isolate }
 .tag { grid-area: tag; width: fit-content; margin-bottom: .3rem; padding: .1rem .6rem; border-radius: .4rem; background: var(--button); color: var(--on-button); font: 600 .85rem/1.6 Figtree, sans-serif; letter-spacing: 0 }
 
+/* Pages that are only words */
+.plain { --gap: clamp(1.2rem, 2.4vw, 3rem); padding: clamp(6.5rem, 16svh, 10rem) var(--side) clamp(3rem, 6vw, 6rem) }
+.plain > :is(h1, .lede, .since) { margin-left: calc((100% - var(--gap)) * 5 / 12 + var(--gap)) }
+.plain h1 { font-size: clamp(2.2rem, 1.4rem + 2.2vw, 4.4rem) }
+.plain .since { margin-block: .8rem clamp(2.5rem, 5vw, 5rem); color: var(--soft); font-size: .95rem }
+.plain section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 var(--gap); padding: 1.9rem 0; border-top: 1px solid var(--line) }
+.plain h2 { font-size: clamp(1.45rem, 1.1rem + 1vw, 2.2rem) }
+.plain h3 { font-size: 1.15rem; margin: 1.6rem 0 .3rem }
+.plain h3:first-child { margin-top: 0 }
+.plain section > div { max-width: 40em }
+.plain p + p, .plain p + ul, .plain ul + p { margin-top: .8rem }
+.plain ul { list-style: disc; padding-left: 1.2em }
+.plain li + li { margin-top: .35rem }
+.plain a { overflow-wrap: anywhere }
+.foot { padding: 1.6rem var(--side) 3rem; border-top: 1px solid var(--line) }
+.foot a { margin-right: 1.4rem }
+
 /* Lights off */
 .off { position: relative; isolation: isolate; overflow: clip; text-align: center }
 .off .scene { --tv: min(46vw, 60rem); height: calc(var(--tv) * 1.84); overflow: clip }
@@ -279,7 +296,9 @@ summary { cursor: pointer; padding: .5rem 0; width: fit-content }
   .numbers .name { font-size: min(.78rem, 3.3vw) }
   dl > div, .kinds > li { display: block }
   dt { text-align: left; font-size: .95rem }
-  .does h2, .more, .credits h2, details { margin-left: 0 }
+  .does h2, .more, .credits h2, details, .plain > :is(h1, .lede, .since) { margin-left: 0 }
+  .plain section { display: block }
+  .plain h2 { margin-bottom: .7rem }
   .does dl { margin-top: 1.6rem }
   .how { margin-top: .5rem }
 }

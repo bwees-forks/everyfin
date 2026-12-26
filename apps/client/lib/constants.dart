@@ -3,6 +3,9 @@ const appVersion = devBridgeUrl == '' ? '0.1.1' : '0.1.1 (development)';
 const sourceAddress = 'github.com/zackpollard/everyfin';
 const releasesPage = 'https://$sourceAddress/releases';
 
+/// What the app does with what it knows about people. Shops want it in the app, so it has to stay there.
+const privacyAddress = 'everyfin.org/privacy';
+
 /// Address of `tool/device/bridge.py` on the developer's PC. Empty in real builds,
 /// which removes the bridge from the app.
 const devBridgeUrl = String.fromEnvironment('DEV_BRIDGE');

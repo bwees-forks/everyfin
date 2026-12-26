@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:client/components/artwork_image.dart';
 import 'package:client/components/desk_text.dart';
 import 'package:client/components/digit_pad.dart';
+import 'package:client/components/qr_view.dart';
+import 'package:client/components/tmdb_logo.dart';
 import 'package:client/licences.dart';
 import 'package:client/platform/tizen/tizen_platform.dart';
 import 'package:client/screens/home_shell.dart';
@@ -640,6 +642,32 @@ void main() {
       final ctx = await _open(tester, 'About Everyfin', const {});
 
       expect(find.textContaining('github.com/zackpollard/everyfin'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('names TMDB in its own words, beside its own logo', (tester) async {
+      final ctx = await _open(tester, 'About Everyfin', const {});
+
+      // https://www.themoviedb.org/api-terms-of-use, "Attribution".
+      const words =
+          'This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+      expect(find.text(words).hitTestable(), findsOneWidget);
+      final logo = tester.getSize(find.byType(TmdbLogo));
+      expect(logo.aspectRatio, closeTo(273.42 / 35.52, 0.01));
+      expect(logo.height, lessThan(tester.getSize(find.text('Everyfin')).height));
+      await ctx.finish();
+    });
+
+    testWidgets('has what is private in a few words, and a code for reading all of it on a phone', (tester) async {
+      final ctx = await _open(tester, 'About Everyfin', const {});
+
+      await ctx.choose('Privacy');
+      await ctx.shoot('about_privacy');
+
+      expect(find.textContaining('everyfin.org/privacy'), findsOneWidget);
+      expect(tester.widget<QrView>(find.byType(QrView)).address, 'https://everyfin.org/privacy');
+      await ctx.back();
+      expect(ctx.isHighlighted('Privacy'), isTrue);
       await ctx.finish();
     });
 

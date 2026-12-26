@@ -1362,7 +1362,7 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 - Sign-ins and settings are never copied: not to the cloud, and not when somebody moves to a new device. No other app can read them.
 - The app may use the network, see what kind it is, and install its own new versions (VER-2), the last not in a version from a shop. It asks for nothing else. On a Fire TV it may also hear from Alexa (DEV-5), which nobody is asked about.
-- What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
+- What people watch stays between them, their server and this TV, on whose start page it stands as well (HOM-1). The present way to be in there ends in 2027. The next one tells Google what somebody watches, so the client does not use that.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
 **Check:** `adb shell bmgr backupnow org.everyfin` says that a backup is not allowed. In the settings of the TV the app has no permissions, until somebody searches by voice (FND-3).
@@ -2365,6 +2365,18 @@ What someone has taken along to where the server cannot be reached.
 - A server can be set to take no reports. The client says so.
 
 **Check:** play a film, make another one fail, and send a report from the page that says so. Find the file in the dashboard under Logs: both are in it, and neither the token, the password nor the address of the server. Do the same right after the very first sign-in, with an address typed without its port. Search for something while the server restarts, and again while Seerr is stopped: a report does not have the word. Switch off `AllowClientLogUpload` in the server's `system.xml` and send another one.
+
+## What leaves the device
+
+### PRV-1: everybody can read where it goes
+
+- "About Everyfin" has "Privacy". It leads to `https://everyfin.org/privacy`. Where there is no browser, as on a TV, a page of the client says the main thing in three sentences, and has a QR code for the rest.
+- That page names every place that the client ever asks, with what it hands over, in which case and on which system: the person's server, Seerr, GitHub, TMDB, YouTube, Chromecasts, what turns speech into text, and our own site. It says what the device keeps, what is left when the client is taken off, and what each permission is for. One version of it is true for every copy, from a shop or not.
+- A change to the client that asks another place, or hands over something else, changes that page as well, and the date on it. The shops ask the same questions in their forms, so what stands there has to agree.
+- "About Everyfin" names TMDB, with its logo and the sentence that it wants, because posters from there can be on the screen.
+- `https://everyfin.org/support` says where to write to, what to say, and what helps most often. The shops lead people there.
+
+**Check:** press "Privacy" on a phone, on a computer and on a TV: the first two open the page in the browser, and the code on the TV leads a phone to it. Leave the client alone for a day in a network that writes down every name that is asked for, then search by voice, look at something in Seerr and open a trailer: every name is on the page. `tool/test_site.sh` holds it against the addresses in the code.
 
 ## New versions
 

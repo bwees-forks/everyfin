@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support for Everyfin</title>
+<meta name="description" content="Help with the app Everyfin: whom to ask, what to say, and what helps most often.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b090a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#efe5d6" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://everyfin.org/support">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- The shops lead here, so the address has to stay. -->
+<header class="top">
+  <a class="brand" href="/"><img src="icon.svg" width="40" height="40" alt=""> Everyfin</a>
+  <nav aria-label="Pages">
+    <a href="privacy">Privacy</a>
+  </nav>
+</header>
+<main class="plain">
+  <h1>Support</h1>
+  <p class="lede">Something does not work, or you want to know something? Write to <a href="mailto:contact@everyfin.org">contact@everyfin.org</a>, or open <a href="https://github.com/zackpollard/everyfin/issues">an issue on GitHub</a>, where everybody can read it and help.</p>
+  <p class="since">Everyfin is free, and made in spare time. An answer can take some days.</p>
+
+  <section>
+    <h2>What to say</h2>
+    <div>
+      <p>Which device you have, what you did, what happened, and which version it is: that stands under Settings, About Everyfin.</p>
+      <p>A report helps most. Under Settings, About Everyfin, press "Send a report" soon after it happened. That puts a file on your own Jellyfin server, without passwords or addresses. Whoever runs the server finds it in the dashboard under Logs. Attach it to your mail or your issue. It names titles that you have played, and an issue can be read by everybody.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What helps most often</h2>
+    <div>
+      <h3>There is nothing to watch</h3>
+      <p>Everyfin brings no films, series or channels. It plays what is on a <a href="https://jellyfin.org">Jellyfin</a> server, which you run yourself or somebody you know runs for you. It needs Jellyfin 10.11 or later.</p>
+      <h3>It does not find the server</h3>
+      <p>The device and the server have to be in the same network, and the server has to be on. An iPhone, an iPad and a Mac ask once whether the app may find devices at home. If you said no, you can change that in the settings of the device, under Privacy, Local Network. You can also type the address, such as http://192.168.1.20:8096.</p>
+      <h3>A film stutters or does not start</h3>
+      <p>Open "Playback information" while it plays: it says whether the server has to convert the film, and why. Many servers are too slow for that with films in 4K. A lower quality in the menu of the film can help, or a cable instead of Wi-Fi.</p>
+      <h3>Somebody forgot a password</h3>
+      <p>Passwords belong to your Jellyfin server, and whoever runs it can set a new one. We have none of them.</p>
+    </div>
+  </section>
+
+  <section id="remove">
+    <h2>Taking it off again</h2>
+    <div>
+      <p>Sign out first, under your profile in the settings. That ends the sign-in on the server as well, and takes your downloads off the device. Then remove the app like any other. On a computer this is what may be left:</p>
+      <ul>
+        <li><b>Windows</b> asks whether your settings and sign-ins should go too.</li>
+        <li><b>Mac</b>: the folder org.everyfin in Library/Application Support and in Library/Caches, both in your home.</li>
+        <li><b>Linux</b>: the folders .local/share/org.everyfin and .cache/org.everyfin in your home.</li>
+      </ul>
+      <p>What your server has noted about you stays there until whoever runs it deletes it.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Who makes it</h2>
+    <div>
+      <p>Everyfin is open source, and not made by the Jellyfin project. Please do not ask them about it. What it does with what it knows about you is on the page about <a href="privacy">privacy</a>.</p>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <p><a href="/">Everyfin</a> <a href="privacy">Privacy</a> <a href="https://github.com/zackpollard/everyfin">Source</a></p>
+</footer>
+</body>
+</html>
