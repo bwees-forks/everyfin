@@ -44,7 +44,7 @@ class VoiceInput(private val app: Context, private val front: Front, messenger: 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "find" -> result.success(
-                find()?.let { mapOf("way" to "handedOn", "name" to it.loadLabel(app.packageManager).toString()) },
+                find()?.let { mapOf("way" to "handedOn", "name" to nameOf(it)) },
             )
             "ask" -> access.ask(result)
             "openSettings" -> {
@@ -79,6 +79,10 @@ class VoiceInput(private val app: Context, private val front: Front, messenger: 
         val chosen = Settings.Secure.getString(app.contentResolver, CHOSEN)?.let(ComponentName::unflattenFromString)
         return there.firstOrNull { it.component == chosen } ?: there.firstOrNull()
     }
+
+    /** Google's is called "Speech Recognition and Synthesis" on a TV, which does not tell anybody who listens. */
+    private fun nameOf(service: ServiceInfo) =
+        if (service.packageName.startsWith("com.google.")) "Google" else service.loadLabel(app.packageManager).toString()
 
     private val ServiceInfo.component get() = ComponentName(packageName, name)
 
