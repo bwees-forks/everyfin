@@ -72,17 +72,19 @@ ImageProvider artworkProvider(BuildContext context, Artwork artwork, double widt
       // Without an address it fails like any other picture that cannot be had.
       ? session.seerr.pictureUri(artwork.tag, width: rounded) ?? Uri()
       : artwork.uri(session.client, width: rounded);
-  return pictureAt(context, uri, isOutside: isOutside, isKept: isKept);
+  return pictureAt(context, uri, width: rounded, isOutside: isOutside, isKept: isKept);
 }
 
-/// Of the server of whoever is watching.
-ImageProvider pictureAt(BuildContext context, Uri uri, {bool isOutside = false, bool isKept = true}) => StoredPicture(
-  uri,
-  serverId: SessionScope.of(context).account.serverId,
-  isOutside: isOutside,
-  isKept: isKept,
-  store: ServicesScope.of(context).pictures,
-);
+/// Of the server of whoever is watching. For [width], see [StoredPicture.width].
+ImageProvider pictureAt(BuildContext context, Uri uri, {int? width, bool isOutside = false, bool isKept = true}) =>
+    StoredPicture(
+      uri,
+      serverId: SessionScope.of(context).account.serverId,
+      width: width,
+      isOutside: isOutside,
+      isKept: isKept,
+      store: ServicesScope.of(context).pictures,
+    );
 
 class _Fallback extends StatelessWidget {
   const _Fallback({required this.width, this.name, this.icon});

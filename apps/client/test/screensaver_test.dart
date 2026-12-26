@@ -265,7 +265,12 @@ void main() {
     expect(find.descendant(of: _screensaver, matching: find.byType(Image)), findsOneWidget);
     final old = pictures.addresses.firstWhere((address) => '$address'.contains('b3') && '$address'.contains('1920'));
     bool isAtHand(Uri uri) => PaintingBinding.instance.imageCache.containsKey(
-      StoredPicture(uri, serverId: 's1', store: ctx.platform.pictures),
+      StoredPicture(
+        uri,
+        serverId: 's1',
+        width: int.parse(uri.queryParameters['fillWidth']!),
+        store: ctx.platform.pictures,
+      ),
     );
     expect(pictures.addresses.where(isAtHand).map((address) => address.pathSegments[1]), contains('m2'));
     expect(isAtHand(old), isFalse);

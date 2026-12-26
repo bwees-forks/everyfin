@@ -11,13 +11,21 @@ class StoredPicture extends ImageProvider<StoredPicture> {
   const StoredPicture(
     this.uri, {
     required this.serverId,
+    this.width,
     this.isOutside = false,
     this.isKept = true,
     required PictureStore store,
   }) : _store = store;
 
+  /// A picture this much wider than asked for is not worth the work of making it smaller.
+  static const _spare = 1.2;
+
   final Uri uri;
   final String serverId;
+
+  /// How wide it was asked for. A server sends some far larger all the same, and in 4K one takes 33 MB. So no more of it is
+  /// unpacked than has a use. Null for the whole picture.
+  final int? width;
 
   /// Whether it is of a title that is not on the server. It may still be on the same host.
   final bool isOutside;
@@ -48,22 +56,29 @@ class StoredPicture extends ImageProvider<StoredPicture> {
   Future<Codec> _load(ImageDecoderCallback decode) async {
     final bytes = await _fetch();
     try {
-      return await decode(await ImmutableBuffer.fromUint8List(bytes));
+      return await _unpack(bytes, decode);
     } on Exception {
       // The one on the disk may be damaged. One that came just now fails in the same way again.
       if (!await _store.drop(uri, serverId: serverId)) {
         rethrow;
       }
 
-      return decode(await ImmutableBuffer.fromUint8List(await _fetch()));
+      return _unpack(await _fetch(), decode);
     }
   }
 
-  @override
-  bool operator ==(Object other) => other is StoredPicture && other.uri == uri && other.serverId == serverId;
+  Future<Codec> _unpack(Uint8List bytes, ImageDecoderCallback decode) async =>
+      decode(await ImmutableBuffer.fromUint8List(bytes), getTargetSize: width == null ? null : _limit);
+
+  TargetImageSize _limit(int sent, int height) =>
+      sent > width! * _spare ? TargetImageSize(width: width) : TargetImageSize(width: sent, height: height);
 
   @override
-  int get hashCode => Object.hash(uri, serverId);
+  bool operator ==(Object other) =>
+      other is StoredPicture && (other.uri, other.serverId, other.width) == (uri, serverId, width);
+
+  @override
+  int get hashCode => Object.hash(uri, serverId, width);
 
   @override
   String toString() => 'StoredPicture($uri)';
