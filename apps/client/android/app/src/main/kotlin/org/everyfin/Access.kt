@@ -21,6 +21,12 @@ class Access(
     /** Who waits for an answer. */
     private var asker: MethodChannel.Result? = null
 
+    /** Whether Android may say no by itself this time, without a question on the screen. */
+    private var maySkip = false
+
+    /** What people were asked about already. */
+    private val asked by lazy { app.getSharedPreferences("access", Context.MODE_PRIVATE) }
+
     val isAllowed get() = app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     fun ask(result: MethodChannel.Result) {
@@ -31,12 +37,14 @@ class Access(
 
         asker?.success("no")
         asker = result
+        maySkip = !page.shouldShowRequestPermissionRationale(permission) && asked.getBoolean(permission, false)
+        asked.edit().putBoolean(permission, true).apply()
         page.requestPermissions(arrayOf(permission), question)
     }
 
     /**
-     * Android asks twice at most, and says no by itself from then on. It tells that by wanting no word about what this is for, as it
-     * also does when somebody went back from the first question. The settings help both of them.
+     * Android asks twice at most, and says no by itself from then on, without a word about it. It only tells whether it wants the app
+     * to say what this is for: after the first no, but neither before that nor after the second.
      */
     fun onAnswer(page: Activity, question: Int) {
         if (question != this.question) {
@@ -46,8 +54,8 @@ class Access(
         asker?.success(
             when {
                 isAllowed -> "yes"
-                page.shouldShowRequestPermissionRationale(permission) -> "no"
-                else -> "never"
+                maySkip && !page.shouldShowRequestPermissionRationale(permission) -> "never"
+                else -> "no"
             },
         )
         asker = null
