@@ -97,6 +97,12 @@ void main() {
     }
   });
 
+  test('a film begins at the very place where somebody left it, also when iOS does not say what it plays', () {
+    final sut = [readCapabilities(_today), readCapabilities(_oldest), publishedCapabilities];
+
+    expect(sut.map((device) => device.landsExactly), everyElement(isTrue));
+  });
+
   test('what AVPlayer shows without a picture is converted, and so is what it leaves in halves', () {
     for (final support in readCapabilities(_today).video) {
       expect(support.isInterlacedShown, isFalse);

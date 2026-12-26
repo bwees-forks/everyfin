@@ -44,11 +44,7 @@ class TvosPlatform implements ClientPlatform {
   /// [http] fetches the pictures.
   static Future<TvosPlatform> load(Logger logger, {required HttpClient http}) async {
     final device = TvosDevice(logger);
-    final (facts, abilities, store) = await (
-      device.describe(),
-      AppleAbilities.ask(logger, landsExactly: true),
-      KeptStore.open(),
-    ).wait;
+    final (facts, abilities, store) = await (device.describe(), AppleAbilities.ask(logger), KeptStore.open()).wait;
     if (facts.isSimulated) {
       _ignoreSecondHighlight();
     }

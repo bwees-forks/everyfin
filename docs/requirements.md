@@ -1410,11 +1410,11 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### APT-4: out of sight
 
-- A video pauses when the app goes out of sight, and stands at the very picture where it was when somebody comes back. Resuming one that was left yesterday begins there too, not a few seconds before.
+- A video pauses when the app goes out of sight, and is there again when somebody comes back, at most half a second earlier. Resuming one that was left yesterday begins at the very picture, not a few seconds before.
 - When tvOS has ended the app in the meantime, the film is the first one under "Continue watching" and goes on from its place.
 - Music goes on. The TV shows what plays, and its remote and the control centre reach it.
 
-**Check:** pause a film with a clock in its picture, press Home, wait a minute and come back: the clock says the same. Leave the film and resume it: it goes on from there. Press Home during a film, open other apps until ours is no longer among those that are open, and come back: the film is the first one, and resumes at its place. Press Home during a song, and pause it from the home page of the TV.
+**Check:** pause a film with a clock in its picture, press Home, wait a minute and come back: the clock says the same, or one second less. Leave the film and resume it: it goes on from there. Press Home during a film, open other apps until ours is no longer among those that are open, and come back: the film is the first one, and resumes at its place. Press Home during a song, and pause it from the home page of the TV.
 
 ### APT-5: what plays
 
@@ -2237,6 +2237,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### IOS-10: playing
 
 - Films, channels, recordings and music play as on a Samsung TV: from where someone stopped, with jumps, other sound, other speeds, and back to live.
+- A film goes on with the very picture where it was left, and a jump ends at the very place, not a few seconds before. A film that was paused when the app went out of sight is there again at most half a second earlier.
 - The picture turns together with the device, and keeps its shape.
 - A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
 - One song of an album goes over into the next without a gap, unless the server has to convert it or does not know how long the first one is.
@@ -2244,7 +2245,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - What plays next begins without the pages of the app ever standing still, also when the server does not answer.
 - A video whose length nobody knows, such as one that a browser recorded, plays from its beginning.
 
-**Check:** `tool/test_ios_player.sh` passes. Play a film from the start and from the middle, turn the device, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Play a video that `ffmpeg -i <film> -live 1 -f webm pipe:1 > <file>` made. Play an album whose songs run into each other. Pause it just as one of them begins. Mute a song from another device for its last 20 seconds and unmute it 5 seconds before its end: the next one can be heard. Take the next song out of the queue 5 seconds before it begins: it is never heard.
+**Check:** `tool/test_ios_player.sh` passes. Play a film from the start and from the middle, turn the device, and jump in both directions. Leave a film with a clock in its picture and resume it: the clock goes on from there. Jump ten seconds back: it says ten seconds less. Pause it, go to the Home Screen, wait a minute and come back: it says the same, or one second less. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Play a video that `ffmpeg -i <film> -live 1 -f webm pipe:1 > <file>` made. Play an album whose songs run into each other. Pause it just as one of them begins. Mute a song from another device for its last 20 seconds and unmute it 5 seconds before its end: the next one can be heard. Take the next song out of the queue 5 seconds before it begins: it is never heard.
 
 ### IOS-11: what the device can play
 

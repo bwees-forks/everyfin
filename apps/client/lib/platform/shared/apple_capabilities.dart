@@ -14,6 +14,7 @@ const publishedCapabilities = PlaybackCapabilities(
   canSeekGrowing: true,
   opensPieceLists: true,
   isGapless: true,
+  landsExactly: true,
   speeds: _speeds,
   pictureShapes: PictureShape.values,
 );
@@ -69,21 +70,18 @@ const _hdr = [
 
 /// What this device plays as things are now. `Abilities.swift` says so again when another screen comes or goes.
 class AppleAbilities {
-  AppleAbilities._(this._logger, {required this.landsExactly});
+  AppleAbilities._(this._logger);
 
   static const channel = MethodChannel('client/abilities');
 
-  static Future<AppleAbilities> ask(Logger logger, {bool landsExactly = false}) async {
-    final abilities = AppleAbilities._(logger, landsExactly: landsExactly);
+  static Future<AppleAbilities> ask(Logger logger) async {
+    final abilities = AppleAbilities._(logger);
     channel.setMethodCallHandler((call) async => abilities._ask());
     await abilities._ask();
     return abilities;
   }
 
   final Logger _logger;
-
-  /// See [PlaybackCapabilities.landsExactly]. AVPlayer does, but only the app for the Apple TV has been measured with it.
-  final bool landsExactly;
 
   PlaybackCapabilities get capabilities => _capabilities;
   PlaybackCapabilities _capabilities = publishedCapabilities;
@@ -94,7 +92,7 @@ class AppleAbilities {
         ..._videoTypes.values,
         ..._soundTypes.values,
       ]);
-      _capabilities = readCapabilities(facts!, landsExactly: landsExactly);
+      _capabilities = readCapabilities(facts!);
       _logger.debug('This device plays ${_capabilities.video.map((video) => video.codec).join(', ')}');
     } on PlatformException catch (error, stack) {
       _logger.error('iOS did not say what this device plays', error, stack);
@@ -104,7 +102,7 @@ class AppleAbilities {
 
 /// Makes sense of what `Abilities.swift` has found out. AVPlayer names more than it has a chip for, and what a chip does not
 /// decode is too slow for a film, or stays dark.
-PlaybackCapabilities readCapabilities(Map<String, Object?> facts, {bool landsExactly = false}) {
+PlaybackCapabilities readCapabilities(Map<String, Object?> facts) {
   List<T> list<T>(String name) => [...(facts[name]! as List<Object?>).cast<T>()];
   final (plays, chips) = ({...list<String>('plays')}, {...list<String>('chips')});
   final screen = list<VideoRangeType>('hdr');
@@ -161,7 +159,7 @@ PlaybackCapabilities readCapabilities(Map<String, Object?> facts, {bool landsExa
     canSeekGrowing: true,
     opensPieceLists: true,
     isGapless: true,
-    landsExactly: landsExactly,
+    landsExactly: true,
     speeds: _speeds,
     pictureShapes: PictureShape.values,
     hdr: screen,
