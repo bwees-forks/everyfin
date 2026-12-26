@@ -7,7 +7,7 @@ import 'remote_link.dart';
 
 /// What was sent to a device, and what of that was on last. There is nothing else to go by while the page says nothing.
 class CastSent {
-  const CastSent(this.items, {this.index = 0, this.from = Duration.zero, this.sourceId, this.conversion});
+  const CastSent(this.items, {this.index = 0, this.from = Duration.zero, this.sourceId, this.conversion, this.run});
 
   final List<BaseItemDto> items;
   final int index;
@@ -16,6 +16,9 @@ class CastSent {
 
   /// What the server converts for it.
   final String? conversion;
+
+  /// What our own page calls it. Null on the page of Jellyfin.
+  final String? run;
 }
 
 /// To a page on a Chromecast, with no server in between. The page is told what to play and does the rest with the server

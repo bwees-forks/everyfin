@@ -25,7 +25,8 @@ class RemoteLinkFailed implements Exception {
 }
 
 /// Hears how a device is. It [isHeld] while what it has on does not move yet, such as when the server still converts it.
-typedef RemoteListener = void Function(SessionInfoDto session, {bool isHeld});
+/// The [offer] is what can be passed over there right now, from a device that says so.
+typedef RemoteListener = void Function(SessionInfoDto session, {bool isHeld, MediaSegmentType? offer});
 
 /// The way to the player of another device.
 ///
@@ -50,4 +51,13 @@ abstract interface class RemoteLink {
   Future<void> seekTo(Duration position);
 
   Future<void> obey(GeneralCommandType command, Map<String, Object> arguments);
+}
+
+/// The way to a page of our own, which can do more than the players of others.
+abstract interface class OwnLink implements RemoteLink {
+  /// Shows [position] there with its picture, while somebody looks for a place. Null when they no longer do.
+  void aim(Duration? position);
+
+  /// Passes over what there is an offer for.
+  Future<void> skip();
 }

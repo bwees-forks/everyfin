@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/cast/test/hex.dart';
 import '../../../packages/cast/test/pretended_device.dart';
+import '../../../packages/cast/test/pretended_everyfin_page.dart';
 import '../../../packages/cast/test/pretended_jellyfin_page.dart';
 import 'harness.dart';
 
@@ -54,7 +55,8 @@ class _Shelf implements PretendedJellyfin {
 
 /// Somebody at home with Chromecasts, which play what this app sends them.
 class CastContext extends TestContext {
-  CastContext(WidgetTester tester, [Map<String, Object?> answers = const {}])
+  /// [ownPage] is what the app takes for the one of ours, which the device knows as `ours`.
+  CastContext(WidgetTester tester, {this.ownPage = everyfinCastPage, Map<String, Object?> answers = const {}})
     : super(tester, {
         'POST /QuickConnect/Initiate': {'Code': 'code', 'Secret': 'secret'},
         'POST /QuickConnect/Authorize': true,
@@ -66,10 +68,11 @@ class CastContext extends TestContext {
         'GET /Sessions': const <Object>[],
         ...answers,
       }) {
-    castReach = (ways: _Ways(), open: _open);
+    castReach = (ways: _Ways(), open: _open, ownPage: ownPage);
     platform.castSearch = search;
   }
 
+  final String ownPage;
   final search = FakeCastSearch();
 
   /// Whom the app wanted to speak with, one after the other.
@@ -89,6 +92,12 @@ class CastContext extends TestContext {
               now: () => testNow(tester),
               takes: takes,
             ),
+            'ours': () => PretendedEveryfinPage(
+              now: () => testNow(tester),
+              ask: (_) => isStreamless ? 'cannotPlay' : null,
+              onReport: (_, {required id, required at, required isOver}) {},
+              reportTime: () => Duration.zero,
+            ),
           },
         )
         ..proof = emptyProof
@@ -98,6 +107,8 @@ class CastContext extends TestContext {
   String? get playing => (device.page as PretendedJellyfinPage?)?.itemId;
 
   PretendedJellyfinPage get page => device.page! as PretendedJellyfinPage;
+
+  PretendedEveryfinPage get ours => device.page! as PretendedEveryfinPage;
 
   Future<CastLine> _open(CastNeighbour neighbour) async {
     lines.add(neighbour.id);

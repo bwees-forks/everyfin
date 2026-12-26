@@ -415,6 +415,9 @@ class Stage {
     open: _reach.open,
     findBitrate: () async => null,
     findPage: () => page ?? server.user.configuration?.castReceiverId,
+    // This walk is about Jellyfin's page.
+    ownPage: '',
+    findWishes: CastWishes.new,
     check: (proof) => checkProof(proof, now: DateTime.now()),
     steady: () => _watch.elapsed,
     logger: notes,

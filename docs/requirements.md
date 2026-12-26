@@ -1315,6 +1315,18 @@ It is at `https://everyfin.org/cast/`, and used from the day on that the app kno
 
 **Check:** `tool/test_cast_page.sh` looks for the token after each of its checks, in every address that was asked for, in every message and in what is kept, and for any address that is not one of those. `tool/test_site.sh` holds the rules in `site/_headers` against this.
 
+### CST-9: our own page where the device knows it
+
+- From the day on that the app has the ID of our page (CST-7), it is the one that plays on Chromecasts and TVs with Google Cast. Until then nothing is different, and no device is asked for it.
+- A device that does not know our page, does not begin with it, or on which it says nothing for ten seconds gets Jellyfin's page, and nobody hears of that. Speakers and displays such as the Nest Hub have that one anyway.
+- While somebody looks for a place on the line here, the TV shows it, with its picture as in CST-7. Letting go goes there, and leaving the page here ends it.
+- An intro and the like can be skipped here while the TV offers it, with one button at the lower right of the picture. When it goes, nothing comes under the thumb in its place.
+- What is asked for shows here at once, and what somebody does with another remote within a second.
+- When the server of the TV is away, that is said here, and is over by itself when the film goes on.
+- The switch of CST-2 is for this page as well.
+
+**Check:** the tests in `packages/core/test/everyfin_cast_link_test.dart` and `apps/client/test/cast_own_page_test.dart`, with a pretended device that has both pages. Once the page is registered: choose the TV, and see our page there. Hold the mark on the line of the phone and move it: the picture on the TV follows. Skip an intro from the phone. Pause with the remote of the TV: the phone shows it. Take the ID out of the app again, or choose a device that was not named to Google: Jellyfin's page comes, and nothing is said.
+
 ## On Android TV
 
 ### ATV-1: starting and leaving

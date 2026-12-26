@@ -651,7 +651,7 @@ class Session {
   /// Playing on Chromecasts from here. Null where nobody does.
   late final Casts? casts = switch (_services.castReach) {
     null => null,
-    (:final ways, :final open) => Casts(
+    (:final ways, :final open, :final ownPage) => Casts(
       isOn: _services.preferences.usesCasts,
       client: client,
       account: account,
@@ -678,6 +678,12 @@ class Session {
         (:final chosen, :final measured, automatic: _, custom: _) => chosen ?? measured,
       },
       findPage: () => profile.user.value?.configuration?.castReceiverId,
+      ownPage: ownPage,
+      findWishes: () => CastWishes(
+        skip: {for (final type in PersonPreferences.segmentTypes) type: preferences.segmentAction(type).value},
+        is24Hour: reading.value.is24Hour,
+        language: reading.value.language.language,
+      ),
       check: (proof) => checkProof(proof, now: _services.now()),
       steady: () => _services.clock.steady,
       logger: _services.logger,

@@ -1040,7 +1040,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 ### Chromecasts
 
-`packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`).
+`packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`), or [our own](#our-own-page-for-chromecasts) where the device knows that.
 
 - **A line** (`CastLine`) is TLS on port 8009, with messages that have a length and seven fields. Google only describes what is said on it, so the numbers of the fields are from [Chromium](https://chromium.googlesource.com/openscreen/+/refs/heads/main/cast/common/channel/proto/cast_channel.proto).
 - **Whatever happens to it ends the line and never the app**: a message that nobody can read or that is longer than 64 KB, a cut in the middle of writing, a device that says nothing for 10 to 15 seconds. We give a sign of life every 5 seconds. Every question has a limit.
@@ -1063,10 +1063,10 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
   - Where the server makes none, the device gets that of the person, as in the official app: Quick Connect is off (401 when asking for a code), or they may not have another device or session (403 when letting it in). A 401 when letting it in means that their own sign-in has ended.
   - Whoever joins what plays already uses the token that is there. A new one would stop the film.
 
-**Playing on one** is playing on another device. `CastLink` is a `RemoteLink` like the one to other Jellyfin apps, and makes of what the page and Google's player in it say what the server would say of an app (`SessionInfoDto`). So the wishes, the queue and the page with the buttons know no difference. Below it, `CastStage` has the line and the page on the device, and makes the line again when it is cut. `Casts` belongs to a person, has the one device in use, and keeps what was sent there, so that the app can go on with it after it was gone. `RemoteDevices.cast` chooses a device, and `casting` says how it goes and what went wrong.
+**Playing on one** is playing on another device. `CastLink` is a `RemoteLink` like the one to other Jellyfin apps, there is one for Jellyfin's page (`JellyfinCastLink`) and one for ours (`EveryfinCastLink`), and it makes of what the page and Google's player in it say what the server would say of an app (`SessionInfoDto`). So the wishes, the queue and the page with the buttons know no difference. Below it, `CastStage` has the line and the page on the device, and makes the line again when it is cut. `Casts` belongs to a person, has the one device in use, and keeps what was sent there, so that the app can go on with it after it was gone. `RemoteDevices.cast` chooses a device, and `casting` says how it goes and what went wrong.
 
 - **One after the other:** the line, the proof, the address of the server, a token, the film. The page needs some seconds to come up and does so meanwhile. It learns nothing before there is a token for it.
-- **What the page does wrong** was seen on a television with its version 1.3.2, and the pretended page in `packages/cast/test` does the same.
+- **What Jellyfin's page does wrong** was seen on a television with its version 1.3.2, and the pretended page in `packages/cast/test` does the same.
   - It misses what is said right after its start. So `PlayNow` is said again every 2 seconds until the page says anything at all, and at most 8 times. A page that has spoken is told only once more, after 8 seconds, because every `PlayNow` begins the film anew.
   - It has words for other tracks and other places in the queue, and sends the server numbers with them that this does not take. So everything begins once more, from the place where it was: stop, wait until that is over, play. The screen shows what was asked for from the first moment on. Only the next title and the one before go by a word of the page, which is quicker.
   - It lays "Ready to cast" over whatever is on when the server has answered its stop, if nothing follows in the queue, and takes that away only with the next film. So the next one is asked for when the server does not list the last any more, or after 3 seconds. A film that never came may not be on that list at all, so after one that the server converted it is always those 3 seconds, counted from its end. The server answers after 0.02 to 0.04 seconds, but after 1.7 to 2.1 when it converted the film, because it waits until that has ended. So the app ends that itself just before it says stop, and then the answer mostly comes as quickly. The last title of a queue begins anew for the same reason, also when it is the next one. `Identify` for a film that is on its way covers it too, so whoever comes back only says that when the film moves.
@@ -1135,6 +1135,17 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 - **Google's player tells the whole network where a film comes from**, in three places of one message. The page takes the address out of copies, as the player goes on with the same objects.
 - **A film that somebody else sends has stopped ours before the page can say no.** So the page begins ours again where it was.
 - **An empty style element has to be allowed by its hash.** Google's player makes one and fills it later, and dies without it. Nothing else inline is let in.
+
+#### Which page a device gets
+
+`everyfinCastPage` is the ID that Google gives our page. It is empty until the page is registered, and then the app asks no device for it and does everything as before. With an ID nothing else has to be changed.
+
+- **The device is asked whether it knows our page** (`GET_APP_AVAILABILITY`), on the same line that is used after that, and has two seconds for the answer. Before Google has published the page, only the devices know it that were named for it in Google's console.
+- **Jellyfin's page comes in its place without a word** when the device does not know ours, when it refuses to begin with it, and when ours says nothing for ten seconds. Then this device is not asked for it again while the app runs, so nobody waits those seconds twice.
+- **It is Jellyfin's page from the start** on speakers and on Google's screens for a table, which ours is not made for yet. Channels go to neither.
+- **What plays there goes on where it is.** With a film of this person on one of the two pages, choosing the device again takes that page.
+- **The link to our page guesses nothing,** because the page says how it is whenever that changes. It keeps the last wish until the page has it, greets the page every two seconds until that says its first word, and lets go when the page has something with another `run`.
+- **It is never this device for the server.** Where the server makes no sign-in for the TV, the page has that of the person, but always an ID of its own (`CastSignIn.ownDeviceId`). Otherwise the server would take the phone for the one that plays.
 
 #### What the app and the page say to each other
 

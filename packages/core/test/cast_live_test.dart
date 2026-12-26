@@ -57,6 +57,8 @@ void main() => withServer('cast-page', (find) {
       check: (_) => ProofFinding.genuine,
       findBitrate: () async => null,
       findPage: () => user.configuration?.castReceiverId,
+      ownPage: '',
+      findWishes: CastWishes.new,
       steady: () => watch.elapsed,
       logger: logger,
     );

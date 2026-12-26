@@ -91,8 +91,9 @@ class PretendedDevice {
   /// Nobody gets a line any more.
   bool isAway = false;
 
-  /// Whether it says no to these words.
+  /// Whether it says no to these words, or nothing at all.
   bool Function(Json words) refuses = (_) => false;
+  bool Function(Json words) ignores = (_) => false;
 
   /// How long it takes until a page is there, and until it is gone when somebody asks for that.
   Duration delay = Duration.zero;
@@ -315,6 +316,10 @@ class _Sender {
     void answer(Json answer) => say(deviceNamespace, {...answer, 'requestId': words['requestId']}, to: name);
     void refuse(String type, String reason) => answer({'type': type, 'reason': reason});
     void answerStatus(Json status) => answer({'type': 'RECEIVER_STATUS', 'status': status});
+
+    if (_device.ignores(words)) {
+      return;
+    }
 
     if (_device.refuses(words)) {
       return refuse('INVALID_REQUEST', 'NOT_ALLOWED');

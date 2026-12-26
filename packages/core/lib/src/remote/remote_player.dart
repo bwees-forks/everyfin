@@ -115,6 +115,7 @@ class RemotePlayer implements PlaybackDirector {
   late SessionInfoDto _told = session.value;
   Duration _toldAt = Duration.zero;
   bool _isHeld = false;
+  MediaSegmentType? _offer;
   Timer? _gap;
 
   /// Running while something was asked for. The server says nothing when the device does nothing.
@@ -138,6 +139,9 @@ class RemotePlayer implements PlaybackDirector {
 
   /// Whether what it has on does not move yet, although nobody has paused it.
   bool get isWaiting => _start != null || _isHeld;
+
+  /// What can be passed over there right now, such as the intro. Null for everything that does not say so.
+  MediaSegmentType? get offer => isWaiting ? null : _offer;
 
   bool get isChannel => item?.type == BaseItemKind.tvChannel;
 
@@ -171,10 +175,11 @@ class RemotePlayer implements PlaybackDirector {
   /// Hears from now on what the device does.
   void follow() => _link.follow(onTold: receive, onProblem: _onProblem);
 
-  void receive(SessionInfoDto fresh, {bool isHeld = false}) {
+  void receive(SessionInfoDto fresh, {bool isHeld = false, MediaSegmentType? offer}) {
     // What moved until now has got this far.
     _put(position);
     _isHeld = isHeld || fresh.nowPlayingItem == null;
+    _offer = offer;
     _told = fresh;
     _toldAt = _steady();
     _review();
@@ -365,6 +370,21 @@ class RemotePlayer implements PlaybackDirector {
   }
 
   Future<void> seekBy(Duration offset) => seekTo(position + offset);
+
+  /// Shows a place there while somebody looks for one here, on a device that can. Null when they no longer do.
+  void aim(Duration? position) => switch (_link) {
+    final OwnLink link => link.aim(position),
+    _ => null,
+  };
+
+  /// Passes over what there is an [offer] for.
+  Future<void> skipOffer() async {
+    if (_link case final OwnLink link when offer != null) {
+      _offer = null;
+      session.value = SessionInfoDto({...session.value.json});
+      await _ask(link.skip);
+    }
+  }
 
   Future<void> selectAudio(int index) =>
       _obey(GeneralCommandType.setAudioStreamIndex, arguments: {'Index': index}, expect: {'AudioStreamIndex': index});

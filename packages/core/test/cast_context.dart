@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 
 import '../../cast/test/hex.dart';
 import '../../cast/test/pretended_device.dart';
+import '../../cast/test/pretended_everyfin_page.dart';
 import '../../cast/test/pretended_jellyfin_page.dart';
 import 'accounts_test.dart' show newAccount;
 import 'fake_line.dart';
@@ -159,7 +160,8 @@ String _idOf(String name) => switch (name.replaceAll(RegExp(r'[^\w\s]'), '')) {
 
 /// Someone who plays on Chromecasts from here. The devices and the server only pretend, and so does the player.
 class CastContext {
-  CastContext(this.time) : playing = queue.TestContext(type: 'Movie') {
+  /// [ownPage] is what the app takes for the one of ours, which the devices know as `ours`.
+  CastContext(this.time, {this.ownPage = everyfinCastPage}) : playing = queue.TestContext(type: 'Movie') {
     server.answers.addAll({
       'GET /Users/Me': {
         'Id': 'u1',
@@ -216,6 +218,10 @@ class CastContext {
                       pages.add(page = newPage());
                       return page;
                     },
+                  'ours': () {
+                    ourPages.add(ours = newOwnPage());
+                    return ours;
+                  },
                   'other': () => PretendedGooglePage(),
                 },
               )
@@ -227,6 +233,7 @@ class CastContext {
   }
 
   final FakeTime time;
+  final String ownPage;
   final queue.TestContext playing;
   final line = FakeLine();
   final store = MemoryStore();
@@ -259,8 +266,8 @@ class CastContext {
   final _listed = <String, ({String id, DateTime until})>{};
   static const _idleLimit = Duration(minutes: 10);
 
-  static Json _describePage(String device) => {
-    'Client': 'Chromecast',
+  Json _describePage(String device) => {
+    'Client': device == ownDeviceId && ourPages.isNotEmpty ? 'Everyfin Chromecast' : 'Chromecast',
     'ApplicationVersion': '1.3.2',
     'DeviceName': 'Chromecast',
     'DeviceId': device,
@@ -268,6 +275,11 @@ class CastContext {
   };
 
   bool isListed([CastNeighbour device = den]) => _listed.containsKey(_idOf(device.name));
+
+  /// What our own page calls the device at the server, whichever that is.
+  static const ownDeviceId = 'test-cast-u1';
+
+  bool get isOwnListed => _listed.containsKey(ownDeviceId);
 
   /// The same person has [id] on in the kitchen, from another app.
   void playInKitchen(String id, {required Duration at}) =>
@@ -312,6 +324,12 @@ class CastContext {
   late PretendedJellyfinPage page;
   final pages = <PretendedJellyfinPage>[];
   PretendedJellyfinPage Function() newPage = () => throw UnimplementedError();
+
+  /// The same for the page of ours.
+  late PretendedEveryfinPage ours;
+  final ourPages = <PretendedEveryfinPage>[];
+  late PretendedEveryfinPage Function() newOwnPage = makeOwnPage;
+  CastWishes wishes = const CastWishes();
 
   /// Takes only what a real server takes.
   void _hearReport(String what, Json state, {required String device}) {
@@ -384,6 +402,30 @@ class CastContext {
     return page..takes = takes ?? page.takes;
   }
 
+  PretendedEveryfinPage makeOwnPage({Duration? wakes = const Duration(milliseconds: 500)}) => PretendedEveryfinPage(
+    now: time.now,
+    wakes: wakes,
+    ask: (play) => isCutOff
+        ? 'serverAway'
+        : !tokens.contains((play['server']! as Json)['token'])
+        ? 'signedOut'
+        : isStreamless
+        ? 'cannotPlay'
+        : null,
+    onReport: (play, {required id, required at, required isOver}) {
+      if (!tokens.contains((play['server']! as Json)['token'])) {
+        refusedReports++;
+        return;
+      }
+
+      _hearReport(isOver ? '/Stopped' : '/Progress', {
+        'ItemId': id,
+        'PositionTicks': Duration(milliseconds: (at * 1000).round()).inTicks,
+      }, device: (play['device']! as Json)['id']! as String);
+    },
+    reportTime: () => reportTime,
+  );
+
   /// The app begins anew, with what it has kept. Nothing on the devices changes.
   void restart({String address = 'http://server', String? token = 't1'}) {
     line.drop();
@@ -410,6 +452,8 @@ class CastContext {
       check: (_) => finding,
       findBitrate: () async => bitrate,
       findPage: () => wantedPage,
+      ownPage: ownPage,
+      findWishes: () => wishes,
       steady: steady,
       logger: playing.logger,
     );
@@ -490,27 +534,28 @@ class CastContext {
 }
 
 /// A test with [CastContext], after which nothing secret is in the log.
-void check(String description, Future<void> Function(CastContext ctx) body) => test(description, () async {
-  final time = FakeTime();
-  await time.run(() async {
-    final ctx = CastContext(time);
-    ctx.newPage = ctx.makePage;
-    ctx.sut.start();
-    ctx.line.open();
-    await time.settle();
-    await body(ctx);
-    ctx.sut.stop();
-    ctx.line.drop();
-    await time.pass(const Duration(seconds: 20));
-    expect(ctx.pages.where((page) => page.isOn && page.isCovered), isEmpty);
-    expect([
-      ...ctx.playing.logger.notes,
-      ...ctx.playing.logger.errors,
-    ], everyElement(isNot(matches(r'token|192\.168|//server'))));
-    expect(ctx.devices.values.map((device) => device.lines), everyElement(0));
-    for (final device in ctx.devices.values) {
-      device.leavePage();
-    }
-    expect(time.repeating, 0);
-  });
-});
+void check(String description, Future<void> Function(CastContext ctx) body, {String ownPage = everyfinCastPage}) =>
+    test(description, () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final ctx = CastContext(time, ownPage: ownPage);
+        ctx.newPage = ctx.makePage;
+        ctx.sut.start();
+        ctx.line.open();
+        await time.settle();
+        await body(ctx);
+        ctx.sut.stop();
+        ctx.line.drop();
+        await time.pass(const Duration(seconds: 20));
+        expect(ctx.pages.where((page) => page.isOn && page.isCovered), isEmpty);
+        expect([
+          ...ctx.playing.logger.notes,
+          ...ctx.playing.logger.errors,
+        ], everyElement(isNot(matches(r'token|192\.168|//server'))));
+        expect(ctx.devices.values.map((device) => device.lines), everyElement(0));
+        for (final device in ctx.devices.values) {
+          device.leavePage();
+        }
+        expect(time.repeating, 0);
+      });
+    });

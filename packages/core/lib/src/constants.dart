@@ -835,6 +835,22 @@ const remoteAbsenceLimit = Duration(seconds: 12);
 /// The page for Chromecasts that Jellyfin has published, for servers that name none.
 const jellyfinCastPage = 'F007D354';
 
+/// Our own page for Chromecasts, https://everyfin.org/cast/, as Google calls it. Empty until it is registered there, and
+/// until then nothing asks for it.
+const everyfinCastPage = '';
+
+/// How long a device that refuses our own page is asked for it again. Jellyfin's comes in its place after that.
+const castOwnLaunchLimit = Duration(seconds: 1);
+
+/// In the names of Google's screens for a table. They show Jellyfin's page for now, as ours is drawn for a television.
+const castHubModel = 'Hub';
+
+/// How often our own page is greeted until it says something. It hears nothing before it is up.
+const castHelloInterval = Duration(seconds: 2);
+
+/// How often our own page hears where a finger is that looks for a place.
+const castAimInterval = Duration(milliseconds: 200);
+
 /// The most that a Chromecast gets in bits per second when nobody has chosen that. Without a number the page measures
 /// one by itself, and gets it wrong.
 const castBitrate = 100 * 1000 * 1000;

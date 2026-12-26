@@ -16,11 +16,17 @@ import 'cast_page.dart';
 import 'cast_server.dart';
 import 'cast_sign_in.dart';
 import 'cast_stage.dart';
+import 'everyfin_cast_link.dart';
+import 'everyfin_page.dart';
 import 'jellyfin_cast_link.dart';
 import 'remote_link.dart';
 
-/// The way from this device to Chromecasts. Whoever opens a line gets one of its own.
-typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open});
+/// The way from this device to Chromecasts, and our own page on them, which is empty where there is none. Whoever opens a
+/// line gets one of its own.
+typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open, String ownPage});
+
+/// A page as Google calls it, and whether it is our own.
+typedef _Page = ({String id, bool isOwn});
 
 /// What was sent to a Chromecast, to go on with it from here after the app was gone.
 class _Kept {
@@ -44,6 +50,8 @@ class _Kept {
   /// Whether the person chose to play elsewhere, so that nothing goes there again before they choose it.
   final bool isLeft;
 
+  _Page get _place => (id: page, isOwn: sent.run != null);
+
   static _Kept? read(String? text) {
     if (text == null) {
       return null;
@@ -65,6 +73,7 @@ class _Kept {
         from: (json['from'] as int? ?? 0).ticks,
         sourceId: json['source'] as String?,
         conversion: json['conversion'] as String?,
+        run: json['run'] as String?,
       ),
       page: json['page']! as String,
       bitrate: json['bitrate']! as int,
@@ -87,6 +96,7 @@ class _Kept {
     'from': sent.from.inTicks,
     'source': ?sent.sourceId,
     'conversion': ?sent.conversion,
+    'run': ?sent.run,
     'page': page,
     'bitrate': bitrate,
     'isTrusted': isTrusted,
@@ -96,17 +106,22 @@ class _Kept {
 
 /// One time that a device is used.
 class _Cast {
-  _Cast(this.device, {required this.page, this.mayTrust}) : isShown = mayTrust != null;
+  _Cast(this.device, {this.mayTrust}) : isShown = mayTrust != null;
 
   _Cast.again(_Kept kept)
     : device = kept.device,
-      page = kept.page,
+      page = kept._place,
       bitrate = kept.bitrate,
       isTrusted = kept.isTrusted,
       isShown = false;
 
   final CastNeighbour device;
-  final String page;
+
+  /// Null until it is chosen.
+  _Page? page;
+
+  /// The one on which the device was asked for its pages, for whoever opens the next.
+  Future<CastLine>? line;
 
   /// Asks the person, once and not out of the blue when a line comes back. Null when nobody is there to answer.
   Future<bool> Function()? mayTrust;
@@ -129,8 +144,9 @@ class _Cast {
 /// The Chromecast that somebody plays on from here. There is one at a time.
 class Casts {
   /// [open] makes a line to a device. [findBitrate] tells the most that it may get in bits per second, null when nobody
-  /// has chosen that, and [findPage] which page the server wants to be there. [check] looks at what a device shows of
-  /// itself.
+  /// has chosen that, and [findPage] which page the server wants to be there. Our [ownPage] comes before that on every
+  /// device that knows it, unless it is empty, and hears from [findWishes] what the person likes. [check] looks at what a
+  /// device shows of itself.
   Casts({
     required this.isOn,
     required JellyfinClient client,
@@ -141,6 +157,8 @@ class Casts {
     required Future<CastLine> Function(CastNeighbour device) open,
     required Future<int?> Function() findBitrate,
     required String? Function() findPage,
+    required String ownPage,
+    required CastWishes Function() findWishes,
     required ProofFinding Function(DeviceProof proof) check,
     required Duration Function() steady,
     required Logger logger,
@@ -153,6 +171,8 @@ class Casts {
        _open = open,
        _findBitrate = findBitrate,
        _findPage = findPage,
+       _ownPage = ownPage,
+       _findWishes = findWishes,
        _check = check,
        _steady = steady,
        _logger = logger;
@@ -168,6 +188,8 @@ class Casts {
   final Future<CastLine> Function(CastNeighbour device) _open;
   final Future<int?> Function() _findBitrate;
   final String? Function() _findPage;
+  final String _ownPage;
+  final CastWishes Function() _findWishes;
   final ProofFinding Function(DeviceProof proof) _check;
   final Duration Function() _steady;
   final Logger _logger;
@@ -184,6 +206,9 @@ class Casts {
   /// The one that the sign-in for devices belongs to, and that ends it.
   _Cast? _letIn;
 
+  /// Devices on which our own page did not come up. They are not asked for it again while the app runs.
+  final _passedOver = <String>{};
+
   /// Below the name of the person, so it goes when they do.
   String get _key => '${_account.id}/castDevice';
 
@@ -196,8 +221,12 @@ class Casts {
     }
 
     final askedAt = _steady();
-    final cast = _Cast(device, page: _findPage() ?? jellyfinCastPage, mayTrust: mayTrust);
     news.value = CastNews(device, step: CastStep.connecting);
+    final link = await _prepare(_Cast(device, mayTrust: mayTrust));
+    return link?..askedAt = askedAt;
+  }
+
+  Future<CastLink?> _prepare(_Cast cast) async {
     final link = await _enter(cast);
     if (link == null) {
       return null;
@@ -212,8 +241,15 @@ class Casts {
       if (!await _join(link, cast)) {
         await _launch(link, cast);
       }
-      return link..askedAt = askedAt;
+      return link;
     } on CastException catch (error) {
+      if (link == _link && !link.isLeft && _canDoWithout(cast, error)) {
+        _logger.debug('Our own page does not come up on the Chromecast: $error');
+        _passedOver.add(cast.device.id);
+        cast.page = _theirs;
+        return _prepare(cast);
+      }
+
       _abandon(link, cast, error, cast.isDeclined ? null : CastTrouble.unanswered);
     } on RequestRejected catch (error) {
       _abandon(link, cast, error, error.isUnauthorized ? CastTrouble.signedOut : CastTrouble.serverAway);
@@ -223,6 +259,12 @@ class Casts {
     }
     return null;
   }
+
+  _Page get _theirs => (id: _findPage() ?? jellyfinCastPage, isOwn: false);
+
+  /// Whether it is our own page that the [error] is about, and not the device.
+  bool _canDoWithout(_Cast cast, CastException error) =>
+      cast.page!.isOwn && !cast.isDeclined && (error is CastRefused || error is CastUnanswered);
 
   /// Goes on with what this person left playing on a device, and starts nothing there. Null when it is over, and when the
   /// device does not answer. Nobody has asked for it, so there is no news of that. [patience] is how long the next of
@@ -314,32 +356,88 @@ class Casts {
       // Its page may still be on its way. That is for the new one now, and not to be ended.
       last!.stage.leave();
     }
+    cast.page ??= _ownPage.isEmpty ? _theirs : await _choosePage(cast);
+    if (turn != _turns) {
+      cast.line?.then((line) => line.cut()).ignore();
+      return null;
+    }
+
     _cast = cast;
     return _link = _create(cast)..isPageKept = isPageKept;
   }
 
+  /// What plays there for this person goes on, on whichever page that is. Otherwise it is our own, where the device knows
+  /// that and has a place for all that it shows.
+  Future<_Page> _choosePage(_Cast cast) async {
+    final CastNeighbour(:id, :model, :hasPicture) = cast.device;
+    if (!hasPicture || model.contains(castHubModel) || _passedOver.contains(id)) {
+      return _theirs;
+    }
+
+    final line = cast.line = _open(cast.device)..ignore();
+    try {
+      final device = CastDevice(await line);
+      final kept = _Kept.read(_store.read(_key));
+      if (kept != null && kept.device.id == id && (await device.getStatus()).find(kept.page) != null) {
+        return kept._place;
+      }
+
+      return await device.knows(_ownPage) ? (id: _ownPage, isOwn: true) : _theirs;
+    } on CastException catch (error) {
+      _logger.debug('Could not ask the Chromecast for our own page: $error');
+      return _theirs;
+    }
+  }
+
   CastLink _create(_Cast cast) {
     late final CastLink link;
-    return link = JellyfinCastLink(
-      device: cast.device,
-      openStage: ({required onSaid, required onChanged}) => CastStage(
-        open: () => _open(cast.device),
-        vouch: (device) => _vouch(device, cast),
-        page: cast.page,
-        onSaid: onSaid,
-        onChanged: onChanged,
-        steady: _steady,
-        logger: _logger,
-      ),
-      server: _server,
-      onStep: (step) => _tell(link, cast, step: step),
-      onTrouble: (trouble) => _tell(link, cast, trouble: trouble),
-      // One that took too long to leave has lost its place to another.
-      onSent: (sent) => link == _link ? unawaited(_keep(cast, sent)) : null,
-      onLeft: ({required isDone}) => isDone && cast == _letIn ? _forget() : Future.value(),
+    void tellStep(CastStep step) => _tell(link, cast, step: step);
+    void tellTrouble(CastTrouble trouble) => _tell(link, cast, trouble: trouble);
+    // One that took too long to leave has lost its place to another.
+    void keep(CastSent sent) => link == _link ? unawaited(_keep(cast, sent)) : null;
+    Future<void> forget({required bool isDone}) => isDone && cast == _letIn ? _forget() : Future.value();
+    CastStage openStage({
+      required void Function(CastMessage message) onSaid,
+      required void Function(CastChange change) onChanged,
+    }) => CastStage(
+      open: () => _openOf(cast),
+      vouch: (device) => _vouch(device, cast),
+      page: cast.page!.id,
+      onSaid: onSaid,
+      onChanged: onChanged,
       steady: _steady,
       logger: _logger,
     );
+    return link = cast.page!.isOwn
+        ? EveryfinCastLink(
+            device: cast.device,
+            openStage: openStage,
+            version: _client.identity.version,
+            findWishes: _findWishes,
+            onStep: tellStep,
+            onTrouble: tellTrouble,
+            onSent: keep,
+            onLeft: forget,
+            steady: _steady,
+            logger: _logger,
+          )
+        : JellyfinCastLink(
+            device: cast.device,
+            openStage: openStage,
+            server: _server,
+            onStep: tellStep,
+            onTrouble: tellTrouble,
+            onSent: keep,
+            onLeft: forget,
+            steady: _steady,
+            logger: _logger,
+          );
+  }
+
+  Future<CastLine> _openOf(_Cast cast) {
+    final line = cast.line ?? _open(cast.device);
+    cast.line = null;
+    return line;
   }
 
   void _tell(CastLink link, _Cast cast, {CastStep? step, CastTrouble? trouble}) {
@@ -379,7 +477,8 @@ class Casts {
     userId: _account.userId,
     token: token,
     device: cast.device.name,
-    deviceId: findCastId(cast.device.name) ?? _signIn.deviceId,
+    // Ours says who it is. The other one makes that of the name, or leaves it to the token.
+    deviceId: cast.page!.isOwn ? _signIn.ownDeviceId : findCastId(cast.device.name) ?? _signIn.deviceId,
     bitrate: cast.bitrate!,
   );
 
@@ -454,7 +553,7 @@ class Casts {
     _Kept(
       cast.device,
       sent: sent,
-      page: cast.page,
+      page: cast.page!.id,
       bitrate: cast.bitrate!,
       isTrusted: cast.isTrusted,
       isLeft: cast.isLeft,

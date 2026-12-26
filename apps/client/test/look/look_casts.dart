@@ -56,7 +56,11 @@ class LookCasts {
   final String _choice;
   final _devices = <CastNeighbour, PretendedDevice>{};
 
-  late final CastReach reach = (ways: const SystemWays(), open: (device) async => _devices[device]!.connect());
+  late final CastReach reach = (
+    ways: const SystemWays(),
+    open: (device) async => _devices[device]!.connect(),
+    ownPage: everyfinCastPage,
+  );
 
   /// One after the other, as at home.
   late final search = _findSoon();

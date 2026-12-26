@@ -14,8 +14,8 @@ class CastServer {
       _userId = userId,
       _logger = logger;
 
-  /// What the page calls itself at the server.
-  static const _pageClient = 'Chromecast';
+  /// What Jellyfin's page and ours call themselves at the server.
+  static const _pageClients = {'Chromecast', 'Everyfin Chromecast'};
 
   final JellyfinClient _client;
   final String _userId;
@@ -60,7 +60,7 @@ class CastServer {
 
   Future<List<SessionInfoDto>> _findPages(String? itemId, {String? deviceId}) async => [
     for (final session in await _client.session.getSessions())
-      if (session.client == _pageClient && session.userId == _userId)
+      if (_pageClients.contains(session.client) && session.userId == _userId)
         if (deviceId == null || session.deviceId == deviceId)
           if (session.nowPlayingItem?.id case final id? when itemId == null || id == itemId) session,
   ];

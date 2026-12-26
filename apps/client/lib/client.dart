@@ -93,6 +93,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger, HttpClient h
         : (
             ways: const SystemWays(),
             open: (device) => openCastLine(InternetAddress(device.address), port: device.port),
+            ownPage: everyfinCastPage,
           ),
     createClient: (route, {token}) => JellyfinClient(
       route: route,

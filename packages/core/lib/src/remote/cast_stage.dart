@@ -101,11 +101,11 @@ class CastStage {
     return isFound = hasPage;
   }
 
-  /// Puts our page there if it is not.
-  Future<void> launch() async {
+  /// Puts our page there if it is not. A device that refuses it is asked again for as long as the [patience] lasts.
+  Future<void> launch({Duration patience = castLaunchLimit}) async {
     if (_page == null) {
       _isWanted = true;
-      await (_launching ??= _launch().whenComplete(() => _launching = null));
+      await (_launching ??= _launch(patience).whenComplete(() => _launching = null));
     }
   }
 
@@ -113,7 +113,7 @@ class CastStage {
   void callOff() => _isWanted = false;
 
   /// One that is there already may have the film of somebody else on.
-  Future<void> _launch() async {
+  Future<void> _launch(Duration patience) async {
     final device = await _device!;
     final since = _steady();
     while (true) {
@@ -125,7 +125,7 @@ class CastStage {
       } on CastRefused catch (error) {
         // It does that for a moment after the end of the last one.
         _logger.debug('The Chromecast does not begin with the page: $error');
-        if (_steady() - since >= castLaunchLimit) {
+        if (_steady() - since >= patience) {
           rethrow;
         }
         await Future<void>.delayed(castLaunchInterval);

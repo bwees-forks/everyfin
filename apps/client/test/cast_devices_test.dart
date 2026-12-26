@@ -37,13 +37,16 @@ void main() {
     double textScale = 1,
     void Function(FakePlatform platform)? begin,
   }) async {
-    final ctx = CastContext(tester, {
-      for (var i = 1; i <= 3; i++) ...{
-        'GET /Items/m$i': newFilm(i),
-        'POST /Items/m$i/PlaybackInfo': {'PlaySessionId': 'p$i', 'MediaSources': newFilm(i)['MediaSources']},
+    final ctx = CastContext(
+      tester,
+      answers: {
+        for (var i = 1; i <= 3; i++) ...{
+          'GET /Items/m$i': newFilm(i),
+          'POST /Items/m$i/PlaybackInfo': {'PlaySessionId': 'p$i', 'MediaSources': newFilm(i)['MediaSources']},
+        },
+        ...answers,
       },
-      ...answers,
-    });
+    );
     begin?.call(ctx.platform);
     await ctx.start(phone: phone, window: window, edges: _edges, textScale: textScale);
     return ctx;
