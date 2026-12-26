@@ -19,6 +19,11 @@ if [ "$webos_ndk_version" = 11.2.0 ]; then
   flutter_webos_commit=950398131830e9bd5dc91e588c3db8f5c42322be
   flutter_webos_flutter_commit=c6f67dede3d4aa1aa7a69dd56a3494a5cde6cc80
 fi
+# Chromium as Google built it when these versions were made. The first Chromecasts are still at 70.
+old_browsers=(
+  70:587811:a83baae72d70d4c337c7af6fb190ec3fbb082b94af1e16c5f28390dfd7771612
+  90:857949:3f190ac8f610ac676ba23976e616641bc5283b0956b049a2a2a4c522f7647614
+)
 FLUTTER_TIZEN_ROOT=${FLUTTER_TIZEN_ROOT:-$root/.toolchain/flutter-tizen}
 FLUTTER_TVOS_ROOT=${FLUTTER_TVOS_ROOT:-$root/.toolchain/flutter-tvos}
 FLUTTER_WEBOS_ROOT=${FLUTTER_WEBOS_ROOT:-$root/.toolchain/flutter-webos}
