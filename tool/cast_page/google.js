@@ -12,6 +12,7 @@
   const PlayerState = names('IDLE PLAYING PAUSED BUFFERING');
   const [FAILED, LOAD_FAILED, NOT_FOUND] = [999, 905, 311];
   const CLOCK = 100;
+  const CONNECTS = 10000;
   /** So many seconds are fetched ahead of where it plays. */
   const AHEAD = 10;
 
@@ -46,12 +47,27 @@
   const answer = ({ senderId, requestId }, words) => senderId && write(MEDIA, senderId, Object.assign({ requestId }, words));
   const config = () => options.playbackConfig || {};
 
+  /** What the page has set for the player inside of it, called Shaka. */
+  const deep = (...path) => path.reduce((all, name) => (all || {})[name], config().shakaConfig);
+
+  /** The page may take its time before anything is asked. After that the server has ten seconds, twice, unless the page gives it more. */
   async function fetchPart(url, handler, as) {
     const request = { url, headers: {} };
-    if (config()[handler]) config()[handler](request);
-    const answer = await fetch(request.url, { headers: request.headers });
+    if (config()[handler]) await config()[handler](request);
+    const patience = deep('streaming', 'retryParameters', 'connectionTimeout') || CONNECTS;
+    const ask = async () => {
+      const ending = new AbortController();
+      const late = setTimeout(() => ending.abort(), patience);
+      return fetch(request.url, { headers: request.headers, signal: ending.signal }).finally(() => clearTimeout(late));
+    };
+    const answer = await ask().catch(ask);
     if (!answer.ok) throw Object.assign(new Error(String(answer.status)), { code: NOT_FOUND });
     return answer[as]();
+  }
+
+  async function fetchPiece(url) {
+    const piece = new Uint8Array(await fetchPart(url, 'segmentRequestHandler', 'arrayBuffer'));
+    if (config().segmentHandler) config().segmentHandler(piece);
   }
 
   const canPlay = (codecs) => (facts.plays || ['avc1', 'mp4a', 'av01', 'vp09']).some((codec) => codecs.includes(codec));
@@ -72,12 +88,17 @@
     let end = 0;
     let pieces = [];
     let length = 0;
+    let header = null;
     (await fetchPart(address, 'manifestRequestHandler', 'text')).split('\n').forEach((words) => {
       const [, time] = words.match(/^#EXTINF:([\d.]+)/) || [];
+      const [, start] = words.match(/^#EXT-X-MAP:.*URI="([^"]+)"/) || [];
+      if (start) header = new URL(start, address).href;
       if (time) length = Number(time);
       else if (words && !words.startsWith('#')) pieces.push({ url: new URL(words, address).href, start: end, end: (end += length) });
     });
-    return { pieces, end, stream: streams[0].words };
+    // It looks into the first piece for captions, wherever the film is to begin.
+    if (!deep('manifest', 'hls', 'disableClosedCaptionsDetection')) await Promise.all([header, pieces[0].url].filter(Boolean).map(fetchPiece));
+    return { header, pieces, end, stream: streams[0].words };
   }
 
   function show(newState) {
@@ -178,11 +199,12 @@
     if (item.isFetching) return;
     item.isFetching = true;
     try {
-      const { pieces } = item.opened;
+      const { pieces, header } = item.opened;
       const at = item === current ? place : 0;
       for (const piece of pieces.filter(({ isThere, start, end: over }) => !isThere && over > at && start <= at + AHEAD)) {
-        await fetchPart(piece.url, 'segmentRequestHandler', 'arrayBuffer');
-        piece.isThere = true;
+        // It asks for the header along with the first piece that it needs.
+        await Promise.all([item.hasHeader || !header ? null : fetchPiece(header), fetchPiece(piece.url)]);
+        item.hasHeader = piece.isThere = true;
       }
     } finally {
       item.isFetching = false;

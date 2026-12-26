@@ -267,6 +267,22 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(100, 30);
       });
 
+      test('has the server begin a film only once, however long that takes', async () => {
+        const part = /\/hls1\/[^/]+\/(-?\d+)\.mp4$/;
+        // Google's player gives up on what is not there after ten seconds by itself.
+        ctx.door.delay = (path) => (part.test(path) && !path.endsWith('/-1.mp4') ? 11000 : 0);
+        ctx.play([ctx.find('The Glass Harbour')], { at: 120 });
+        await ctx.wait('its first piece', () => ctx.door.asked.some(({ url }) => part.test(url.split('?')[0])));
+        await ctx.state(({ phase }) => phase === 'playing');
+        ctx.door.delay = () => 0;
+        await ctx.moves(120);
+        const parts = ctx.door.asked.map(({ url }) => part.exec(url.split('?')[0])).filter(Boolean).map(([, number]) => Number(number));
+        const [first, header] = parts;
+        assert.ok(first > 0, `${parts}`);
+        // For the header alone it would begin where the film does.
+        assert.deepEqual([header, parts.filter((number) => number === first).length], [-1, 1], `${parts}`);
+      });
+
       test('says that the server takes its time', async () => {
         let answer;
         ctx.door.answers.set('/PlaybackInfo', new Promise((done) => (answer = done)));

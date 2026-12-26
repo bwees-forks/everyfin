@@ -12,12 +12,14 @@ export async function openDoor(port, address) {
     /** What to answer in place of the server: a number, a text or what is to be JSON, or a promise of it. By the end of the place. */
     answers: new Map(),
     isClosed: false,
+    /** For how many milliseconds the server is busy before it answers something. */
+    delay: () => 0,
     /** How many have found it closed. */
     turnedAway: 0,
     address: `http://127.0.0.1:${port}`,
     close: () => server.closeAllConnections() || server.close(),
   };
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     if (door.isClosed) {
       door.turnedAway += 1;
       return request.socket.destroy();
@@ -36,6 +38,8 @@ export async function openDoor(port, address) {
       });
     }
     const { method, url: path, headers } = request;
+    const wait = request.method === 'OPTIONS' ? 0 : door.delay(pathname);
+    if (wait) await new Promise((done) => setTimeout(done, wait));
     const onward = ask({ hostname, port: behind, method, path, headers }, (answer) => {
       response.writeHead(answer.statusCode, answer.headers);
       answer.pipe(response);

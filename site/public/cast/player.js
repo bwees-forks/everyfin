@@ -4,6 +4,12 @@ import { hideToken } from './server.js';
 
 /** So long before the end the next film is fetched, so that it follows without a pause. */
 const AHEAD = 30;
+/** A server can need so long for the first piece of a film in 4K. By itself the player gives up after ten seconds, twice. */
+const PATIENCE = 60000;
+/** What a film in pieces begins with, by its name at the server. */
+const HEADER = /\/-1\.mp4(\?|$)/;
+/** By then the player has asked for a piece as well, unless it wants the header first. */
+const ASKS = 1000;
 /** What the player is told to play while nobody knows yet where that comes from. */
 const COMING = 'coming';
 
@@ -30,13 +36,45 @@ export function takePlayer(context, film, hear, asked) {
   /** Gives the player the title that it waits for. Null when it waits for none. */
   let answer = null;
   let sign = () => {};
+  /** Whether the header has to wait for the first piece, whether that was asked for, and what ends the waiting. */
+  let isHeld = false;
+  let isPieceAsked = false;
+  let release = () => {};
 
   // It writes down addresses, in a log that anybody can read who has the device in their network.
   context.setLoggerLevel(LoggerLevel.NONE);
   player.setMediaElement(film);
 
   const settings = new cast.framework.PlaybackConfig();
-  settings.manifestRequestHandler = settings.segmentRequestHandler = (request) => sign(request);
+  settings.manifestRequestHandler = (request) => sign(request);
+  // For the header alone the server converts a film from its beginning, only to throw that away and begin anew at the place.
+  // With the first piece from there it has the header too. The player asks for both at once, so the header waits.
+  const hold = (isOn) => {
+    isHeld = isOn;
+    isPieceAsked = false;
+    release();
+    release = () => {};
+  };
+  settings.segmentRequestHandler = (request) => {
+    sign(request);
+    const isHeader = HEADER.test(request.url);
+    isPieceAsked = isPieceAsked || !isHeader;
+    if (!isHeader || !isHeld) return undefined;
+    return new Promise((done) => {
+      const others = release;
+      release = () => [others, done].forEach((go) => go());
+      setTimeout(() => isPieceAsked || done(), ASKS);
+    });
+  };
+  settings.segmentHandler = (piece) => {
+    hold(false);
+    return piece;
+  };
+  settings.shakaConfig = {
+    // It would look for them in the first piece, wherever the film is to begin.
+    manifest: { hls: { disableClosedCaptionsDetection: true } },
+    streaming: { retryParameters: { connectionTimeout: PATIENCE, stallTimeout: PATIENCE, timeout: PATIENCE } },
+  };
   settings.manifestHandler = (list) => {
     // The page has its own small pictures to look for a place. The player would fetch them for nothing.
     const wanted = hideToken(list).replace(/^#EXT-X-IMAGE-STREAM-INF.*\n?/gm, '');
@@ -155,6 +193,7 @@ export function takePlayer(context, film, hear, asked) {
     current = null;
     isComing = false;
     sign = () => {};
+    hold(false);
   };
   // What comes of it is told by the events.
   const load = (request) => void Promise.resolve(player.load(Object.assign(new messages.LoadRequestData(), request))).catch(() => {});
@@ -179,6 +218,7 @@ export function takePlayer(context, film, hear, asked) {
       current = key;
       isLoading = true;
       sign = signNew;
+      hold(at > 0);
       const wish = { media: describe(title), at, isPaused };
       if (answer) answer(wish);
       else load(put(wish, {}));
