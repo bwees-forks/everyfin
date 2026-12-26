@@ -44,6 +44,14 @@ It has to feel excellent: as quick as it can be made without anything that could
 
 **Check:** note the time from OK to the first picture for a film, for one that is continued in the middle, for the next episode, for a channel and for the change to another. Do it again with every answer delayed by 200 ms: from a page that has been open for two seconds, a film starts later only by what the video itself is delayed. Then stay on the page of a film for a few seconds, choose another sound and press Play at once: it plays with that one. Watch some of it on a phone and stop, wait until the page shows the new place, and press Resume: it goes on there. The server shows no conversion and nothing playing while a page is only open. Change channels and look at the log of the server: it hears of the next one about half a second after the last one was left. Do it with a tuner that allows one stream, also passing over some channels: none is refused in the end.
 
+### SPD-4: leaving a video
+
+- The page behind a video is there at once and answers every key, whatever the player is busy with at that moment, and however many times in a row that happens.
+- Everything the client has in memory for a video goes with it: preview images, lists and pieces. While it plays there is a fixed limit to that, however long the video is and however large its picture.
+- No picture is unpacked much larger than it is shown, whatever size the server sends it in.
+
+**Check:** take a film in 4K with chapters and preview images, and a line that is slower than the film. Jump, leave a second later, and move about on its page. Do that five times in a row, leave it five times while it simply plays, and open another film straight after. Every key is answered within half a second. The log of a build for development says at each leaving what the client holds: the same each time, and no preview images afterwards.
+
 ## Live TV
 
 ### LTV-1: go to a channel by typing its number
