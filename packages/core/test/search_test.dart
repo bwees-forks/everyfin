@@ -230,6 +230,25 @@ void main() {
       expect(ctx.server.to('/Items').last.uri.queryParameters['searchTerm'], 'dark');
     });
 
+    test('asks again for what the keys mean once there are names, and leaves out what those found', () async {
+      final ctx = await _newGuessing(['Dark City', 'East of Eden']);
+      final keys = keysOf('3275');
+      final shown = Shelves()..show(await ctx.sut.find(keys));
+      await shown.answer;
+      expect(ctx.server.to('/Items').last.uri.queryParameters['searchTerm'], '3275');
+      expect(_namesOf(shown.visible.value!.first), ['Dark City', 'East of Eden']);
+
+      shown.show(await ctx.sut.find(keys, guess: ctx.sut.guess(keys)));
+      await shown.ensure();
+
+      final terms = ctx.server.to('/Items').map((request) => request.uri.queryParameters['searchTerm']);
+      expect(terms.nonNulls.last, 'dark');
+      expect(shown.visible.value!.take(2).map(_namesOf), [
+        ['Dark City'],
+        ['East of Eden'],
+      ]);
+    });
+
     test('asks for the digits when no name fits', () async {
       final ctx = await _newGuessing(['Heat']);
 

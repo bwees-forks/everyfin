@@ -227,7 +227,6 @@ class Search {
       for (final row in _rows)
         if ([...row.where(kinds.contains)] case final List<BaseItemKind> found when found.isNotEmpty)
           _row(
-            typed,
             ItemQuery(term: term, kinds: found, parentId: _parentId),
             guess: guess,
           ),
@@ -270,11 +269,11 @@ class Search {
     ];
   }
 
-  Shelf _row(String typed, ItemQuery query, {Guess? guess}) {
+  Shelf _row(ItemQuery query, {Guess? guess}) {
     final isProgramme = query.kinds.contains(BaseItemKind.liveTvProgram);
     return Shelf(
-      // Rows with the same ID keep what they show.
-      id: [query.kinds.first.value, typed, ?library?.id].join(' '),
+      // Rows with the same ID keep what they show. The names may only come now, and say what the number keys mean.
+      id: [query.kinds.first.value, query.term, ?library?.id, ?guess?.shelf.id].join(' '),
       kind: ShelfKind.itemKind,
       logger: _logger,
       all: query,
