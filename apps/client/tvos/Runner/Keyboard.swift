@@ -40,9 +40,20 @@ final class Keyboard: NSObject, UITextFieldDelegate {
     field.inputAccessoryView = makeNote(line["detail"] as! String, below: line["title"] as! String)
     (self.field, answer) = (field, result)
     findPage()?.addSubview(field)
-    if !field.becomeFirstResponder() {
-      finish(nil)
+    waitForLast { [weak self] in
+      if let self, field === self.field, !field.becomeFirstResponder() {
+        finish(nil)
+      }
     }
+  }
+
+  /// tvOS shows no keyboard while the one before it is still on its way out, and does not say so.
+  private func waitForLast(_ goOn: @escaping () -> Void) {
+    guard let way = findPage()?.window?.rootViewController?.presentedViewController?.transitionCoordinator else {
+      return goOn()
+    }
+
+    way.animate(alongsideTransition: nil) { _ in goOn() }
   }
 
   /// A word of help above the keys. It takes the place of what tvOS shows there by itself, which is the title.

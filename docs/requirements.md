@@ -1401,9 +1401,10 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 - An address, a name, a password and what is searched for are typed on the keyboard of tvOS. So somebody can also say it to the remote, type it on their iPhone, or take a password from there.
 - Back closes that keyboard and nothing else, and what was there stays as it was.
+- When there is more than one thing to type, the keyboard comes again for the next one.
 - The page to sign in has the QR code and the number beside the people, for whoever would rather not type.
 
-**Check:** sign in by typing the address and a password. Search for a film, open the keyboard again and press Back: the word and what was found are still there. Search by speaking, and with an iPhone nearby.
+**Check:** sign in by typing the address and a password, and once with "Someone else": after the name it asks for the password. Search for a film, open the keyboard again and press Back: the word and what was found are still there. Search by speaking, and with an iPhone nearby.
 
 ### APT-4: out of sight
 
