@@ -122,18 +122,10 @@ void main() {
     });
 
     group('that the server cannot convert in time', () {
-      Json newLargeFilm(int bitrate) => {
-        ...newFilm('a'),
-        'MediaSources': [
-          {'Id': 'other', 'Bitrate': 1},
-          {'Id': 'a', 'Bitrate': bitrate},
-        ],
-      };
-
       /// Below 10 Mbit/s the first of it comes after 8 seconds, and otherwise too late.
       void slowDown(CastContext ctx, {int bitrate = 26000000}) {
         ctx.newPage = () => ctx.makePage(takes: (bitrate) => bitrate! > castLessBitrate ? second * 100 : second * 8);
-        ctx.server.answers['GET /Items/a'] = newLargeFilm(bitrate);
+        ctx.server.answers['GET /Items/a'] = newLargeFilm('a', bitrate: bitrate);
       }
 
       check('comes with less, from the same place and with the same tracks', (ctx) async {
@@ -166,15 +158,6 @@ void main() {
       });
 
       group('and says so', () {
-        /// It makes 4K with its processor, and has not a single picture of that yet.
-        const struggling = {
-          'Width': 3840,
-          'Height': 1600,
-          'IsVideoDirect': false,
-          'HardwareAccelerationType': 'none',
-          'Framerate': 0,
-        };
-
         Future<List<int?>> playFor(CastContext ctx, Duration wait, Json said) async {
           slowDown(ctx);
           ctx.converting = said;

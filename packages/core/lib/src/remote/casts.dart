@@ -8,6 +8,7 @@ import '../accounts/account.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../observable.dart';
+import '../playback/playback.dart';
 import '../ports.dart';
 import 'cast_address.dart';
 import 'cast_link.dart';
@@ -71,7 +72,11 @@ class _Kept {
         [for (final id in (json['items']! as List).cast<String>()) BaseItemDto.of(id: id)],
         index: json['index'] as int? ?? 0,
         from: (json['from'] as int? ?? 0).ticks,
-        sourceId: json['source'] as String?,
+        tracks: TrackChoice(
+          sourceId: json['source'] as String?,
+          audioIndex: json['audio'] as int?,
+          subtitleIndex: json['subtitle'] as int?,
+        ),
         conversion: json['conversion'] as String?,
         run: json['run'] as String?,
       ),
@@ -94,7 +99,9 @@ class _Kept {
     'items': [for (final item in sent.items) item.id],
     'index': sent.index,
     'from': sent.from.inTicks,
-    'source': ?sent.sourceId,
+    'source': ?sent.tracks.sourceId,
+    'audio': ?sent.tracks.audioIndex,
+    'subtitle': ?sent.tracks.subtitleIndex,
     'conversion': ?sent.conversion,
     'run': ?sent.run,
     'page': page,

@@ -4,6 +4,7 @@ import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../library/item_facts.dart';
+import '../playback/playback.dart';
 
 /// The channel on which Jellyfin's page for Chromecasts takes what it should do, and says what it does.
 const jellyfinNamespace = 'urn:x-cast:com.connectsdk';
@@ -168,11 +169,18 @@ class CastPlaying {
   bool get isSilent => !hasSpoken && phase == CastPhase.loading;
 
   /// The page was there before us, and has yet to say something. This is what it may have on, as far as anybody knows.
-  void assume({String? itemId, String? sourceId, String? conversion, Duration start = Duration.zero}) {
+  void assume({
+    String? itemId,
+    TrackChoice tracks = const TrackChoice(),
+    String? conversion,
+    Duration start = Duration.zero,
+  }) {
     this
       ..phase = CastPhase.loading
       ..itemId = itemId
-      ..sourceId = sourceId
+      ..sourceId = tracks.sourceId
+      ..audioIndex = tracks.audioIndex
+      ..subtitleIndex = tracks.subtitleIndex
       ..conversion = conversion
       ..start = start;
   }

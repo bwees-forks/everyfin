@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../playback/playback.dart';
 import '../ports.dart';
 import 'cast_page.dart';
 import 'cast_stage.dart';
@@ -7,12 +8,19 @@ import 'remote_link.dart';
 
 /// What was sent to a device, and what of that was on last. There is nothing else to go by while the page says nothing.
 class CastSent {
-  const CastSent(this.items, {this.index = 0, this.from = Duration.zero, this.sourceId, this.conversion, this.run});
+  const CastSent(
+    this.items, {
+    this.index = 0,
+    this.from = Duration.zero,
+    this.tracks = const TrackChoice(),
+    this.conversion,
+    this.run,
+  });
 
   final List<BaseItemDto> items;
   final int index;
   final Duration from;
-  final String? sourceId;
+  final TrackChoice tracks;
 
   /// What the server converts for it.
   final String? conversion;

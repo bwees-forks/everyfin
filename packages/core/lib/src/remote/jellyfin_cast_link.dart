@@ -39,10 +39,13 @@ class _Film {
   /// Since when the page has it on. Null while it has not.
   Duration? takenAt;
 
-  /// Whether less of it was thought of, because nothing came. Before that the server is asked how it gets on. It counts
-  /// as done for what somebody finds there who comes back: only what they press ends that.
+  /// Whether less of it was thought of, because nothing came. Before that the server is asked how it gets on.
   bool isWeighed = false;
   bool isLookedInto = false;
+
+  /// Whether somebody found it there who came back, and nobody knows for how long it has loaded. Only a server that says
+  /// that it is slow with it ends that.
+  bool isFound = false;
 
   /// Whether it got anywhere.
   bool hasMoved = false;
@@ -446,7 +449,7 @@ class JellyfinCastLink implements CastLink {
           _items,
           index: film.index,
           from: film.from,
-          sourceId: _tracksOf(film).sourceId,
+          tracks: _tracksOf(film),
           conversion: film.isTaken ? _playing.conversion : null,
         ),
       );
@@ -466,7 +469,7 @@ class JellyfinCastLink implements CastLink {
     final now = _steady();
     return _Film(_index, from: _playing.start, tracks: const TrackChoice(), since: now)
       ..takenAt = now
-      ..isWeighed = _onTold == null;
+      ..isFound = _onTold == null;
   }
 
   void _onIdle() {
@@ -662,11 +665,11 @@ class JellyfinCastLink implements CastLink {
     final film = _film =
         _Film(_index, from: isLast ? sent.from : Duration.zero, tracks: const TrackChoice(), since: now)
           ..takenAt = now
-          ..isWeighed = true;
+          ..isFound = true;
     _playing.assume(
       itemId: _items[_index].id,
       start: film.from,
-      sourceId: isLast ? sent.sourceId : null,
+      tracks: isLast ? sent.tracks : const TrackChoice(),
       conversion: isLast ? sent.conversion : null,
     );
     _keep();
@@ -897,7 +900,7 @@ class JellyfinCastLink implements CastLink {
   }
 
   void _weigh(_Film film, {required Duration waited}) {
-    if (waited >= castLessDelay) {
+    if (waited >= castLessDelay && !film.isFound) {
       _try(() => _tryLess(film)).ignore();
     } else if (waited >= castStruggleDelay && !film.isLookedInto) {
       film.isLookedInto = true;

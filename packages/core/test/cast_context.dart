@@ -159,6 +159,23 @@ String _idOf(String name) => switch (name.replaceAll(RegExp(r'[^\w\s]'), '')) {
 };
 
 /// Someone who plays on Chromecasts from here. The devices and the server only pretend, and so does the player.
+/// What the server says of a page for which it makes 4K with its processor, with not a single picture of that yet.
+const struggling = {
+  'Width': 3840,
+  'Height': 1600,
+  'IsVideoDirect': false,
+  'HardwareAccelerationType': 'none',
+  'Framerate': 0,
+};
+
+Json newLargeFilm(String id, {int bitrate = 26000000}) => {
+  ...newFilm(id),
+  'MediaSources': [
+    {'Id': 'other', 'Bitrate': 1},
+    {'Id': id, 'Bitrate': bitrate},
+  ],
+};
+
 class CastContext {
   /// [ownPage] is what the app takes for the one of ours, which the devices know as `ours`.
   CastContext(this.time, {this.ownPage = everyfinCastPage}) : playing = queue.TestContext(type: 'Movie') {
@@ -177,7 +194,7 @@ class CastContext {
               ..._describePage(device),
               'NowPlayingItem': {'Id': id},
             },
-        if (converting case final Json made) {..._describePage(_idOf(den.name)), 'TranscodingInfo': made},
+        if (converting != null && !isListed()) _describePage(_idOf(den.name)),
       ],
       'POST /QuickConnect/Initiate': () => {'Code': 'code', 'Secret': 'secret'},
       'POST /QuickConnect/Authorize': true,
@@ -272,6 +289,7 @@ class CastContext {
     'DeviceName': 'Chromecast',
     'DeviceId': device,
     'UserId': 'u1',
+    if (device == _idOf(den.name)) 'TranscodingInfo': ?converting,
   };
 
   bool isListed([CastNeighbour device = den]) => _listed.containsKey(_idOf(device.name));

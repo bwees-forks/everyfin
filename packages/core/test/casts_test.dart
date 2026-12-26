@@ -904,6 +904,45 @@ void main() {
         expect((ctx.remote.item, ctx.news.last), (null, 'ready'));
       });
 
+      group('and the server is slow with it', () {
+        Future<void> leave(CastContext ctx, {Json said = const {}}) async {
+          ctx
+            ..newPage = (() => ctx.makePage(takes: (bitrate) => bitrate! > castLessBitrate ? minute : second * 5))
+            ..converting = {...struggling, ...said}
+            ..server.answers['GET /Items/a'] = newLargeFilm('a');
+          await ctx.cast();
+          const tracks = TrackChoice(sourceId: 'a', audioIndex: 2, subtitleIndex: 3);
+          await ctx.play(['a', 'b'], from: minute * 5, tracks: tracks, wait: second * 2);
+          ctx
+            ..sut.release()
+            ..restart();
+        }
+
+        check('comes with less, at the same place and with the same tracks', (ctx) async {
+          await leave(ctx);
+          await comeBack(ctx);
+          await ctx.time.pass(castStruggleDelay - second * 2);
+          expect(ctx.bitrates, [castBitrate]);
+
+          await ctx.time.pass(second * 12);
+
+          expect(ctx.bitrates, [castBitrate, castLessBitrate]);
+          expect((ctx.page.itemId, ctx.page.state), ('a', 'PLAYING'));
+          expect(ctx.page.place, inInclusiveRange(5 * 60, 5 * 60 + 5));
+          expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (2, 3));
+          expect(ctx.conversions, hasLength(1));
+        });
+
+        check('is left alone when there is something of it already', (ctx) async {
+          await leave(ctx, said: {'Framerate': 0.6});
+          await comeBack(ctx);
+          await ctx.time.pass(second * 40);
+
+          expect(ctx.bitrates, [castBitrate]);
+          expect(ctx.pages, hasLength(1));
+        });
+      });
+
       check('begins anew when somebody chooses another place', (ctx) async {
         await leave(ctx);
         await comeBack(ctx);
@@ -1153,17 +1192,24 @@ void main() {
         expect(ctx.ended, ['cast-token-1']);
       });
 
-      check('leaves the next one alone when the server is slow with it, and says that it loads', (ctx) async {
+      check('says that the next one loads, and asks for less of it when the server is slow with it', (ctx) async {
         await leave(ctx, long: second * 35);
-        ctx.converting = {'IsVideoDirect': false, 'HardwareAccelerationType': 'none', 'Width': 3840, 'Framerate': 0};
+        ctx.converting = struggling;
+        ctx.server.answers['GET /Items/b'] = {
+          ...newFilm('b'),
+          'MediaSources': [
+            {'Id': 'b', 'Bitrate': 26000000},
+          ],
+        };
         unawaited(ctx.sut.rejoinCast());
         await ctx.time.pass(second * 3);
         expect((ctx.remote.item!.name, ctx.remote.isWaiting), ('Film b', true));
         expect(ctx.news, ['starting']);
 
-        await ctx.time.pass(second * 40);
-        expect((ctx.pages.length, ctx.page.itemId, ctx.page.state), (1, 'b', 'PLAYING'));
-        expect(ctx.told, ['PlayNow', 'Identify']);
+        await ctx.time.pass(second * 20);
+
+        expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+        expect(ctx.bitrates.last, castLessBitrate);
         expect(ctx.news.last, 'ready');
       });
     });
