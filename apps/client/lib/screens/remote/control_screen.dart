@@ -25,6 +25,7 @@ import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
 import '../live_tv/channel_dial.dart';
+import '../player/offer_view.dart';
 import '../track_options.dart';
 import 'cast_texts.dart';
 import 'control_menu.dart';
@@ -137,6 +138,7 @@ class _ControlsState extends State<_Controls> {
   /// On a channel, when the next programme begins.
   Timer? _change;
 
+  final _offerNode = FocusNode();
   final _timelineNode = FocusNode();
   final _tilesNode = FocusNode();
   final _waysNode = FocusNode();
@@ -166,7 +168,7 @@ class _ControlsState extends State<_Controls> {
     for (final stop in _stops) {
       stop();
     }
-    for (final node in [_timelineNode, _tilesNode, _waysNode]) {
+    for (final node in [_offerNode, _timelineNode, _tilesNode, _waysNode]) {
       node.dispose();
     }
     super.dispose();
@@ -262,7 +264,7 @@ class _ControlsState extends State<_Controls> {
   /// Someone can have a keyboard there as well.
   bool _goAlong(RemoteKey key) {
     final nodes = [
-      for (final node in [_timelineNode, _tilesNode, _waysNode])
+      for (final node in [_offerNode, _timelineNode, _tilesNode, _waysNode])
         if (node.context != null && node.canRequestFocus) node,
     ];
     final next =
@@ -313,6 +315,14 @@ class _ControlsState extends State<_Controls> {
     final item = _remote.item;
     final isFavorite = _isFavorite;
     return [
+      // When it goes, the button that follows only opens a list.
+      if (_remote.offer case final MediaSegmentType type)
+        RowAction(
+          label: describeSkip(type),
+          icon: AppIcons.next,
+          isMain: true,
+          onSelect: () => unawaited(_remote.skipOffer()),
+        ),
       if (_hasAudio) RowAction(label: t('audio'), icon: AppIcons.audio, onSelect: () => unawaited(_chooseAudio())),
       if (_hasSubtitles)
         RowAction(label: t('subtitles'), icon: AppIcons.subtitles, onSelect: () => unawaited(_chooseSubtitles())),
@@ -541,6 +551,7 @@ class _ControlsState extends State<_Controls> {
     onAudio: _hasAudio ? () => unawaited(_chooseAudio()) : null,
     tiles: _tools,
     ways: _ways,
+    offerNode: _offerNode,
     timelineNode: _timelineNode,
     tilesNode: _tilesNode,
     waysNode: _waysNode,

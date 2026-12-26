@@ -22,6 +22,7 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../player/hand_buttons.dart';
+import '../player/offer_view.dart';
 import 'control_timeline.dart';
 import 'hand_pad.dart';
 import 'remote_clock.dart';
@@ -42,6 +43,7 @@ class HandRemote extends StatelessWidget {
     required this.onAudio,
     required this.tiles,
     required this.ways,
+    required this.offerNode,
     required this.timelineNode,
     required this.tilesNode,
     required this.waysNode,
@@ -73,6 +75,10 @@ class HandRemote extends StatelessWidget {
   /// What a picture has to have before it is worth a line of its own.
   static const _leastPicture = 150.0;
   static const _belowPicture = 14.0;
+  static const _offerInset = 10.0;
+
+  /// Leaves the title enough beside it on a narrow phone.
+  static const _mostOffer = 180.0;
   static const _ratio = 16 / 9;
 
   static const _tileHeight = 64.0;
@@ -96,6 +102,7 @@ class HandRemote extends StatelessWidget {
 
   /// To go on here, or to leave the device.
   final List<RowAction> ways;
+  final FocusNode offerNode;
   final FocusNode timelineNode;
   final FocusNode tilesNode;
   final FocusNode waysNode;
@@ -360,8 +367,35 @@ class HandRemote extends StatelessWidget {
     final item = this.item!;
     final ratio = item.isHeard ? 1.0 : _ratio;
     final width = min(room.width, room.height * ratio);
-    return _buildPicture(item, Size(width, width / ratio));
+    final picture = _buildPicture(item, Size(width, width / ratio));
+    final offer = _buildOffer();
+    return offer == null
+        ? picture
+        : Stack(
+            children: [
+              picture,
+              Positioned(right: _offerInset, bottom: _offerInset, left: _offerInset, child: offer),
+            ],
+          );
   }
+
+  /// Stands where the player here has it. When it goes, nothing comes in its place that a thumb would press then.
+  Widget? _buildOffer() => switch (remote.offer) {
+    final MediaSegmentType type => Align(
+      alignment: Alignment.centerRight,
+      heightFactor: 1,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: WhiteOffer(
+          icon: AppIcons.next,
+          label: describeSkip(type),
+          focusNode: offerNode,
+          onAccept: () => unawaited(remote.skipOffer()),
+        ),
+      ),
+    ),
+    null => null,
+  };
 
   Widget _buildPicture(BaseItemDto item, Size size) => remote.isChannel
       ? ChannelLogo(logo: item.poster, name: item.name ?? '', size: size)
@@ -377,7 +411,8 @@ class HandRemote extends StatelessWidget {
           ),
         );
 
-  /// On a channel, the programme is what matters.
+  /// On a channel, the programme is what matters. Without a large picture above, what is offered stands here in place of
+  /// the small one.
   Widget _buildWords(BuildContext context, {Size? picture}) {
     final item = this.item;
     if (item == null) {
@@ -396,10 +431,12 @@ class HandRemote extends StatelessWidget {
     final programme = remote.isChannel ? item.currentProgram : null;
     final (:title, :detail) = captionAnywhere(item);
     final isLarge = RoomText.isLarge(context);
+    final offer = picture == null ? null : _buildOffer();
     return Row(
       spacing: 16,
       children: [
-        if (picture != null && !isLarge) _buildPicture(item, item.isHeard ? Size.square(picture.height) : picture),
+        if (picture != null && offer == null && !isLarge)
+          _buildPicture(item, item.isHeard ? Size.square(picture.height) : picture),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,6 +462,11 @@ class HandRemote extends StatelessWidget {
             ],
           ),
         ),
+        if (offer != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: _mostOffer, maxHeight: picture!.height),
+            child: offer,
+          ),
       ],
     );
   }

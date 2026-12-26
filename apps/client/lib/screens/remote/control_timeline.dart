@@ -51,6 +51,7 @@ class _ControlTimelineState extends State<ControlTimeline> {
   void dispose() {
     _refresh.cancel();
     _rest?.cancel();
+    _target == null ? null : _remote.aim(null);
     super.dispose();
   }
 
@@ -77,18 +78,24 @@ class _ControlTimelineState extends State<ControlTimeline> {
   }
 
   void _move(int direction, {bool isHeld = false}) {
-    setState(() => _target = _placeAfter(_stepOf(direction) * (isHeld ? _heldFactor : 1)));
+    _aim(_placeAfter(_stepOf(direction) * (isHeld ? _heldFactor : 1)));
     _rest?.cancel();
     _rest = Timer(scrubDelay, _go);
   }
 
   void _hold(Duration place) {
     _rest?.cancel();
+    _aim(place);
+  }
+
+  /// The device shows it as well, if it can.
+  void _aim(Duration? place) {
     setState(() => _target = place);
+    _remote.aim(place);
   }
 
   /// The page can be gone before the hand that holds the mark is.
-  void _letGo() => mounted ? setState(() => _target = null) : null;
+  void _letGo() => mounted ? _aim(null) : null;
 
   void _go() {
     _rest?.cancel();
