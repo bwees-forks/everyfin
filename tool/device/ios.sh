@@ -17,7 +17,7 @@
 #     outside <any of these>                                                           on what iOS itself shows, in front of all apps
 #     turn upright|left|right|over | home | back | lock                                the device itself
 #   ios.sh tv hand <words>         the same for a TV, which has only these:
-#     press up|down|left|right|select|menu|playpause|home [seconds]                    the remote
+#     press up|down|left|right|select|menu|playpause|home [seconds|twice]              the remote. Home twice lists the open apps
 #     read | type <words> | back | outside <any of these>
 #   ios.sh iphone shutdown         when all is done: it takes much of the Mac's memory
 #   ios.sh iphone simctl <words>   anything else, with DEVICE for the device
