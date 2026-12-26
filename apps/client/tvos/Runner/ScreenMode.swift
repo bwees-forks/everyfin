@@ -15,11 +15,12 @@ final class ScreenMode {
 
   var isMatching: Bool { manager?.isDisplayCriteriaMatchingEnabled == true }
 
-  /// Goes on once the TV shows a picture again, which it does not while it changes.
-  func suit(_ look: Look, _ goOn: @escaping () -> Void) {
+  /// Goes on once the TV shows a picture again, which it does not while it changes. It is silent then too, so a song waits
+  /// as well.
+  func suit(_ look: Look?, _ goOn: @escaping () -> Void) {
     guard let manager, manager.isDisplayCriteriaMatchingEnabled else { return goOn() }
 
-    manager.preferredDisplayCriteria = Self.describe(look)
+    manager.preferredDisplayCriteria = look.flatMap(Self.describe)
     guard manager.isDisplayModeSwitchInProgress else { return goOn() }
 
     let center = NotificationCenter.default

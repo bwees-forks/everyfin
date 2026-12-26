@@ -17,8 +17,9 @@ final class Videos {
   private let overtime = Overtime()
   /// Whether that window is there, and stays.
   var needsPicture: () -> Bool = { false }
-  /// A video is about to begin, and does so once the screen suits it. Nothing more comes when the second one is called.
-  var suitScreen: (Look, @escaping () -> Void) -> Void = { $1() }
+  /// A video is about to begin, and does so once the screen suits it. Nil is for one that the screen does nothing for, which
+  /// may follow one that it did. Nothing more comes when the second one is called.
+  var suitScreen: (Look?, @escaping () -> Void) -> Void = { $1() }
   var restScreen: () -> Void = {}
   /// Somebody has pressed a button that iOS has for a video itself. The app has to know, and decides what comes of it.
   var onPress: ((String) -> Void)?
@@ -66,9 +67,9 @@ final class Videos {
     switch method {
     case "prepare":
       video.prepare(from: about["start"] as! Int) { [unowned self] failure in
-        guard failure == nil, let look = video.look else { return finish(failure) }
+        guard failure == nil else { return finish(failure) }
 
-        suitScreen(look) { finish(nil) }
+        suitScreen(video.look) { finish(nil) }
       }
     case "seek":
       video.seek(to: about["to"] as! Int, finish)

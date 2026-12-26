@@ -1418,10 +1418,10 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 ### APT-5: what plays
 
 - What the TV can play is found out from the Apple TV and the screen behind it, never by its model.
-- Where the owner of the TV lets apps do so (Settings > Video and Audio > Match Content), a film is shown in the colours and at the rate that it was made in, and begins once the screen shows a picture again. Nothing else changes the screen: not the videos behind a page, and not the pages. When nothing plays any more, the TV is as before.
+- Where the owner of the TV lets apps do so (Settings > Video and Audio > Match Content), a film is shown in the colours and at the rate that it was made in, and begins once the screen shows a picture again. Nothing else changes the screen: not the videos behind a page, and not the pages. When nothing plays any more, the TV is as before. So it is for music and for a video whose rate the server does not know, also when they come right after a film.
 - "Match the screen to the film" in our settings is only there where the TV allows it. Turned off, only the colours change, and before tvOS 17 nothing.
 
-**Check:** allow both under Match Content, and play a film in HDR with 24 pictures a second: the TV says so, nothing of the beginning is lost, and it goes back when the film is closed. Do the next episode: the screen does not go black in between. Forbid both: nothing changes, and films in HDR still play.
+**Check:** allow both under Match Content, and play a film in HDR with 24 pictures a second: the TV says so, nothing of the beginning is lost, and it goes back when the film is closed. Do the next episode: the screen does not go black in between. Start a song from another device while a film in HDR plays: the TV goes back, and nothing of the beginning of the song is lost. Forbid both: nothing changes, and films in HDR still play.
 
 ## From outside of the app
 
