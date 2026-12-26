@@ -371,7 +371,7 @@ On this PC, from a Jellyfin with 20,000 songs, 490 songs of 50 albums are here a
 
 | Android | What keeps it | What brings it back |
 | --- | --- | --- |
-| 14 and later | A [job that somebody has started](https://developer.android.com/develop/background-work/background-tasks/uidt) (`setUserInitiated`). It has no limit in time | The same job, also after a restart |
+| 14 and later | A [job that somebody has started](https://developer.android.com/develop/background-work/background-tasks/uidt) (`setUserInitiated`). It has no limit in time. The service never begins there, so the app does not ask for `FOREGROUND_SERVICE_DATA_SYNC`, which Google's shop wants explained with a film | The same job, also after a restart |
 | 12 and 13 | A service in front (`dataSync`) | An ordinary job. A service in front may not begin without a page there, so that one goes on for the ten minutes of a job at a time |
 | Before | The same service | The same job, with the service |
 

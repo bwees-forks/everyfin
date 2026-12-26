@@ -28,14 +28,13 @@ void main() {
         'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
         'android.permission.RUN_USER_INITIATED_JOBS',
         'android.permission.RECEIVE_BOOT_COMPLETED',
-        'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
         'android.permission.POST_NOTIFICATIONS',
         'com.android.providers.tv.permission.READ_EPG_DATA',
         'com.android.providers.tv.permission.WRITE_EPG_DATA',
         'android.permission.CAMERA',
         'android.permission.RECORD_AUDIO',
       ]);
-      expect(findAll('(<uses-permission)', manifest), hasLength(17));
+      expect(findAll('(<uses-permission)', manifest), hasLength(16));
     },
   );
 

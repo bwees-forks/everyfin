@@ -287,7 +287,7 @@ class Titles private constructor(private val app: Context) {
             }
         }
 
-    /** Before Android 14 the service has to begin while somebody looks. */
+    /** Before Android 14 the service has to begin while somebody looks. From there on it may not begin at all, see the manifest. */
     private fun stand() {
         if (hasJobsByHand || service != null) {
             return
