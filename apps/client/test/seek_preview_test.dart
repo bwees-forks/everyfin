@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:client/screens/player/seek_preview.dart';
@@ -139,8 +140,27 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('that fails after its place is gone is only noted', (tester) async {
+    final ctx = await play(tester);
+    final late = pictures.hold = Completer();
+    await move(ctx, right);
+    expect(sheets(), ['0.jpg']);
+
+    await ctx.press([LogicalKeyboardKey.mediaStop]);
+    await ctx.settle();
+    expect(find.byType(SeekPreviewImage), findsNothing);
+    late.completeError(const SocketException('The line is gone'));
+    await ctx.settlePictures();
+
+    expect(tester.takeException(), isNull);
+    await ctx.finish();
+  });
+
   group('of what a video took', () {
     late Set<ui.Image> handles;
+
+    /// How often something was unpacked, also what is gone by now.
+    late int times;
 
     /// Whoever shows a picture has a handle of its own, and they all lead to the same.
     List<ui.Image> unpacked() => [
@@ -151,8 +171,12 @@ void main() {
     /// Counts what is unpacked from here on, and still there.
     void count() {
       handles = {};
+      times = 0;
       final (created, disposed) = (ui.Image.onCreate, ui.Image.onDispose);
-      ui.Image.onCreate = handles.add;
+      ui.Image.onCreate = (image) {
+        times += handles.any(image.isCloneOf) ? 0 : 1;
+        handles.add(image);
+      };
       ui.Image.onDispose = handles.remove;
       addTearDown(() {
         ui.Image.onCreate = created;
@@ -197,13 +221,7 @@ void main() {
     testWidgets('a sheet that comes after it was left is not unpacked', (tester) async {
       final ctx = await play(tester);
       final late = pictures.hold = Completer();
-      var most = 0;
       count();
-      final add = ui.Image.onCreate!;
-      ui.Image.onCreate = (image) {
-        add(image);
-        most++;
-      };
       await move(ctx, right);
       expect(sheets(), ['0.jpg']);
 
@@ -211,7 +229,7 @@ void main() {
       late.complete();
       await ctx.settlePictures();
 
-      expect(most, 0);
+      expect(times, 0);
       await ctx.finish();
     });
   });

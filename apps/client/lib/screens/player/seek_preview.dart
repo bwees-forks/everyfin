@@ -40,8 +40,16 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
 
   /// What is on screen. While a sheet is on its way that is the last picture of the one before.
   ({ui.Image sheet, SeekPreview preview})? _shown;
-  late final Logger _logger = ServicesScope.of(context).logger;
   late final PreviewSheetsState _sheets = PreviewSheets.of(context);
+
+  /// A sheet can also fail once this is gone, and then there is nobody to ask for it.
+  late final Logger _logger;
+
+  @override
+  void initState() {
+    super.initState();
+    _logger = ServicesScope.of(context).logger;
+  }
 
   @override
   void didChangeDependencies() {
