@@ -157,10 +157,11 @@ class CastStage {
     device.line.say(namespace, to: _findPage().address, words: words);
   }
 
-  /// The player of our page has said something to this when it completes.
-  Future<void> askPlayer(Json question) async {
+  /// What the player of our page says to this first.
+  Future<Json> askPlayer(Json question, {Duration limit = answerLimit}) async {
     final device = await _device!;
-    await Future.any([device.line.ask(mediaNamespace, to: _findPage().address, question: question), _going.future]);
+    final answer = device.line.ask(mediaNamespace, to: _findPage().address, question: question, limit: limit);
+    return Future.any([answer, _going.future]);
   }
 
   CastPage _findPage() => _page ?? (throw _gone);

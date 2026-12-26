@@ -1311,13 +1311,13 @@ It is at `https://everyfin.org/cast/`, and used from the day on that the app kno
 - Subtitles stand where the film shows their lines, in our letters. Signs keep their place, their colours, their size and their fading. What sings along, moves, turns or is a drawing or a picture is drawn into the film by the server. The film never waits for them: they follow when the server has got them out of a large file.
 - While somebody looks for a place on the phone, the TV shows it with its picture. The three first generations show the time without a picture, because they lack the memory. An intro can be passed over from the phone.
 - What does not work is said on the TV in words, with what to do: the server does not answer, the sign-in has ended, somebody may not see this, it cannot be played. When the server is back, the film goes on by itself where it was.
-- It goes on without the phone. It ends after 20 minutes of pause. The remote of the TV can pause it, go on to the next one and stop it. When somebody else in the network sends another film, ours goes on.
+- It goes on without the phone. It ends after 20 minutes of pause. The remote of the TV can pause it, go on to the next one and stop it. When somebody else in the network sends another film in a way that the page does not know, ours goes on. Titles are only put in line with it by the person whose film is on.
 
 **Check:** `tool/test_cast_page.sh` with a server of 12.4 and one of 10.11, in Chromium 70, 90 and today's. The same with `--google`, which takes Google's own player. On a TV: `tool/test_cast_page.sh` can say nothing about HDR on a screen, so play one film in HDR there and look at what the TV says about it.
 
 ### CST-8: the page keeps the sign-in to itself
 
-- The page gets a sign-in of its own (CST-6). It is only ever in the memory of the device and gone with the page. It goes to the server in a header and is in no address, in no message to the phones in the network, in nothing that the device keeps, and in no log. That goes for the player of Google in it as well.
+- The page gets a sign-in of its own (CST-6). It is only ever in the memory of the device and gone with the page. It goes to the server in a header and is in no address, in no message to the phones in the network, also not when one of them asks for all that the player was given, in nothing that the device keeps, and in no log. That goes for the player of Google in it as well.
 - The page asks nobody for anything but its own folder, Google for its player, and the server that the phone has named. Browsers enforce that for the folder, and the rest of the site keeps its stricter rules. Nothing is measured and nobody is told anything.
 - Phones in the same network hear from Google's player what is on and how far, as from every Chromecast, but not where it comes from. Nobody but the page can put a film into that player.
 
@@ -1329,7 +1329,7 @@ It is at `https://everyfin.org/cast/`, and used from the day on that the app kno
 - A device that does not know our page, does not begin with it, or on which it says nothing for ten seconds gets Jellyfin's page, and nobody hears of that. Speakers and displays such as the Nest Hub have that one anyway.
 - While somebody looks for a place on the line here, the TV shows it, with its picture as in CST-7. Letting go goes there, and leaving the page here ends it.
 - An intro and the like can be skipped here while the TV offers it, with one button at the lower right of the picture. When it goes, nothing comes under the thumb in its place.
-- What is asked for shows here at once, and what somebody does with another remote within a second.
+- What is asked for shows here at once, and what somebody does with another remote within a second. What is asked while a film still opens is done once it is there. Stop ends it at once also then.
 - When the server of the TV is away, that is said here, and is over by itself when the film goes on.
 - The switch of CST-2 is for this page as well.
 

@@ -40,7 +40,7 @@ void main() {
     await ctx.play(newFilm(1));
     await ctx.settle(const Duration(seconds: 3));
 
-    final wishes = ctx.ours.play['wishes']! as Map<String, Object?>;
+    final wishes = (ctx.ours.play['customData']! as Map)['wishes']! as Map<String, Object?>;
     expect(wishes['skip'], containsPair('Recap', 'skip'));
     expect(wishes['skip'], containsPair('Intro', 'ask'));
     expect((wishes['language'], wishes['is24Hour']), ('en', true));
@@ -64,7 +64,7 @@ void main() {
 
     expect(ctx.ours.aim, isNull);
     expect(ctx.ours.place, closeTo(45 * 60, 120));
-    expect(ctx.ours.asked.where((words) => words['type'] == 'seek'), hasLength(1));
+    expect(ctx.ours.asked.where((words) => words['type'] == 'SEEK'), hasLength(1));
     await ctx.finish();
   });
 

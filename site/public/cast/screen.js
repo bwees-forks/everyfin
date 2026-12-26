@@ -321,6 +321,8 @@ export function showOn(document) {
       linger(LINGERS);
     },
     pause() {
+      if (!title) return;
+      turnTo(title.isSong ? 'song' : 'film');
       flag('paused', true);
       linger(LINGERS_STILL);
     },

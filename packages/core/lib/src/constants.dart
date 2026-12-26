@@ -851,6 +851,9 @@ const castHelloInterval = Duration(seconds: 2);
 /// How often our own page hears where a finger is that looks for a place.
 const castAimInterval = Duration(milliseconds: 200);
 
+/// How long Google's player may keep an order until what it loads is there.
+const castHoldLimit = Duration(minutes: 1);
+
 /// The most that a Chromecast gets in bits per second when nobody has chosen that. Without a number the page measures
 /// one by itself, and gets it wrong.
 const castBitrate = 100 * 1000 * 1000;

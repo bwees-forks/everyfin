@@ -362,6 +362,7 @@ class JellyfinCastLink implements CastLink {
   /// The page looks for the text that was chosen, and finding none it leaves on the last one.
   void _hideText() => stage
       .askPlayer({'type': 'EDIT_TRACKS_INFO', 'mediaSessionId': _playing.session, 'activeTrackIds': const <int>[]})
+      .then<void>((_) {})
       .onError<CastException>((error, _) => _logger.debug('Could not switch the text off: $error'))
       .ignore();
 

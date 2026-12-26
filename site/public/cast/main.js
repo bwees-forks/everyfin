@@ -9,7 +9,8 @@ import { speak } from './words.js';
 
 /** The channel that this page and the app speak on. docs/design.md says what is said there. */
 const LINE = 'urn:x-cast:org.everyfin.cast';
-const VERSION = 1;
+/** An app that knows another one takes Jellyfin's page instead, so this only changes when the old words mean something else. */
+const VERSION = 2;
 /** In bits per second, when nobody has said how much a title may have. */
 const MOST = 1e8;
 const REPORTS = 10000;
@@ -23,7 +24,12 @@ const JUMPS = 10000;
 
 const context = cast.framework.CastReceiverContext.getInstance();
 const screen = showOn(document);
-const player = takePlayer(context, document.getElementById('film'), hear);
+const player = takePlayer(context, document.getElementById('film'), hear, {
+  load: (request) => load(request),
+  add: (request) => add(request),
+  step: (by) => step(by),
+  tracks: (ids) => choose(ids),
+});
 
 // All that this page knows. It is gone with the page: nothing is written down on the device.
 let server = null;
@@ -56,8 +62,6 @@ let reached = 0;
 let goal = 0;
 /** How what is on was asked for. */
 let wanted = {};
-/** What was asked of a film that was still on its way. */
-let later = {};
 /** Whether the device has said that it is there. Nobody can be told anything before. */
 let isUp = false;
 let isPreparing = false;
@@ -80,7 +84,7 @@ const pack = (stream) => {
 
 /** Everything but the place, in as many words as fit into a message. No address and no token are in it. */
 function describe(isWhole) {
-  const state = { type: 'state', version: VERSION, run, phase, index, trouble, offer: offer.type || null, isTold: isSettled };
+  const state = { type: 'state', version: VERSION, run, owner: server && server.user, phase, index, trouble, offer: offer.type || null, isTold: isSettled };
   if (title) {
     Object.assign(state, { item: title.id, source: title.source.Id, audio: title.audio, subtitle: title.subtitle, end: title.end });
   }
@@ -141,27 +145,28 @@ async function open(at, { from = 0, tracks, like, without, isQuiet, isPaused = f
   const mine = ++turn;
   clearTimeout(retry);
   close();
-  player.stop();
   index = at;
   goal = from;
   wanted = { tracks, like, without };
-  later = { isPaused };
   const show = () => {
     phase = 'opening';
     trouble = null;
     screen.open({ from });
     tell();
   };
-  if (!isQuiet) show();
+  if (!isQuiet) {
+    player.expect();
+    show();
+  }
   const wish = { from, tracks, like, without, limit, device };
   try {
     const opened = await openTitle(server, queue[at], wish);
     if (mine !== turn) return reports.stop(opened, { at: 0 });
     if (isQuiet) show();
     begin(opened);
-    player.load(opened, { at: from, sign: server.sign });
+    player.load(opened, { at: from, isPaused, sign: server.sign });
   } catch (problem) {
-    if (mine === turn) onTrouble(problem, () => open(at, Object.assign({}, wish, { from: goal, isPaused: later.isPaused, isQuiet: true })));
+    if (mine === turn) onTrouble(problem, () => open(at, Object.assign({}, wish, { isPaused, isQuiet: true })));
   }
 }
 
@@ -169,7 +174,7 @@ async function open(at, { from = 0, tracks, like, without, isQuiet, isPaused = f
 function begin(opened) {
   title = opened;
   hasMoved = false;
-  reached = later.at === undefined ? title.from : later.at;
+  reached = title.from;
   offers = watchOffers(title.segments, { actions: wishes.skip || {}, isEpisode: title.isEpisode });
   offer = {};
   screen.begin(title, { server });
@@ -177,21 +182,10 @@ function begin(opened) {
   if (opened.lateWords) opened.lateWords.then((words) => takeWords(opened, words));
 }
 
-/** Whether it is to stand once it is there again. */
-const isStill = () => (phase === 'opening' ? later.isPaused : phase === 'paused');
-
-/** Once a film is there, it does what was asked of it before. */
-function catchUp() {
-  const { at, isPaused } = later;
-  later = {};
-  if (at !== undefined) seek(at);
-  if (isPaused) player.pause();
-}
-
 /** The film is on already by then. What cannot be drawn here needs another one from the server. */
 function takeWords(to, words) {
   if (!words || title !== to) return;
-  if (words.isBeyond) answers.tracks({});
+  if (words.isBeyond) openAgain();
   else to.words = words;
 }
 
@@ -235,7 +229,6 @@ function goOn({ isOver = false } = {}) {
   turn += 1;
   index += 1;
   wanted = { like };
-  later = {};
   phase = 'opening';
   screen.open({ from: 0 });
   begin(opened);
@@ -288,7 +281,7 @@ async function onFailed() {
   const failed = title;
   const from = jump ? jump.to : reached;
   const tracks = { source: failed.source.Id, audio: failed.audio, subtitle: failed.subtitle };
-  const isPaused = isStill();
+  const isPaused = phase === 'paused';
   const again = (without, isQuiet) => open(index, { from, tracks, without, isQuiet, isPaused });
   try {
     await server.ask(`/Users/Me`);
@@ -302,7 +295,7 @@ async function onFailed() {
 }
 // ----- What Google's player says -----
 
-function hear(what, { key, isFollowed, by }) {
+function hear(what, { key, isFollowed, to }) {
   if (next && key === next.key && what === 'begins') {
     // It has gone on by itself, with nothing in between.
     const opened = next;
@@ -320,16 +313,19 @@ function hear(what, { key, isFollowed, by }) {
       stillSince = 0;
       screen.play();
       report();
-      catchUp();
       break;
     case 'stands':
       phase = 'paused';
+      hasMoved = true;
       stillSince = now();
       screen.pause();
       report();
       break;
     case 'waits':
       if (phase === 'playing') phase = 'waiting';
+      break;
+    case 'jumps':
+      goTo(to);
       break;
     case 'lands':
       jump = null;
@@ -339,10 +335,8 @@ function hear(what, { key, isFollowed, by }) {
       break;
     case 'fails':
       return void onFailed();
-    case 'steps':
-      return by > 0 ? goOn() : answers.go({ index: index + by });
     case 'pushed':
-      return answers.tracks({});
+      return openAgain();
     case 'stopped':
       return finish();
     case 'ends':
@@ -355,62 +349,78 @@ function hear(what, { key, isFollowed, by }) {
 
 // ----- What the phones say -----
 
-function seek(to) {
-  if (!Number.isFinite(to)) return;
-  if (phase === 'opening') {
-    later.at = goal = reached = Math.max(0, to);
-    return;
-  }
-  if (!title) return;
+/** The film goes [to] another place. Until it has landed there, that is where it is. */
+function goTo(to) {
   const place = Math.max(0, Math.min(to, title.end || to));
   offers.jump(whereItIs(), place);
   jump = { to: place, until: now() + JUMPS };
   aim = null;
   screen.aim(null);
-  player.seek(place);
+  return place;
+}
+
+/** Other [tracks] of the same title, from where it is. */
+function openAgain(tracks) {
+  const last = title ? { tracks: { source: title.source.Id, audio: title.audio, subtitle: title.subtitle }, without: title.without } : wanted;
+  open(index, Object.assign({}, last, { from: title ? whereItIs() : goal, tracks: Object.assign({}, last.tracks, tracks), isPaused: phase === 'paused' }));
 }
 
 /** They become a part of addresses. */
 const isTitle = (id) => typeof id === 'string' && /^[\w-]+$/.test(id);
 
+/** Everything that the page needs comes with one order: the sign-in where Google wants it, and the rest in our own words. */
+function load({ credentials, customData, currentTime = 0, autoplay }) {
+  const { server: place, device: names, items, index: at = 0, tracks, run: newRun, wishes: newWishes, limit: most } = customData || {};
+  const way = Object.assign({}, place, { token: credentials });
+  if (!isServer(way) || !Array.isArray(items) || !items.length || !items.every(isTitle)) return false;
+  close();
+  server = reach(way, names);
+  reports = reportTo(server, onRefused);
+  run = newRun;
+  wishes = newWishes || {};
+  limit = most || MOST;
+  queue = items.slice();
+  speak(wishes.language);
+  screen.meet({ name: names.name, wishes });
+  open(Math.min(at, queue.length - 1), { from: currentTime, tracks, isPaused: autoplay === false });
+  return true;
+}
+
+/** Only who has sent what is on puts something in line with it, as it is played with their sign-in. */
+function add({ items, customData }) {
+  const { owner, isNext } = customData || {};
+  const ids = items.map(({ media }) => media && media.contentId);
+  if (!server || owner !== server.user || !ids.every(isTitle)) return false;
+  queue.splice(isNext ? index + 1 : queue.length, 0, ...ids);
+  if (isNext) dropNext();
+  told = '';
+  if (phase === 'ready') open(index + 1);
+  tell();
+  return true;
+}
+
+/** To a title beside this one, which the remote of the TV may as well. */
+function step(by) {
+  const to = index + by;
+  if (!server || !(to >= 0 && to < queue.length)) return false;
+  if (by === 1) goOn();
+  else open(to, { like: likeThis() });
+  return true;
+}
+
+/** An order has the numbers of all tracks that are to be on. */
+function choose(ids) {
+  if (!title) return false;
+  const find = (kind) => (title.source.MediaStreams.find(({ Type, Index }) => Type === kind && ids.includes(Index)) || {}).Index;
+  const [audio = title.audio, subtitle = -1] = [find('Audio'), find('Subtitle')];
+  if (audio !== title.audio || subtitle !== title.subtitle) openAgain({ audio, subtitle });
+  return true;
+}
+
+/** What Google has no words for. */
 const answers = {
   /** Anybody may ask, and nothing changes. */
   hello() {},
-  play(wish) {
-    const { server: place, items, index: at = 0, at: from = 0, tracks } = wish;
-    if (!isServer(place) || !Array.isArray(items) || !items.length || !items.every(isTitle)) return;
-    close();
-    server = reach(place, wish.device);
-    reports = reportTo(server, onRefused);
-    run = wish.run;
-    wishes = wish.wishes || {};
-    limit = wish.limit || MOST;
-    queue = items.slice();
-    speak(wishes.language);
-    screen.meet({ name: wish.device.name, wishes });
-    open(Math.min(at, queue.length - 1), { from, tracks });
-  },
-  add({ items = [], isNext }) {
-    if (!server || !items.every(isTitle)) return;
-    queue.splice(isNext ? index + 1 : queue.length, 0, ...items);
-    if (isNext) dropNext();
-    told = '';
-    if (phase === 'ready') open(index + 1);
-  },
-  resume() {
-    if (phase === 'opening') later.isPaused = false;
-    else if (title) player.play();
-  },
-  pause() {
-    if (phase === 'opening') later.isPaused = true;
-    else if (title) player.pause();
-  },
-  stop() {
-    finish();
-  },
-  seek({ at }) {
-    seek(at);
-  },
   /** Somebody holds the line of the film on a phone. Null when they have let go without a jump. */
   aim({ at }) {
     if (!title) return;
@@ -419,18 +429,7 @@ const answers = {
   },
   skip() {
     if (offer.type === 'Next') goOn();
-    else if (offer.offered) seek(offer.offered);
-  },
-  go({ index: to }) {
-    if (!server || !(to >= 0 && to < queue.length)) return;
-    if (to === index + 1) goOn();
-    else open(to, { like: likeThis() });
-  },
-  tracks({ audio, subtitle }) {
-    if (!title && phase !== 'opening') return;
-    const last = title ? { tracks: { source: title.source.Id, audio: title.audio, subtitle: title.subtitle }, without: title.without } : wanted;
-    const tracks = Object.assign({}, last.tracks, audio === undefined ? {} : { audio }, subtitle === undefined ? {} : { subtitle });
-    open(index, Object.assign({}, last, { from: title ? whereItIs() : goal, tracks, isPaused: isStill() }));
+    else if (offer.offered) player.seek(goTo(offer.offered));
   },
 };
 
@@ -444,11 +443,13 @@ context.addCustomMessageListener(LINE, ({ data }) => {
 // ----- While it plays -----
 
 function follow() {
+  // It was told to stand before it was there, and then nothing is heard of it.
+  if (title && phase === 'opening' && player.isStill) hear('stands', title);
   if (title && hasMoved && phase !== 'opening') {
     const at = whereItIs();
     reached = at;
     const { to, type, offered } = jump ? {} : offers.follow(at, { end: title.end, hasNext: index + 1 < queue.length && !title.isSong });
-    if (to) seek(to);
+    if (to) player.seek(goTo(to));
     offer = type ? { type, offered } : {};
     if (title.end && title.end - at <= READY && now() > preparedAt) prepare();
     if (now() - reportedAt >= REPORTS) report();

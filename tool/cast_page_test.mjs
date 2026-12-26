@@ -282,7 +282,9 @@ suite('words', () => {
 test('answers to every word of the app and to no other', () => {
   const { app } = JSON.parse(readFileSync(new URL('cast_page_words.json', import.meta.url), 'utf8'));
   const [, answers] = /const answers = \{\n(.*?)\n\};/s.exec(read('main.js'));
-  assert.deepEqual([...answers.matchAll(/^ {2}(\w+)\(/gm)].map(([, name]) => name).sort(), Object.keys(app).sort());
+  // Those of Google are in capitals.
+  const ours = Object.keys(app).filter((name) => name !== name.toUpperCase());
+  assert.deepEqual([...answers.matchAll(/^ {2}(\w+)\(/gm)].map(([, name]) => name).sort(), ours.sort());
 });
 
 suite('what comes along with the page', () => {

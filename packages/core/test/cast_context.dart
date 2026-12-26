@@ -407,13 +407,13 @@ class CastContext {
     wakes: wakes,
     ask: (play) => isCutOff
         ? 'serverAway'
-        : !tokens.contains((play['server']! as Json)['token'])
+        : !tokens.contains(play['credentials'])
         ? 'signedOut'
         : isStreamless
         ? 'cannotPlay'
         : null,
     onReport: (play, {required id, required at, required isOver}) {
-      if (!tokens.contains((play['server']! as Json)['token'])) {
+      if (!tokens.contains(play['credentials'])) {
         refusedReports++;
         return;
       }
@@ -421,7 +421,7 @@ class CastContext {
       _hearReport(isOver ? '/Stopped' : '/Progress', {
         'ItemId': id,
         'PositionTicks': Duration(milliseconds: (at * 1000).round()).inTicks,
-      }, device: (play['device']! as Json)['id']! as String);
+      }, device: ((play['customData']! as Json)['device']! as Json)['id']! as String);
     },
     reportTime: () => reportTime,
   );

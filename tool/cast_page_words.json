@@ -1,36 +1,47 @@
 {
   "app": {
-    "hello": {"type": "hello"},
-    "play": {
-      "type": "play",
-      "run": "5f2c",
-      "server": {"address": "https://films.example.org/jellyfin", "user": "5a1e", "token": "a-token-for-this-device"},
-      "device": {"name": "Living room TV", "id": "5a1e-cast", "version": "1.2.3"},
-      "items": ["a1", "b2", "c3"],
-      "index": 1,
-      "at": 62.5,
-      "tracks": {"source": "b2", "audio": 2, "subtitle": -1},
-      "limit": 100000000,
-      "wishes": {
-        "skip": {"Intro": "ask", "Outro": "ask", "Recap": "skip", "Commercial": "skip", "Preview": "none"},
-        "is24Hour": true,
-        "language": "en-GB"
+    "LOAD": {
+      "type": "LOAD",
+      "autoplay": true,
+      "currentTime": 62.5,
+      "credentials": "a-token-for-this-device",
+      "media": {"contentId": "b2", "streamType": "BUFFERED"},
+      "customData": {
+        "run": "5f2c",
+        "server": {"address": "https://films.example.org/jellyfin", "user": "5a1e"},
+        "device": {"name": "Living room TV", "id": "5a1e-cast", "version": "1.2.3"},
+        "items": ["a1", "b2", "c3"],
+        "index": 1,
+        "tracks": {"source": "b2", "audio": 2, "subtitle": -1},
+        "limit": 100000000,
+        "wishes": {
+          "skip": {"Intro": "ask", "Outro": "ask", "Recap": "skip", "Commercial": "skip", "Preview": "none"},
+          "is24Hour": true,
+          "language": "en-GB"
+        }
       }
     },
-    "add": {"type": "add", "items": ["d4"], "isNext": true},
-    "go": {"type": "go", "index": 2},
-    "resume": {"type": "resume"},
-    "pause": {"type": "pause"},
-    "stop": {"type": "stop"},
-    "seek": {"type": "seek", "at": 120.0},
+    "PLAY": {"type": "PLAY", "mediaSessionId": 1},
+    "PAUSE": {"type": "PAUSE", "mediaSessionId": 1},
+    "STOP": {"type": "STOP", "mediaSessionId": 1},
+    "SEEK": {"type": "SEEK", "mediaSessionId": 1, "currentTime": 120.0},
+    "QUEUE_UPDATE": {"type": "QUEUE_UPDATE", "mediaSessionId": 1, "jump": 1},
+    "QUEUE_INSERT": {
+      "type": "QUEUE_INSERT",
+      "mediaSessionId": 1,
+      "items": [{"media": {"contentId": "d4", "streamType": "BUFFERED"}}],
+      "customData": {"owner": "5a1e", "isNext": true}
+    },
+    "EDIT_TRACKS_INFO": {"type": "EDIT_TRACKS_INFO", "mediaSessionId": 1, "activeTrackIds": [1, 3]},
+    "hello": {"type": "hello"},
     "aim": {"type": "aim", "at": 90.5},
-    "skip": {"type": "skip"},
-    "tracks": {"type": "tracks", "audio": 1, "subtitle": 3}
+    "skip": {"type": "skip"}
   },
   "page": {
     "type": "state",
-    "version": 1,
+    "version": 2,
     "run": "5f2c",
+    "owner": "5a1e",
     "phase": "playing",
     "index": 1,
     "trouble": null,

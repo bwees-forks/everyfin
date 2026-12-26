@@ -38,14 +38,24 @@ export async function openDevice({ facts = {} } = {}) {
     get states() {
       return heard.filter(({ namespace }) => namespace === EVERYFIN).map(({ data }) => data);
     },
-    /** From the app on a phone. */
-    say: (data) => say(EVERYFIN, PHONE, data),
-    /** From anything in the same network, such as the remote of the TV. */
-    press(type, more) {
+    /** What the player has said last. */
+    get status() {
       const { data } = heard.findLast((it) => it.namespace === MEDIA && it.data.type === 'MEDIA_STATUS' && it.data.status.length) || {};
-      const mediaSessionId = data && data.status[0].mediaSessionId;
-      say(MEDIA, 'other', { requestId: ++count, mediaSessionId, type, ...more });
+      return data && data.status[0];
     },
+    /** From the app on a phone, in our own words. */
+    say: (data) => say(EVERYFIN, PHONE, data),
+    /** The same in those of Google. Another sender is anything in the same network, such as the remote of the TV. */
+    order(type, more, sender = PHONE) {
+      const requestId = ++count;
+      say(MEDIA, sender, { requestId, mediaSessionId: this.status?.mediaSessionId, type, ...more });
+      return requestId;
+    },
+    press(type, more) {
+      return this.order(type, more, 'other');
+    },
+    /** What the player has said to an order. The first is that it has heard it. */
+    answersTo: (id) => heard.filter(({ namespace, data }) => namespace === MEDIA && data.requestId === id).map(({ data }) => data.type),
     /** The phone is gone. */
     leave: (reason = 'transport_closed') => say(SYSTEM, 'SystemSender', { type: 'senderdisconnected', senderId: PHONE, reason }),
     close: line.close,

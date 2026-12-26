@@ -1144,7 +1144,8 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 - **An error of the title that waits ends nothing.** Google's player goes on to it all the same, so the page puts only the next one in line, and that late.
 - **The token goes into the headers of the player** (`manifestRequestHandler`, `segmentRequestHandler`). The server writes it into the addresses that it gives out, also into those inside of lists, so it is taken out of everything that the player gets. The list of small pictures goes too, because the player fetches that at once.
 - **It calls itself "Everyfin Chromecast" at the server.** Where a server makes no sign-in for the TV, the page has that of the person, and Jellyfin gives the device of a token the name that its last request had. It leaves that alone only for clients with "chromecast" in their name.
-- **Google's player tells the whole network where a film comes from**, in three places of one message. The page takes the address out of copies, as the player goes on with the same objects.
+- **Google's player tells the whole network where a film comes from**, in three places of one message, and what a phone has said along with its order in a fourth. The page takes that out of copies, as the player goes on with the same objects. The same goes for what a phone gets that wants to hand the film over to another device (`SESSION_STATE`). The page does not offer that (`STREAM_TRANSFER`), as it could not go on from it.
+- **The name of the TV at the server is the one that the app has sent.** Whether the browser says that it can show HDR is of no use, and neither is `videoInfo.hdrType` of Google's player: a TV that showed HDR10, HLG and Dolby Vision had "sdr" there all the while (Philips with Android TV 11). The same TV refuses E-AC-3 to pages (`canDisplayType`), so surround comes as AAC in two channels there.
 - **A film that somebody else sends has stopped ours before the page can say no.** So the page begins ours again where it was.
 - **An empty style element has to be allowed by its hash.** Google's player makes one and fills it later, and dies without it. Nothing else inline is let in.
 
@@ -1157,21 +1158,33 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 - **It is Jellyfin's page from the start** on speakers and on Google's screens for a table, which ours is not made for yet. Channels go to neither.
 - **What plays there goes on where it is.** With a film of this person on one of the two pages, choosing the device again takes that page.
 - **The link to our page guesses nothing,** because the page says how it is whenever that changes. It keeps the last wish until the page has it, greets the page every two seconds until that says its first word, and lets go when the page has something with another `run`.
+- **A page that speaks another version says nothing to the app,** so Jellyfin's comes. The version changes only when the old words mean something else, and not for new ones beside them.
 - **It is never this device for the server.** Where the server makes no sign-in for the TV, the page has that of the person, but always an ID of its own (`CastSignIn.ownDeviceId`). Otherwise the server would take the phone for the one that plays.
 
 #### What the app and the page say to each other
 
-On `urn:x-cast:org.everyfin.cast`, as JSON, version 1. `tool/cast_page_words.json` has one example of each, and both sides are tried with it.
+Everything that is about playing uses Google's own orders on `urn:x-cast:com.google.cast.media`, so the page takes them from every app that casts, from the remote of the TV, and later from Google's Cast SDK. Only what Google has no words for goes over a channel of our own, `urn:x-cast:org.everyfin.cast`, as JSON, version 2. `tool/cast_page_words.json` has one example of each, and both sides are tried with it.
 
-| From the app | |
+| From the app to Google's player | |
+|---|---|
+| `LOAD` | The film and its place. `credentials` has the token, which is the place that Google has for it, and which no other phone hears of. `customData` has all else: `run`, which names this wish, the server, what the server is to call the device, all titles, the tracks, the limit in bits per second, and the wishes for intros, the clock and the language. |
+| `PLAY`, `PAUSE`, `SEEK`, `STOP` | As they say. |
+| `QUEUE_UPDATE` | With `jump`: to the title before or after. Anybody may, such as the remote of the TV. |
+| `QUEUE_INSERT` | Puts titles in line. Only with the `owner` that `state` names, as they are played with the sign-in of that person. |
+| `EDIT_TRACKS_INFO` | All tracks that are to be on, by their numbers at the server. |
+
+| From the app to the page | |
 |---|---|
 | `hello` | Asks how it is. Anybody may. |
-| `play` | Everything that the page needs: the server with a sign-in of its own, what the server is to call the device, the titles with the place in them, the tracks, the limit in bits per second, and the wishes for intros, the clock and the language. `run` names it. |
-| `add`, `go` | Puts titles in line, or goes to one. |
-| `resume`, `pause`, `stop`, `seek`, `skip`, `tracks` | As they say. |
 | `aim` | Where a finger is on the line, or `null` when it has let go without a jump. It is over with a phone that goes, too. |
+| `skip` | Passes over what `state` offers. |
 
-The page answers with one word only, `state`, to everybody: when something changes, and every five seconds while it plays. It has the `phase` (`ready`, `opening`, `playing`, `paused`, `waiting`, `trouble`), which `trouble` that is, what is on with its tracks and place, what can be passed over (`offer`), and whether the server knows of everything that is over (`isTold`). While nothing is on, the place is that where it goes on. What the page tries again by itself is no news before it comes to something, so nothing goes back and forth on a phone or the TV. With `run` an app knows its own again. The queue and the tracks come along when they are new or somebody asks. A field that one side does not know is passed over.
+- **The page asks the server before Google's player has the film.** Until then the player waits with the `LOAD`, the page's own ones as well. All orders that come meanwhile it keeps, and does them once the film is there. Nothing has to be remembered for that in the page.
+- **An order names the film that it is for** (`mediaSessionId`, one more with each title). When another has taken its place, as after a choice of other tracks, the player refuses it. The app asks again then, unless what it wanted has come about by itself.
+- **A film that has not come yet cannot be stopped,** as the player keeps that order too. So the app ends the page, which it brings back for the next film.
+- **An order for tracks is refused when the player does not know them,** before the page hears of it. So the page tells the player of all of them, without a place to get them from.
+
+The page answers with one word only, `state`, to everybody: when something changes, and every five seconds while it plays. It has the `owner`, the ID of the person at their server, the `phase` (`ready`, `opening`, `playing`, `paused`, `waiting`, `trouble`), which `trouble` that is, what is on with its tracks and place, what can be passed over (`offer`), and whether the server knows of everything that is over (`isTold`). While nothing is on, the place is that where it goes on. What the page tries again by itself is no news before it comes to something, so nothing goes back and forth on a phone or the TV. With `run` an app knows its own again. The queue and the tracks come along when they are new or somebody asks. A field that one side does not know is passed over.
 
 ## Server support
 

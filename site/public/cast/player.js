@@ -4,22 +4,31 @@ import { hideToken } from './server.js';
 
 /** So long before the end the next film is fetched, so that it follows without a pause. */
 const AHEAD = 30;
+/** What the player is told to play while nobody knows yet where that comes from. */
+const COMING = 'coming';
 
 /**
- * [hear] gets what happens: `begins`, `plays`, `stands` (paused), `waits`, `lands` (after a jump), `ends`, `fails`, and
- * what others want: `stopped`, `steps`, and `pushed` when they have put something else in its place. Each comes with the key
- * of what it happens to.
+ * [hear] gets what happens: `begins`, `plays`, `stands` (paused), `waits`, `jumps`, `lands` (after a jump), `ends`, `fails`,
+ * `stopped`, and `pushed` when somebody has put something else in its place. Each comes with the key of what it happens to.
+ * [asked] has an answer for everything that the player leaves to the page: `load` and `add`, which say whether somebody may,
+ * `step` and `tracks`.
  */
-export function takePlayer(context, film, hear) {
+export function takePlayer(context, film, hear, asked) {
   const { events, messages, LoggerLevel } = cast.framework;
   const { EventType, EndedReason } = events;
-  const { MessageType } = messages;
+  const { ErrorType, MessageType } = messages;
   const player = context.getPlayerManager();
   /** What the player was given, by the names that it knows: what is on, and what comes next. */
   const given = {};
   let current = null;
   /** Whether the page itself puts something in the place of what was on. */
   let isLoading = false;
+  /** Whether a phone has just asked for a title. The player waits for that already. */
+  let isAsked = false;
+  /** Whether the page has asked it to wait for one. */
+  let isComing = false;
+  /** Gives the player the title that it waits for. Null when it waits for none. */
+  let answer = null;
   let sign = () => {};
 
   // It writes down addresses, in a log that anybody can read who has the device in their network.
@@ -36,40 +45,77 @@ export function takePlayer(context, film, hear) {
 
   // Every phone in the same network hears this. They get the name of what plays, and nothing about where it comes from.
   // The player goes on with the same objects, so they are copied.
-  const cover = (media) => {
-    const open = Object.assign({}, media);
-    delete open.contentUrl;
-    return open;
+  const without = (all, ...names) => {
+    const rest = Object.assign({}, all);
+    names.forEach((name) => delete rest[name]);
+    return rest;
   };
+  const cover = (media) => without(media, 'contentUrl');
   player.setMessageInterceptor(MessageType.MEDIA_STATUS, (status) => {
+    // What a phone has said along with an order. The player puts it into its list of titles as well.
+    delete status.customData;
     if (status.media) status.media = cover(status.media);
     if (status.extendedStatus && status.extendedStatus.media) {
       status.extendedStatus = Object.assign({}, status.extendedStatus, { media: cover(status.extendedStatus.media) });
     }
     if (status.items) {
-      status.items = status.items.map((item) => (item.media ? Object.assign({}, item, { media: cover(item.media) }) : item));
+      status.items = status.items.map((item) => Object.assign(without(item, 'customData'), item.media ? { media: cover(item.media) } : {}));
     }
     return status;
   });
+  // A phone that hands the film over to another device would get all that the player was given.
+  player.setMessageInterceptor(MessageType.SESSION_STATE, (state) => {
+    const { loadRequestData } = state;
+    if (!loadRequestData) return state;
+    const open = without(loadRequestData, 'credentials', 'customData');
+    return Object.assign({}, state, { loadRequestData: Object.assign(open, { media: cover(open.media) }) });
+  });
+
   // Others in the network, such as the remote of the TV, may pause it and go on to the next. The page alone knows what may be
   // loaded, and nobody else knows where that comes from.
   const isOurs = ({ media }) => !!media && !!given[media.contentId] && given[media.contentId].url === media.contentUrl;
-  player.setMessageInterceptor(MessageType.LOAD, (request) => (isOurs(request) ? request : null));
-  player.setMessageInterceptor(MessageType.QUEUE_INSERT, (request) => (request.items.every(isOurs) ? request : null));
-  player.setMessageInterceptor(MessageType.QUEUE_LOAD, () => null);
-  player.setMessageInterceptor(MessageType.QUEUE_UPDATE, (request) => {
-    if (request.jump) say('steps', { by: request.jump });
+  const refuse = (type) => Object.assign(new messages.ErrorData(type), { reason: messages.ErrorReason.NOT_SUPPORTED });
+  player.setMessageInterceptor(MessageType.LOAD, (request) => {
+    if (isOurs(request)) return request;
+    isAsked = true;
+    const isTaken = request.media.contentId === COMING ? isComing : asked.load(request);
+    isAsked = false;
+    if (!isTaken) return refuse(ErrorType.LOAD_CANCELLED);
+    // Until it has the title, the player keeps every other order, and does it after that.
+    return new Promise((done) => (answer = (title) => done(title ? put(title, request) : refuse(ErrorType.LOAD_FAILED))));
+  });
+  /** The page does it in place of the player, which has only to say so. Otherwise the phone would wait for an answer. */
+  const settle = (request, isDone) => {
+    if (!isDone) return refuse(ErrorType.INVALID_REQUEST);
+    player.broadcastStatus(false, request.requestId);
     return null;
+  };
+  player.setMessageInterceptor(MessageType.QUEUE_LOAD, (request) => settle(request, false));
+  player.setMessageInterceptor(MessageType.QUEUE_INSERT, (request) => (request.items.every(isOurs) ? request : settle(request, asked.add(request))));
+  player.setMessageInterceptor(MessageType.QUEUE_UPDATE, (request) => settle(request, !!request.jump && asked.step(request.jump)));
+  player.setMessageInterceptor(MessageType.EDIT_TRACKS_INFO, (request) => settle(request, !!request.activeTrackIds && asked.tracks(request.activeTrackIds)));
+  player.setMessageInterceptor(MessageType.SEEK, (request) => {
+    const { currentTime, relativeTime } = request;
+    say('jumps', { to: Number.isFinite(currentTime) ? currentTime : player.getCurrentTimeSec() + (relativeTime || 0) });
+    return request;
   });
 
-  const describe = ({ key, url, type, end, title, line, isSong }) => {
+  /** The player takes an order for these only when it knows them. It is told of no place to get them from. */
+  const listTracks = ({ MediaStreams = [] }) =>
+    MediaStreams.filter(({ Type }) => /Audio|Subtitle/.test(Type)).map(({ Index, Type, Language, DisplayTitle }) =>
+      Object.assign(new messages.Track(Index, Type === 'Audio' ? messages.TrackType.AUDIO : messages.TrackType.TEXT), {
+        language: Language,
+        name: DisplayTitle,
+      }),
+    );
+  const describe = ({ key, url, type, end, title, line, isSong, source }) => {
     const media = new messages.MediaInformation();
     const about = isSong ? new messages.MusicTrackMediaMetadata() : new messages.GenericMediaMetadata();
     Object.assign(about, { title }, isSong ? { artist: line } : { subtitle: line });
     const isInPieces = /mpegurl/i.test(type);
     return Object.assign(
       media,
-      { contentId: key, contentUrl: url, contentType: type, streamType: messages.StreamType.BUFFERED, duration: end, metadata: about },
+      { contentId: key, contentUrl: url, contentType: type, streamType: messages.StreamType.BUFFERED, duration: end, metadata: about, tracks: listTracks(source) },
       isInPieces ? { hlsSegmentFormat: messages.HlsSegmentFormat.FMP4, hlsVideoSegmentFormat: messages.HlsVideoSegmentFormat.FMP4 } : {},
     );
   };
@@ -104,20 +150,39 @@ export function takePlayer(context, film, hear) {
     if (endedReason === EndedReason.END_OF_STREAM) say('ends', { isFollowed: Object.keys(given).length > 1 });
   });
 
+  const forget = () => {
+    Object.keys(given).forEach((key) => delete given[key]);
+    current = null;
+    isComing = false;
+    sign = () => {};
+  };
+  // What comes of it is told by the events.
+  const load = (request) => void Promise.resolve(player.load(Object.assign(new messages.LoadRequestData(), request))).catch(() => {});
+  /** What a phone has said along with its order goes no further. */
+  const put = ({ media, at, isPaused }, request) => Object.assign(without(request, 'credentials', 'customData'), { media, autoplay: !isPaused, currentTime: at });
+
   return {
     settings,
+    /** Ends what is on. A title follows, and until it is there the player keeps what anybody asks of it. */
+    expect() {
+      forget();
+      answer = null;
+      isLoading = true;
+      isComing = !isAsked;
+      if (isComing) load({ media: { contentId: COMING, contentType: 'video/mp4', streamType: messages.StreamType.BUFFERED } });
+    },
     /** Plays [title] from a place, in place of whatever is on. */
-    load(title, { at, sign: signNew }) {
+    load(title, { at, isPaused = false, sign: signNew }) {
       const { key } = title;
-      Object.keys(given).forEach((old) => delete given[old]);
+      forget();
       given[key] = title;
       current = key;
       isLoading = true;
       sign = signNew;
-      const request = new messages.LoadRequestData();
-      Object.assign(request, { media: describe(title), autoplay: true, currentTime: at });
-      // What comes of it is told by the events.
-      Promise.resolve(player.load(request)).catch(() => {});
+      const wish = { media: describe(title), at, isPaused };
+      if (answer) answer(wish);
+      else load(put(wish, {}));
+      answer = null;
     },
     /** [title] follows by itself. Only films that come in pieces can wait beside another one. */
     lineUp(title) {
@@ -130,7 +195,7 @@ export function takePlayer(context, film, hear) {
     /** Takes back what was to follow. */
     forgetNext() {
       const queue = player.getQueueManager();
-      const others = queue ? queue.getItems().filter(({ media }) => media.contentId !== current) : [];
+      const others = queue ? queue.getItems().filter(({ media: { contentId } }) => contentId !== current && given[contentId]) : [];
       if (others.length) queue.removeItems(others.map(({ itemId }) => itemId));
       Object.keys(given).forEach((key) => key !== current && delete given[key]);
     },
@@ -138,10 +203,14 @@ export function takePlayer(context, film, hear) {
     pause: () => player.pause(),
     seek: (at) => player.seek(at),
     stop() {
-      Object.keys(given).forEach((key) => delete given[key]);
-      current = null;
-      sign = () => {};
-      player.stop();
+      forget();
+      if (answer) answer(null);
+      else player.stop();
+      answer = null;
+    },
+    /** It says nothing by itself about a film that is there and was not let go. */
+    get isStill() {
+      return player.getPlayerState() === messages.PlayerState.PAUSED;
     },
     get place() {
       return player.getCurrentTimeSec() || 0;

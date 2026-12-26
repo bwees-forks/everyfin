@@ -85,20 +85,20 @@ export async function openRig({ browser, account, safety, facts, isBright = fals
       const [found] = (await ask(`/Sessions?deviceId=${id}`)).filter(({ Client }) => Client === 'Everyfin Chromecast');
       return found;
     },
-    play(titles, more = {}) {
-      const { play } = words.app;
-      device.say({
-        ...play,
-        run: 'first',
-        server: { address: door.address, user, token: account.token },
-        device: { ...play.device, id },
-        items: titles.map(({ Id }) => Id),
-        index: 0,
-        at: 0,
-        tracks: {},
-        ...more,
+    play(titles, { at = 0, index = 0, autoplay = true, ...more } = {}) {
+      const { media, customData } = words.app.LOAD;
+      const items = titles.map(({ Id }) => Id);
+      const server = { address: door.address, user };
+      return device.order('LOAD', {
+        autoplay,
+        currentTime: at,
+        credentials: account.token,
+        media: { ...media, contentId: items[index] },
+        customData: { ...customData, run: 'first', server, device: { ...customData.device, id }, items, index, tracks: {}, ...more },
       });
     },
+    /** Orders for these tracks have all that are to be on, also those that stay. */
+    choose: ({ audio, subtitle }) => device.order('EDIT_TRACKS_INFO', { activeTrackIds: [audio, subtitle].filter((id) => id >= 0) }),
     /** Waits until the film is seen to go on from [at], and not only to stand there. */
     async moves(at, within = 15) {
       return wait(`playing from ${at}`, async () => {

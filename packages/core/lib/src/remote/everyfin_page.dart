@@ -5,8 +5,11 @@ import '../playback/playback.dart';
 import '../preferences.dart';
 import 'cast_page.dart';
 
-/// The channel on which our own page takes what it should do, and says how it is. docs/design.md has all of it.
+/// The channel on which our own page says how it is, and takes what Google has no words for. docs/design.md has all of it.
 const everyfinNamespace = 'urn:x-cast:org.everyfin.cast';
+
+/// The words that this app knows. A page with others says nothing to it.
+const _version = 2;
 
 /// Another phase counts as [opening], as nothing is known of it but that something goes on.
 enum EveryfinPhase { ready, opening, playing, paused, waiting, trouble }
@@ -26,9 +29,12 @@ class CastWishes {
   };
 }
 
+/// A title for Google's player there. The page finds out from the server where that is.
+Json writeCastMedia(String id) => {'contentId': id, 'streamType': 'BUFFERED'};
+
 /// Has [items] played there, in place of whatever is on. [run] names this wish, and the page repeats it with everything
-/// that it says.
-Json writePlay({
+/// that it says. The token has the place that Google has for it, from which nothing is told to others.
+Json writeLoad({
   required String run,
   required CastSender sender,
   required String version,
@@ -38,16 +44,21 @@ Json writePlay({
   required TrackChoice tracks,
   required CastWishes wishes,
 }) => {
-  'type': 'play',
-  'run': run,
-  'server': {'address': '${sender.server}', 'user': sender.userId, 'token': sender.token},
-  'device': {'name': sender.device, 'id': sender.deviceId, 'version': version},
-  'items': items,
-  'index': index,
-  'at': toSeconds(from),
-  'tracks': {'source': ?tracks.sourceId, 'audio': ?tracks.audioIndex, 'subtitle': ?tracks.subtitleIndex},
-  'limit': sender.bitrate,
-  'wishes': wishes.toJson(),
+  'type': 'LOAD',
+  'autoplay': true,
+  'currentTime': toSeconds(from),
+  'credentials': sender.token,
+  'media': writeCastMedia(items[index]),
+  'customData': {
+    'run': run,
+    'server': {'address': '${sender.server}', 'user': sender.userId},
+    'device': {'name': sender.device, 'id': sender.deviceId, 'version': version},
+    'items': items,
+    'index': index,
+    'tracks': {'source': ?tracks.sourceId, 'audio': ?tracks.audioIndex, 'subtitle': ?tracks.subtitleIndex},
+    'limit': sender.bitrate,
+    'wishes': wishes.toJson(),
+  },
 };
 
 double toSeconds(Duration time) => time.inMilliseconds / Duration.millisecondsPerSecond;
@@ -71,24 +82,25 @@ class EveryfinState {
 
   /// Null when [message] is about something else.
   static EveryfinState? read(CastMessage message) => switch (message) {
-    CastMessage(namespace: everyfinNamespace, words: {'type': 'state'} && final Json words) => EveryfinState._(
-      run: words._find('run'),
-      phase: EveryfinPhase.values.asNameMap()[words['phase']] ?? EveryfinPhase.opening,
-      trouble: words._find('trouble'),
-      offer: PersonPreferences.segmentTypes.where((type) => type.value == words['offer']).firstOrNull,
-      isTold: words['isTold'] != false,
-      index: words._find('index') ?? 0,
-      itemId: words._find('item'),
-      tracks: TrackChoice(
-        sourceId: words._find('source'),
-        audioIndex: words._find('audio'),
-        subtitleIndex: words._find('subtitle'),
+    CastMessage(namespace: everyfinNamespace, words: {'type': 'state', 'version': _version} && final Json words) =>
+      EveryfinState._(
+        run: words._find('run'),
+        phase: EveryfinPhase.values.asNameMap()[words['phase']] ?? EveryfinPhase.opening,
+        trouble: words._find('trouble'),
+        offer: PersonPreferences.segmentTypes.where((type) => type.value == words['offer']).firstOrNull,
+        isTold: words['isTold'] != false,
+        index: words._find('index') ?? 0,
+        itemId: words._find('item'),
+        tracks: TrackChoice(
+          sourceId: words._find('source'),
+          audioIndex: words._find('audio'),
+          subtitleIndex: words._find('subtitle'),
+        ),
+        end: words._findTime('end'),
+        place: words._findTime('at'),
+        items: words._find<List<Object?>>('items')?.whereType<String>().toList(),
+        streams: words._find<List<Object?>>('streams')?.whereType<Json>().toList(),
       ),
-      end: words._findTime('end'),
-      place: words._findTime('at'),
-      items: words._find<List<Object?>>('items')?.whereType<String>().toList(),
-      streams: words._find<List<Object?>>('streams')?.whereType<Json>().toList(),
-    ),
     _ => null,
   };
 

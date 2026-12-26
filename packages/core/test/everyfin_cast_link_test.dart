@@ -41,7 +41,7 @@ void main() {
       language: 'en-GB',
     );
 
-    final play = writePlay(
+    final load = writeLoad(
       run: '5f2c',
       sender: sender,
       version: '1.2.3',
@@ -52,7 +52,7 @@ void main() {
       wishes: wishes,
     );
 
-    expect(play, _appWords['play']);
+    expect(load, _appWords['LOAD']);
   });
 
   test('reads all that the page says', () {
@@ -70,17 +70,20 @@ void main() {
     expect(state.streams!.single['DisplayTitle'], 'English - AAC - Stereo');
   });
 
-  test('a page that is newer than this app says something that it can still show', () {
-    final state = EveryfinState.read(
+  test('a page that is newer than this app says something that it can still show, unless it speaks otherwise', () {
+    EveryfinState? read({required int version}) => EveryfinState.read(
       CastMessage.words(
         source: 'page',
         target: '*',
         namespace: everyfinNamespace,
-        words: const {'type': 'state', 'run': 'a', 'phase': 'dreaming', 'offer': 'Next', 'at': 'soon'},
+        words: {'type': 'state', 'version': version, 'run': 'a', 'phase': 'dreaming', 'offer': 'Next', 'at': 'soon'},
       ),
-    )!;
+    );
 
+    final state = read(version: 2)!;
     expect((state.phase, state.offer, state.place), (EveryfinPhase.opening, null, Duration.zero));
+    expect(read(version: 1), isNull);
+    expect(read(version: 3), isNull);
   });
 
   group('without a page of ours', () {
@@ -282,21 +285,26 @@ void main() {
         tracks: const TrackChoice(sourceId: 'b', audioIndex: 2),
       );
 
-      final play = ctx.ours.asked.single;
-      expect(play, {
-        'type': 'play',
-        'run': isA<String>(),
-        'server': {'address': 'http://192.168.1.2', 'user': 'u1', 'token': 'cast-token-1'},
-        'device': {'name': 'Den', 'id': CastContext.ownDeviceId, 'version': isA<String>()},
-        'items': ['a', 'b'],
-        'index': 1,
-        'at': 60.0,
-        'tracks': {'source': 'b', 'audio': 2},
-        'limit': 8000000,
-        'wishes': {
-          'skip': {'Recap': 'skip'},
-          'is24Hour': false,
-          'language': 'fr',
+      expect(ctx.ours.asked.single, {
+        'type': 'LOAD',
+        'requestId': isA<int>(),
+        'autoplay': true,
+        'currentTime': 60.0,
+        'credentials': 'cast-token-1',
+        'media': {'contentId': 'b', 'streamType': 'BUFFERED'},
+        'customData': {
+          'run': isA<String>(),
+          'server': {'address': 'http://192.168.1.2', 'user': 'u1'},
+          'device': {'name': 'Den', 'id': CastContext.ownDeviceId, 'version': isA<String>()},
+          'items': ['a', 'b'],
+          'index': 1,
+          'tracks': {'source': 'b', 'audio': 2},
+          'limit': 8000000,
+          'wishes': {
+            'skip': {'Recap': 'skip'},
+            'is24Hour': false,
+            'language': 'fr',
+          },
         },
       });
       expect((ctx.remote.item!.id, ctx.remote.isPlaying, ctx.remote.isWaiting), ('b', true, false));
@@ -372,8 +380,15 @@ void main() {
 
       for (final asked in ctx.ours.asked.skip(1)) {
         final example = _appWords[asked['type']]! as Json;
-        expect(example.keys, containsAll(asked.keys), reason: '${asked['type']}');
+        expect(asked.keys, unorderedEquals([...example.keys, 'requestId']), reason: '${asked['type']}');
       }
+      final [next, last] = [...ctx.ours.asked.where((words) => words['type'] == 'QUEUE_INSERT')];
+      expect(next['customData'], {'owner': 'u1', 'isNext': true});
+      expect(last['items'], [
+        {
+          'media': {'contentId': 'z', 'streamType': 'BUFFERED'},
+        },
+      ]);
     });
 
     checkOurs('whose page has to come up again hears what is asked meanwhile, and after it', (ctx) async {
@@ -386,9 +401,72 @@ void main() {
       await ctx.time.pass(second * 6);
 
       expect(ctx.ourPages, hasLength(2));
-      expect(ctx.ours.asked.map((words) => words['type']), ['play', 'seek']);
+      expect(ctx.ours.asked.map((words) => words['type']), ['LOAD', 'SEEK']);
       expect(ctx.remote.position.inMinutes, 10);
       expect(ctx.last!.trouble, isNull);
+    });
+
+    checkOurs('keeps what is asked while it opens, and does all of it then', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b']);
+      ctx.ours.loads = second * 15;
+
+      await ctx.remote.selectAudio(2);
+      // Each of these is for the film as it was before.
+      await ctx.remote.selectSubtitle(3);
+      await ctx.remote.seekTo(minute * 10);
+      await ctx.remote.pause();
+      await ctx.time.pass(second * 40);
+
+      expect((ctx.ours.audio, ctx.ours.subtitle, ctx.ours.phase), (2, 3, 'paused'));
+      expect((ctx.ours.place, ctx.remote.position, ctx.remote.isPlaying), (600, minute * 10, false));
+      expect(ctx.last!.trouble, isNull);
+
+      await ctx.remote.selectSubtitle(null);
+      await ctx.time.pass(second * 20);
+      expect((ctx.ours.audio, ctx.ours.subtitle), (2, noSubtitles));
+    });
+
+    checkOurs('is not left for the next one when that has just begun by itself', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c']);
+
+      ctx.ours.endTitle();
+      unawaited(ctx.remote.next());
+      unawaited(ctx.remote.seekTo(minute * 10));
+      await ctx.time.pass(second * 5);
+
+      expect((ctx.ours.index, ctx.remote.item!.id), (1, 'b'));
+    });
+
+    checkOurs('that has not come yet is stopped together with the page, and the next one brings that back', (
+      ctx,
+    ) async {
+      ctx.newOwnPage = () => ctx.makeOwnPage()..loads = minute;
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 2);
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+      expect((ctx.device.page, ctx.remote.item, ctx.last!.trouble), (null, null, null));
+
+      ctx.newOwnPage = ctx.makeOwnPage;
+      await ctx.play(['b']);
+      expect((ctx.ours.phase, ctx.remote.item!.id), ('playing', 'b'));
+    });
+
+    checkOurs('is stopped also when the next one has just taken its place', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b']);
+
+      ctx.ours
+        ..loads = Duration.zero
+        ..endTitle();
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.stops, contains('a'));
     });
 
     checkOurs('that another remote pauses is paused here as well', (ctx) async {
@@ -439,7 +517,7 @@ void main() {
       expect(ctx.remote.item!.id, 'b');
       expect(ctx.notices, isEmpty);
       expect(ctx.last!.trouble, null);
-      expect(ctx.ours.asked.map((words) => words['type']), ['play', 'play']);
+      expect(ctx.ours.asked.map((words) => words['type']), ['LOAD', 'LOAD']);
     });
 
     checkOurs('that stands for a moment shows the place where it goes on', (ctx) async {
@@ -473,7 +551,7 @@ void main() {
 
       await ctx.remote.seekTo(second * 100);
       await ctx.time.pass(second);
-      expect((ctx.ours.aim, ctx.ours.asked.last['type'], ctx.remote.position.inSeconds), (null, 'seek', 101));
+      expect((ctx.ours.aim, ctx.ours.asked.last['type'], ctx.remote.position.inSeconds), (null, 'SEEK', 101));
     });
 
     checkOurs('ends there when the finger lets go without a jump', (ctx) async {
@@ -574,11 +652,14 @@ void main() {
       await ctx.cast();
       await ctx.play(['a']);
 
-      ctx.ours.hear('another', everyfinNamespace, {
+      ctx.ours.hear('another', mediaNamespace, {
         ...ctx.ours.play,
-        'run': 'theirs',
-        'server': {...ctx.ours.play['server']! as Json, 'token': 't1'},
-        'items': ['x'],
+        'credentials': 't1',
+        'customData': {
+          ...ctx.ours.play['customData']! as Json,
+          'run': 'theirs',
+          'items': ['x'],
+        },
       });
       await ctx.time.pass(second * 5);
 

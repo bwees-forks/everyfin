@@ -37,13 +37,19 @@ class PretendedEveryfinPage extends PretendedPage {
   Duration loads = const Duration(seconds: 1);
   double length = 40 * 60;
 
-  /// Everything that it was asked, without the greetings.
+  /// Everything that it was asked, without the greetings and the questions how it is.
   final asked = <Json>[];
   int greetings = 0;
 
   /// Hears everything and says nothing.
   bool isDeaf = false;
   bool _isUp = false;
+
+  /// Counts what Google's player was given. An order for another one it refuses, and what comes while it loads it keeps.
+  int session = 0;
+  final _kept = <({String sender, Json words})>[];
+
+  /// The order with which somebody has sent what is on.
   Json play = const {};
   List<String> items = const [];
   int index = 0;
@@ -65,49 +71,94 @@ class PretendedEveryfinPage extends PretendedPage {
 
   @override
   void hear(String sender, String namespace, Json words) {
-    if (!_isUp || isDeaf || namespace != PretendedEveryfinPage.namespace) {
+    if (!_isUp || isDeaf) {
       return;
     }
 
-    if (words['type'] == 'hello') {
-      greetings++;
-      return _tell(isWhole: true);
+    if (namespace == mediaNamespace) {
+      return _hearPlayer(sender, words);
     }
 
-    asked.add(words);
     switch (words) {
-      case {'type': 'play', 'items': final List<Object?> items}:
-        play = words;
-        this.items = [...items.cast<String>()];
-        _open(words['index']! as int, from: (words['at']! as num).toDouble(), tracks: words['tracks']! as Json);
-      case {'type': 'add', 'items': final List<Object?> more}:
-        items.insertAll(words['isNext'] == true ? index + 1 : items.length, more.cast<String>());
-        phase == 'ready' ? _open(index + 1) : _tell(isWhole: true);
-      case {'type': 'go', 'index': final int index}:
-        _open(index);
-      case {'type': 'seek', 'at': final num at}:
-        aim = null;
-        offer = null;
-        change(phase, at: at.toDouble());
+      case {'type': 'hello'}:
+        greetings++;
+        return _tell(isWhole: true);
       case {'type': 'aim'}:
         aim = (words['at'] as num?)?.toDouble();
-      case {'type': 'pause'}:
-        change('paused');
-      case {'type': 'resume'}:
-        change('playing');
       case {'type': 'skip'}:
         offer = null;
         change(phase, at: place + 60);
-      case {'type': 'tracks'}:
-        _open(
-          index,
-          from: place,
-          tracks: {'audio': words['audio'] ?? audio, 'subtitle': words['subtitle'] ?? subtitle},
-        );
-      case {'type': 'stop'}:
+    }
+    asked.add(words);
+  }
+
+  void _hearPlayer(String sender, Json words) {
+    if (words['type'] != 'GET_STATUS') {
+      asked.add(words);
+    }
+    if (words case {'type': 'LOAD', 'customData': {'items': final List<Object?> items, 'index': final int index}}) {
+      play = words;
+      this.items = [...items.cast<String>()];
+      final tracks = _wishes['tracks']! as Json;
+      return _open(index, from: (words['currentTime']! as num).toDouble(), tracks: tracks, number: words['requestId']);
+    }
+
+    _take(sender, words);
+  }
+
+  void _obey(String sender, Json words) {
+    if (words['type'] != 'GET_STATUS' && (!_hasTitle || words['mediaSessionId'] != session)) {
+      final refusal = {
+        'type': 'INVALID_REQUEST',
+        'reason': 'INVALID_MEDIA_SESSION_ID',
+        'requestId': words['requestId'],
+      };
+      return say(mediaNamespace, refusal, to: sender);
+    }
+
+    switch (words) {
+      case {'type': 'QUEUE_INSERT', 'items': final List<Object?> more, 'customData': {'isNext': final bool isNext}}:
+        final ids = [for (final item in more) ((item! as Json)['media']! as Json)['contentId']! as String];
+        items.insertAll(isNext ? index + 1 : items.length, ids);
+        _tell(isWhole: true);
+      case {'type': 'QUEUE_UPDATE', 'jump': final int jump}:
+        _open(index + jump);
+      case {'type': 'SEEK', 'currentTime': final num at}:
+        aim = null;
+        offer = null;
+        change(phase, at: at.toDouble());
+      case {'type': 'PAUSE'}:
+        change('paused');
+      case {'type': 'PLAY'}:
+        change('playing');
+      case {'type': 'EDIT_TRACKS_INFO', 'activeTrackIds': final List<Object?> ids}:
+        final texts = ids.where((id) => id == 3);
+        final tracks = {'audio': ids.contains(2) ? 2 : 1, 'subtitle': texts.isEmpty ? -1 : 3};
+        _open(index, from: place, tracks: tracks);
+      case {'type': 'STOP'}:
         finish();
     }
+    _tellPlayer(number: words['requestId'], to: words['type'] == 'GET_STATUS' ? sender : null);
   }
+
+  void _tellPlayer({Object? number = 0, String? to}) => say(mediaNamespace, {
+    'type': 'MEDIA_STATUS',
+    'requestId': number,
+    'status': [
+      if (session > 0)
+        {
+          'mediaSessionId': session,
+          'playerState': switch (phase) {
+            'playing' => 'PLAYING',
+            'paused' => 'PAUSED',
+            _ => 'IDLE',
+          },
+          if (phase == 'opening') 'extendedStatus': {'playerState': 'LOADING'},
+        },
+    ],
+  }, to: to);
+
+  Json get _wishes => play['customData'] as Json? ?? const {};
 
   void change(String phase, {double? at}) {
     _place = at ?? place;
@@ -119,7 +170,18 @@ class PretendedEveryfinPage extends PretendedPage {
       _beat = phase == 'playing' ? Timer.periodic(_tells, (_) => _tell()) : null;
     }
     _tell();
+    if (phase != 'opening') {
+      final orders = [..._kept];
+      _kept.clear();
+      for (final (:sender, :words) in orders) {
+        _take(sender, words);
+      }
+    }
   }
+
+  /// One of the orders before may have begun another title.
+  void _take(String sender, Json words) =>
+      phase == 'opening' ? _kept.add((sender: sender, words: words)) : _obey(sender, words);
 
   void offerToSkip(String? type) {
     offer = type;
@@ -154,13 +216,15 @@ class PretendedEveryfinPage extends PretendedPage {
     last == 'serverAway' ? _next = Timer(_triesAgain, _tryAgain) : _open(index, from: _place);
   }
 
-  void _open(int index, {double from = 0, Json tracks = const {}}) {
+  void _open(int index, {double from = 0, Json tracks = const {}, Object? number = 0}) {
     _close();
+    session++;
     this.index = index;
     offer = null;
     audio = tracks['audio'] as int? ?? 1;
     subtitle = tracks['subtitle'] as int? ?? -1;
     change('opening', at: from);
+    _tellPlayer(number: number);
     _next = Timer(loads, () => ask(play) == null ? change('playing') : fail(ask(play)!));
   }
 
@@ -186,13 +250,14 @@ class PretendedEveryfinPage extends PretendedPage {
     }
 
     final hasTitle = _hasTitle;
-    final told = '${play['run']} ${hasTitle ? items[index] : null}';
+    final told = '${_wishes['run']} ${hasTitle ? items[index] : null}';
     final isNew = told != _told;
     _told = told;
     say(namespace, {
       'type': 'state',
-      'version': 1,
-      'run': play['run'],
+      'version': 2,
+      'run': _wishes['run'],
+      'owner': (_wishes['server'] as Json?)?['user'],
       'phase': phase,
       'index': index,
       'trouble': trouble,

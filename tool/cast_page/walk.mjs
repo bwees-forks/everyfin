@@ -41,6 +41,11 @@ for (const file of CAST_SERVERS.split(':')) {
         ctx.play([film], { at: 30, tracks: { subtitle: 3 } });
         const { item, index, subtitle, end } = await ctx.state(({ phase }) => phase === 'playing');
         assert.deepEqual({ item, index, subtitle, end: Math.round(end) }, { item: film.Id, index: 0, subtitle: 3, end: 180 });
+        // A phone may ask for all that the player was given, to hand it to another device.
+        const asked = device.order('STORE_SESSION');
+        await ctx.wait('what was given to the player', () => device.answersTo(asked).includes('SESSION_STATE'));
+        const STREAM_TRANSFER = 262144;
+        assert.equal(device.status.supportedMediaCommands & STREAM_TRANSFER, 0);
         const whole = device.states.filter(({ streams }) => streams && streams.length).pop();
         const tracks = film.MediaSources[0].MediaStreams.filter(({ Type }) => Type !== 'Video');
         assert.deepEqual(whole.items, [film.Id]);
@@ -50,29 +55,29 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(30);
         const session = await ctx.wait('the server knowing', async () => (await ctx.session())?.NowPlayingItem && ctx.session());
         assert.equal(session.NowPlayingItem.Id, film.Id);
-        assert.equal(session.DeviceName, contract.app.play.device.name);
+        assert.equal(session.DeviceName, contract.app.LOAD.customData.device.name);
         assert.equal(session.PlayState.SubtitleStreamIndex, 3);
 
-        device.say({ type: 'pause' });
+        device.order('PAUSE');
         await ctx.state(({ phase }) => phase === 'paused');
         await ctx.wait('the server knowing of the pause', async () => (await ctx.session()).PlayState.IsPaused);
-        device.say({ type: 'resume' });
+        device.order('PLAY');
         await ctx.state(({ phase }) => phase === 'playing');
         // The token is that of another device here, as where a server makes no other.
         await ctx.wait('the server knowing that it goes on', async () => !(await ctx.session()).PlayState.IsPaused);
-        device.say({ type: 'pause' });
+        device.order('PAUSE');
         await ctx.wait('another word to the server', () => /"IsPaused":true/.test(ctx.door.asked.filter(({ url }) => /Progress/.test(url)).pop()?.body));
         assert.ok(await ctx.isNamed());
-        device.say({ type: 'resume' });
+        device.order('PLAY');
         await ctx.state(({ phase }) => phase === 'playing');
 
         device.say({ type: 'aim', at: 120 });
         await ctx.wait('the place on the TV', async () => (await ctx.text('aimTime')) === '2:00');
-        device.say({ type: 'seek', at: 120 });
+        device.order('SEEK', { currentTime: 120 });
         await ctx.moves(120);
         await ctx.wait('its picture', async () => ctx.door.asked.some(({ url, isSigned }) => /Trickplay/.test(url) && isSigned));
 
-        device.say({ type: 'stop' });
+        device.order('STOP');
         await ctx.state(({ phase, isTold }) => phase === 'ready' && isTold);
         const { body } = ctx.door.asked.filter(({ url }) => url.startsWith('/Sessions/Playing/Stopped')).pop();
         assert.ok(Math.abs(JSON.parse(body).PositionTicks / TICKS - 121) < 10, body);
@@ -86,27 +91,28 @@ for (const file of CAST_SERVERS.split(':')) {
         const { MediaStreams } = film.MediaSources[0];
         const [first, other] = MediaStreams.filter(({ Type }) => Type === 'Audio');
         const words = MediaStreams.find(({ Type }) => Type === 'Subtitle');
-        ctx.device.say({ type: 'tracks', audio: other.Index, subtitle: words.Index });
+        ctx.choose({ audio: other.Index, subtitle: words.Index });
         const chosen = await ctx.state(({ phase, audio, subtitle }) => phase === 'playing' && audio === other.Index && subtitle === words.Index);
         assert.equal(chosen.index, 0);
         const between = ctx.device.states.filter(({ phase }) => phase === 'opening').pop();
         assert.ok(between.at >= 20 && between.at < 30, 'a phone shows where it goes on');
         await ctx.moves(20, 30);
         await ctx.wait('words on the TV', () => ctx.text('words'));
-        ctx.device.say({ type: 'tracks', subtitle: -1 });
+        ctx.choose({ audio: other.Index });
         await ctx.state(({ phase, subtitle }) => phase === 'playing' && subtitle === -1);
         assert.equal(await ctx.text('words'), '');
 
-        // What is asked while it opens is done once it is there.
-        ctx.device.say({ type: 'tracks', subtitle: words.Index });
-        ctx.device.say({ type: 'tracks', audio: first.Index });
-        ctx.device.say({ type: 'seek', at: 90 });
-        ctx.device.say({ type: 'pause' });
+        // What is asked while it opens is done once it is there. The player keeps it, for the film that comes and not for the last.
+        const { mediaSessionId: last } = ctx.device.status;
+        ctx.choose({ audio: first.Index, subtitle: words.Index });
+        await ctx.wait('the film that comes', () => ctx.device.status.mediaSessionId !== last);
+        ctx.device.order('SEEK', { currentTime: 90 });
+        ctx.device.order('PAUSE');
         const { audio, subtitle } = await ctx.state(({ phase, at }) => phase === 'paused' && Math.abs(at - 90) < 3);
         assert.deepEqual({ audio, subtitle }, { audio: first.Index, subtitle: words.Index });
-        ctx.device.say({ type: 'tracks', audio: other.Index });
+        ctx.choose({ audio: other.Index, subtitle: words.Index });
         await ctx.state(({ phase, audio: now }) => phase === 'paused' && now === other.Index);
-        ctx.device.say({ type: 'resume' });
+        ctx.device.order('PLAY');
         await ctx.moves(90, 100);
       });
 
@@ -116,7 +122,7 @@ for (const file of CAST_SERVERS.split(':')) {
         ctx.play(titles, { at: 130 });
         await ctx.state(({ phase }) => phase === 'playing');
         // Google's player fetches ahead half a minute before the end, and only for those who come past that moment.
-        ctx.device.say({ type: 'seek', at: 145 });
+        ctx.device.order('SEEK', { currentTime: 145 });
         await ctx.state(({ offer }) => offer === 'Next');
         await ctx.wait('the next title on the TV', async () => (await ctx.text('offerTitle')).includes(titles[1].Name));
         const second = titles[1].Id.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
@@ -145,6 +151,26 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(0);
       });
 
+      test('puts another title in line for the person whose film is on', async () => {
+        const [first, last, other] = ['The Glass Harbour', 'Copper Valley', 'Harbour Lights'].map(ctx.find);
+        const id = ctx.play([first, last], { autoplay: false, at: 30 });
+        const { owner } = await ctx.state(({ phase }) => phase === 'paused');
+        assert.deepEqual([owner, ctx.device.answersTo(id).includes('LOAD_FAILED')], [ctx.user, false]);
+        const { app } = contract;
+        const [item] = app.QUEUE_INSERT.items;
+        const add = ({ Id }, isNext) => ctx.device.order('QUEUE_INSERT', { items: [{ media: { ...item.media, contentId: Id } }], customData: { owner, isNext } });
+        const added = [add(other, true), add(first, false)];
+        const { items } = await ctx.state(({ items: all }) => all && all.length === 4);
+        assert.deepEqual(items, [first, other, last, first].map(({ Id }) => Id));
+        assert.ok(added.every((asked) => ctx.device.answersTo(asked).includes('MEDIA_STATUS')));
+        ctx.device.order('PLAY');
+        await ctx.moves(30);
+        for (const [jump, index] of [[1, 1], [1, 2], [-1, 1]]) {
+          ctx.device.order('QUEUE_UPDATE', { jump });
+          await ctx.state((state) => state.index === index && state.phase !== 'opening');
+        }
+      });
+
       test('passes over an intro when asked, and others by itself', async () => {
         const film = ctx.find('The Glass Harbour');
         const part = (Type, start, end) => ({ Type, StartTicks: start * TICKS, EndTicks: end * TICKS });
@@ -153,7 +179,7 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.state(({ offer }) => offer === 'Intro');
         ctx.device.say({ type: 'skip' });
         await ctx.moves(60);
-        ctx.device.say({ type: 'seek', at: 68 });
+        ctx.device.order('SEEK', { currentTime: 68 });
         await ctx.moves(100);
       });
 
@@ -165,7 +191,7 @@ for (const file of CAST_SERVERS.split(':')) {
         assert.equal(await ctx.text('songTitle'), 'Clocking In');
         await ctx.wait('the words of the song', async () => (await ctx.page.run(`document.querySelectorAll('#verses > *').length`)) > 3);
         const [last] = (await ctx.ask(`/Items/${songs[0].Id}?userId=${ctx.user}`)).MediaSources;
-        ctx.device.say({ type: 'seek', at: last.RunTimeTicks / TICKS - 2 });
+        ctx.device.order('SEEK', { currentTime: last.RunTimeTicks / TICKS - 2 });
         await ctx.state(({ index, phase }) => index === 1 && phase === 'playing');
         await ctx.moves(0);
       });
@@ -229,13 +255,13 @@ for (const file of CAST_SERVERS.split(':')) {
         ctx.play([ctx.find('The Glass Harbour')], { at: 40 });
         await ctx.moves(40);
         ctx.door.isClosed = true;
-        ctx.device.say({ type: 'seek', at: 100 });
+        ctx.device.order('SEEK', { currentTime: 100 });
         const { at } = await ctx.state(({ trouble }) => trouble === 'serverAway', 120000);
         assert.ok(at >= 100 && at < 110, `a phone can go on from there, and not at ${at}`);
         assert.match(await ctx.text('troubleText'), /by itself once the server is back/);
-        const [tries, words] = [ctx.door.turnedAway, ctx.device.states.length];
+        const [tries, said] = [ctx.door.turnedAway, ctx.device.states.length];
         await ctx.wait('another try', () => ctx.door.turnedAway > tries);
-        assert.equal(ctx.device.states.length, words, 'a try that comes to nothing is no news');
+        assert.ok(ctx.device.states.slice(said).every(({ trouble }) => trouble === 'serverAway'), 'a try that comes to nothing is no news');
         ctx.door.isClosed = false;
         await ctx.state(({ phase }) => phase === 'playing');
         await ctx.moves(100, 30);
@@ -294,10 +320,16 @@ for (const file of CAST_SERVERS.split(':')) {
         // Something else under a name that everybody has heard.
         const told = () => ctx.device.heard.findLast(({ data }) => data.type === 'MEDIA_STATUS' && data.status[0]?.items?.length).data.status[0];
         const other = { ...told().media, contentUrl: `${ctx.door.address}/other.mp4` };
-        ctx.device.press('QUEUE_INSERT', { items: [{ media: other, autoplay: true, preloadTime: 0 }] });
+        const added = [
+          ctx.device.press('QUEUE_INSERT', { items: [{ media: other, autoplay: true, preloadTime: 0 }] }),
+          ctx.device.press('QUEUE_INSERT', { items: [{ media: { contentId: 'x1' } }], customData: { owner: 'somebody', isNext: true } }),
+          ctx.device.press('QUEUE_UPDATE', { jump: 5 }),
+        ];
+        await ctx.wait('a no to each of them', () => added.every((id) => ctx.device.answersTo(id).includes('INVALID_REQUEST')));
         ctx.device.press('PAUSE');
         await ctx.state(({ phase }) => phase === 'paused');
         assert.equal(told().items.length, 1);
+        assert.equal(ctx.device.states.findLast(({ items }) => items).items.length, 2);
         ctx.device.press('LOAD', { media: other });
         await ctx.state(({ phase }) => phase === 'opening');
         await ctx.state(({ index, phase }) => index === 1 && phase === 'paused');
