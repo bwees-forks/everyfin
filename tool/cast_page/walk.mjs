@@ -50,6 +50,7 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(30);
         const session = await ctx.wait('the server knowing', async () => (await ctx.session())?.NowPlayingItem && ctx.session());
         assert.equal(session.NowPlayingItem.Id, film.Id);
+        assert.equal(session.DeviceName, contract.app.play.device.name);
         assert.equal(session.PlayState.SubtitleStreamIndex, 3);
 
         device.say({ type: 'pause' });

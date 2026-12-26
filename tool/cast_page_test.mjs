@@ -163,7 +163,7 @@ Dialogue: 1,0:00:01.50,0:01:02.00,Sign,,0,0,0,,${text}`;
 suite('server', () => {
   const TOKEN = 'not-for-others';
   const place = { address: 'http://server:8096/jellyfin/', user: 'abc', token: TOKEN };
-  const connect = () => reach(place, { device: 'Living room TV "é"', id: 'one', version: '1' });
+  const connect = () => reach(place, { name: 'Living room TV "é"', id: 'one', version: '1' });
 
   test('has the token in a header and in no address', async (ctx) => {
     const asked = [];

@@ -20,7 +20,7 @@ const media = /\.(m3u8|m4s|mp4|ts|aac)$/;
  * [token] stays in here. It goes out in a header and never in an address, because addresses end up in the logs of servers
  * and in what Google's player tells every phone.
  */
-export function reach({ address, user, token }, { device, id, version }) {
+export function reach({ address, user, token }, { name: device, id, version }) {
   const base = String(address).replace(/\/+$/, '');
   // Where the token is that of the person, the server names their own device after this one unless this word is in here.
   const CLIENT = 'Everyfin Chromecast';
