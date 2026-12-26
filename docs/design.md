@@ -114,6 +114,7 @@ With 3,400 titles and one number key for each letter, the wanted one is among th
 | LG | Nobody. Speech reaches an app only [through LG's own keyboard](https://forum.webostv.developer.lge.com/t/how-to-access-microphone-input-and-voice-recognition-on-webos-tv/28117), and we have ours | |
 | Samsung | Nobody. No public page says that an app may, and Samsung's own pages about voice are for apps made of web pages. Whether a TV has `http://tizen.org/feature/speech.recognition` has not been asked yet | |
 
+- **A no that somebody has just given stays quiet.** Android asks twice at most and says no by itself from then on, and it does not tell the two apart. So the app remembers that it has asked (`Access`), and only an answer without a question on the screen leads to the settings. Those of a TV leave the app in sight, so it listens again when it is in front, not when it is seen.
 - On Android the microphone belongs to that other app, and Android asks for our permission all the same. A car gets none: nobody is to look for a film by voice while they drive.
 - On Apple's systems nobody but the app says when somebody has finished: 1.4 s after the last word, or 6 s without one. The sound is taken for that time only (`.record`), and given back, so that music of other apps goes on.
 - What plays here waits (`QueuePlayer.whileQuiet`), or the film would be heard instead of the person.
@@ -127,6 +128,8 @@ With 3,400 titles and one number key for each letter, the wanted one is among th
 | Reading the file, beside the thread that draws | 0.3 ms | 4 ms |
 | Memory, and the same on the disk | 250 KB | 1.5 MB |
 | A name that was heard wrong, beside that thread too | 5 ms | 29 ms |
+
+On an emulator with Android 16 and a library of 20,000 films, before and after by turns, nine rounds: from a letter to titles for it 569 > 17 ms, the start 385 > 396 ms, the search 25 > 24 ms until it is open, and 3 to 4 MB more memory after the first letters. While somebody new scrolled the home page and all names came, 2 of 1,150 pictures were late at most, as without them.
 
 ### A mouse, and the keys of a computer
 
