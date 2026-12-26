@@ -982,7 +982,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget _buildFoot() {
     final sides = _stage.isBelow ? const EdgeInsets.symmetric(horizontal: _offerMargin) : Room.sidesOf(context);
     final offer = _isOfferShown ? _buildOffer(_player.offer.value) : null;
-    final hasWait = _stage.form == ControlsForm.over && _hasControls && !_isScrubbing;
+    final isOver = _stage.form == ControlsForm.over;
     return Positioned(
       left: sides.left,
       right: sides.right,
@@ -995,9 +995,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 Expanded(
                   child: IgnorePointer(
                     child: Fading(
-                      isShown: hasWait && _isReady && !_isCovered && !_isElsewhere,
+                      isShown: isOver && _hasControls && !_isScrubbing && _isReady && !_isCovered && !_isElsewhere,
                       child: Padding(
-                        padding: const EdgeInsets.only(right: _waitMargin),
+                        // An offer goes down at once when the controls go. This stays above them while they fade.
+                        padding: EdgeInsets.only(
+                          right: _waitMargin,
+                          bottom: isOver ? HandControls.footIn(context) - _offerInset : 0,
+                        ),
                         child: _wait,
                       ),
                     ),

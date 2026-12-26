@@ -203,6 +203,30 @@ void main() {
       });
     }
 
+    for (final (name, window, phone) in [('a phone that lies', null, _lying), ('a tablet that lies', null, _tablet)]) {
+      testWidgets('and stays where it is while those fade, on $name', (tester) async {
+        final (ctx, _) = await watch(tester, window: window, phone: phone);
+        turnOn(ctx);
+        await ctx.settle(subtitlePatience);
+        if (find.byType(Timeline).evaluate().isEmpty) {
+          await showControls(ctx);
+        }
+        final place = tester.getRect(line);
+
+        await ctx.fingers.tap(tester.getCenter(picture) - const Offset(0, 100));
+        var isFading = false;
+        for (var i = 0; i < 60 && line.evaluate().isNotEmpty; i++) {
+          isFading = isFading || !_isWhole(tester, line);
+          expect(tester.getRect(line), place);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+
+        expect(isFading, isTrue);
+        expect(line, findsNothing);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('and those stay no longer for subtitles that nobody has chosen just now', (tester) async {
       final (ctx, _) = await watch(tester);
       await ctx.press([down]);
@@ -482,3 +506,8 @@ bool _isSeen(WidgetTester tester, Finder what) {
   );
   return hidden.evaluate().isEmpty;
 }
+
+/// Whether [what] is neither coming nor going.
+bool _isWhole(WidgetTester tester, Finder what) => tester
+    .widgetList<FadeTransition>(find.ancestor(of: what, matching: find.byType(FadeTransition)))
+    .every((fade) => fade.opacity.value == 1);
