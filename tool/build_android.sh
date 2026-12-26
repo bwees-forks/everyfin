@@ -9,8 +9,9 @@
 # and keyPassword. Without it the file is signed with a key that is made here and is good for trying only.
 # CAR_SCREEN=yes makes a file for people who install it by hand: Android Auto has the pages of the app on the screen of a car as
 # well then, while that is parked. It says that it is a game, so it is nothing for everybody, and offers no new versions. See docs/car.md.
-# FOR_SHOPS=yes makes what goes to a shop. It cannot look for new versions or install them, because the shop does that, and Google's
-# takes no app that can. Every other script here that builds the app for a system with a shop takes this too.
+# FOR_SHOPS=yes makes what goes to a shop, everyfin.aab: a bundle, out of which the shop makes a file for each kind of device. It
+# cannot look for new versions or install them, because the shop does that, and Google's takes no app that can. Every other script
+# here that builds the app for a system with a shop takes this too. docs/design.md says how to try such a bundle.
 # CHECKSUMS=new writes down anew what Gradle may fetch, with checksums. That is needed once another version of Flutter, Gradle
 # or a plugin is used, and has to be looked through and committed.
 set -euo pipefail
@@ -24,9 +25,12 @@ name=everyfin${suffix:+-$suffix}
 if [[ ${CAR_SCREEN:-} == yes ]]; then
   name+=-car
 fi
+kind=apk
+made=flutter-apk/app-release.apk
 if [[ ${FOR_SHOPS:-} == yes ]]; then
   [[ ${CAR_SCREEN:-} != yes ]] || { echo "No shop takes the file for the screen of a car, because it says that it is a game"; exit 1; }
-  name+=-shops
+  kind=appbundle
+  made=bundle/release/app-release.aab
   set -- --dart-define=FOR_SHOPS=yes "$@"
 fi
 # Copies for trying go over each other in any order, so all of them have the same.
@@ -60,18 +64,30 @@ docker run --rm --user "$(id -u):$(id -g)" \
         -Ptarget-platform=android-arm,android-arm64,android-x64
     fi
     "$flutter" "$@"
+    if [[ ${FOR_SHOPS:-} == yes ]]; then
+      bundle=build/app/outputs/bundle/release/app-release.aab
+      java -jar /opt/bundletool.jar validate --bundle "$bundle" >/dev/null
+      java -jar /opt/bundletool.jar dump manifest --bundle "$bundle" >build/manifest.xml
+    fi
     # The tests of what is written in Kotlin. Those in Dart need no Android, see tool/check.sh.
-    gradle testReleaseUnitTest --quiet' build "$flutter" build apk --no-pub --release --target lib/main_android.dart \
+    gradle testReleaseUnitTest --quiet' build "$flutter" build "$kind" --no-pub --release --target lib/main_android.dart \
   --target-platform "${TARGETS:-android-arm,android-arm64}" --build-number "$number" "$@"
 if [[ ${CHECKSUMS:-} == new ]]; then
   cp "$copy/apps/client/android/gradle/verification-metadata.xml" "$root/apps/client/android/gradle/"
 fi
-built=$copy/apps/client/build/app/outputs/flutter-apk/app-release.apk
-opened=$copy/apps/client/build/opened
-rm -rf "$opened"
-unzip -q "$built" -d "$opened"
-check_for_shops "$opened"
-package=$root/apps/client/build/android/$name.apk
+built=$copy/apps/client/build
+if [[ $kind == appbundle ]]; then
+  rm -rf "$built/opened"
+  unzip -q "$built/app/outputs/$made" -d "$built/opened"
+  check_for_shops "$built/opened"
+  # It asks for the same as the file on GitHub, apart from the right to put another version in its own place.
+  if [[ -z $suffix ]] && ! diff <(grep -i permission "$root/tool/toolchain/package_android.txt" | grep -vE 'INSTALL_PACKAGES|UPDATE_PACKAGES') \
+    <(tr '\n' ' ' <"$built/manifest.xml" | grep -oE '<uses-permission [^>]+' | sed -E 's/.*android:name="([^"]+)".*/\1/' | LC_ALL=C sort); then
+    echo "What is above is missing in the bundle (<) or new (>). tool/toolchain/package_android.txt says what it may ask for"
+    exit 1
+  fi
+fi
+package=$root/apps/client/build/android/$name.${made##*.}
 mkdir -p "$(dirname "$package")"
-cp "$built" "$package"
+cp "$built/app/outputs/$made" "$package"
 ls -l "$package"

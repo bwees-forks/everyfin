@@ -1670,6 +1670,19 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
   - A build of an older commit does not go over one of a newer commit, whatever their versions say. So a release is made from the newest commit there is.
   - What a shop has turned down needs a new commit, or `BUILD_NUMBER` with a higher number for that one time.
   - Copies for trying on Android, which are apps of their own, all have 1000: any of them goes over any other.
+- **What goes to Google's shop is a bundle**, which `FOR_SHOPS=yes tool/build_android.sh` makes, and which is not part of a release on GitHub. Google makes a file for each kind of device out of it, so everybody fetches only what their processor and their screen need. The build has Google's own tool say what the bundle asks for, and stops when that is anything but what the file on GitHub asks for without the right to install (see [New versions](#new-versions)). The file for the screen of a car is never a bundle, because it says that it is a game.
+- **To try a bundle**, have Google's tool make the files that one device would get, and put them there. An emulator on a PC needs `TARGETS=android-arm,android-arm64,android-x64` for the build. Then, in the folder of the repository, with the device at `adb`, and its name in `ANDROID_SERIAL` when there are several:
+
+  ```sh
+  bundletool() {
+    docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/tmp -e ANDROID_SERIAL \
+      -v "$ANDROID_HOME/platform-tools:/adb:ro" -v "$PWD:/everyfin" -w /everyfin/apps/client/build/android everyfin-android-build \
+      java -jar /opt/bundletool.jar "$@" --adb /adb/adb
+  }
+  bundletool build-apks --bundle everyfin.aab --output everyfin.apks --overwrite --connected-device \
+    --ks /everyfin/.toolchain/android-home/android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android
+  bundletool install-apks --apks everyfin.apks
+  ```
 - **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it.
 
 ### New versions
