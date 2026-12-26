@@ -974,9 +974,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   );
 
   /// That subtitles are on their way, for whichever controls there are.
-  Widget? get _wait => _isWaitLong && !_isLinePointed
-      ? SubtitleWait(measure: () => _playback.subtitlesWaited, style: _stage.isBelow ? null : SubtitleWait.onPicture)
-      : null;
+  Widget? get _wait =>
+      _isWaitLong && !_isLinePointed ? SubtitleWait(style: _stage.isBelow ? null : SubtitleWait.onPicture) : null;
 
   /// What stands at the foot of the picture, above the controls there. An offer goes before the line about subtitles
   /// where there is no room for all of both.

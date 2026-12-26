@@ -24,12 +24,13 @@ const _upright = Size(390, 844);
 const _lying = Size(844, 390);
 const _tablet = Size(1180, 820);
 const _window = Size(1280, 800);
+const _narrowWindow = Size(700, 800);
 
 /// Every form that the controls have, with the notch of a phone at one of its sides.
 const _screens = <({String name, Size? window, Size? phone, EdgeInsets edges, double textScale})>[
   (name: 'a TV', window: null, phone: null, edges: EdgeInsets.zero, textScale: 1),
   (name: 'a computer', window: _window, phone: null, edges: EdgeInsets.zero, textScale: 1),
-  (name: 'a narrow window', window: Size(700, 800), phone: null, edges: EdgeInsets.zero, textScale: 1),
+  (name: 'a narrow window', window: _narrowWindow, phone: null, edges: EdgeInsets.zero, textScale: 1),
   (name: 'a low window', window: Size(1000, 420), phone: null, edges: EdgeInsets.zero, textScale: 1),
   (name: 'a phone that lies', window: null, phone: _lying, edges: EdgeInsets.only(left: 47, bottom: 21), textScale: 1),
   (name: 'a small one', window: null, phone: Size(568, 320), edges: EdgeInsets.only(right: 47), textScale: 1),
@@ -98,10 +99,6 @@ void main() {
     }
   }
 
-  void expectLine(WidgetTester tester, String time) {
-    expect(find.descendant(of: line, matching: find.text('Getting subtitles · $time')), findsOneWidget);
-  }
-
   /// Everything that has a place of its own on the screen.
   List<Rect> findPlaces(WidgetTester tester) => [
     for (final kind in [Timeline, ButtonRow, ButtonTile, HandButton, BroadButton, WhiteOffer, OfferView])
@@ -141,7 +138,7 @@ void main() {
 
       await ctx.settle(subtitlePatience);
 
-      expectLine(tester, '0:02');
+      expect(find.text('Getting subtitles…'), findsOneWidget);
       expectClear(tester);
       expect(findPlaces(tester), before);
       await ctx.shoot('wait_${window ?? phone ?? 'tv'}_$textScale');
@@ -191,10 +188,10 @@ void main() {
         expect(line, findsNothing);
 
         await showControls(ctx);
-        expect(find.textContaining('Getting subtitles · 0:0'), findsOneWidget);
+        expect(line, findsOneWidget);
         await watchFor(ctx, 6);
         expect(find.byType(Timeline), findsNothing);
-        expect(line, findsNothing, reason: 'its clock would go on');
+        expect(line, findsNothing);
 
         await showControls(ctx);
         held.complete(newSubtitleLines('Goddag'));
@@ -219,15 +216,16 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('and says every second how long it has been', (tester) async {
-      final (ctx, _) = await watch(tester);
+    testWidgets('and is not drawn anew while the server is busy, which may be for minutes', (tester) async {
+      final (ctx, _) = await watch(tester, phone: _upright);
       turnOn(ctx);
       await ctx.settle(subtitlePatience);
+      final text = find.descendant(of: line, matching: find.byType(Text));
+      final drawn = tester.widget(text);
 
-      for (final time in ['0:02', '0:03']) {
-        expectLine(tester, time);
-        await tester.pump(const Duration(seconds: 1));
-      }
+      await tester.pump(const Duration(milliseconds: 1500));
+
+      expect(tester.widget(text), same(drawn));
       await ctx.finish();
     });
 
@@ -239,7 +237,7 @@ void main() {
 
       await watchFor(ctx, 12);
 
-      expectLine(tester, '0:12');
+      expect(line, findsOneWidget);
       expect(tester.getRect(line).top, greaterThan(tester.getRect(picture).bottom));
       expect(tester.getRect(line).bottom, lessThanOrEqualTo(tester.getRect(find.byType(Timeline)).top));
       await ctx.finish();
@@ -317,7 +315,7 @@ void main() {
 
     for (final (name, window, phone) in [
       ('a computer', _window, null),
-      ('a narrow window', const Size(700, 800), null),
+      ('a narrow window', _narrowWindow, null),
       ('a tablet', null, _tablet),
     ]) {
       testWidgets('and with a mouse as soon as that is on the timeline, on $name', (tester) async {
@@ -438,19 +436,19 @@ void main() {
       await ctx.settle(const Duration(seconds: 1));
       expect(findSaid(tester), isEmpty);
       await ctx.settle(const Duration(milliseconds: 1500));
-      expect(findSaid(tester).single.label, 'Getting subtitles');
+      expect(findSaid(tester).single.label, 'Getting subtitles…');
       final said = findSaid(tester).single.id;
       await ctx.press([down]);
       await tester.pump(const Duration(seconds: 1));
       expect(findSaid(tester).single.id, said, reason: 'a new one would be said again');
-      expect(findSaid(tester).single.label, 'Getting subtitles');
+      expect(findSaid(tester).single.label, 'Getting subtitles…');
       await watchFor(ctx, noticeDuration.inSeconds);
       expect(findSaid(tester), isEmpty);
 
       await ctx.press([down]);
       expect(line, findsOneWidget);
       expect(findSaid(tester), isEmpty);
-      expect(tester.getSemantics(line).label, 'Getting subtitles', reason: 'a time would change every second');
+      expect(tester.getSemantics(line).label, 'Getting subtitles…');
       semantics.dispose();
       await ctx.finish();
     });

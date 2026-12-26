@@ -993,7 +993,7 @@
   "player_notice_speed": "This can only play at normal speed",
   "player_notice_start": "This couldn't start at that point. Rewind to get there",
   "player_notice_subtitles": "The subtitles couldn't be loaded",
-  "player_subtitles_wait": "Getting subtitles",
+  "player_subtitles_wait": "Getting subtitles…",
   "playlist": "Playlist",
   "playlist_access": "Who can see it",
   "playlist_access_title": "Who can see {name}?",
