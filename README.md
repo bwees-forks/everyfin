@@ -114,6 +114,23 @@ If nothing happens when you open it, open it in a terminal: it says what is miss
 
 If you cannot install that, open a terminal in the folder with the file, and start it once with `--appimage-extract`. That makes a folder `squashfs-root`, and `AppRun` in there opens the app. The file is no longer needed then. To remove the app, or before you do the same with the next version, delete that folder.
 
+## Subtitles without waiting
+
+This is for whoever runs the server. On Samsung and LG TVs, iPhones, iPads, Apple TVs and Chromecasts, the server has to get subtitles out of a film before they can be shown. The first time that somebody turns them on, it reads the whole file for that. On Android and on computers Everyfin finds them in the film by itself.
+
+Jellyfin's own plugin [Subtitle Extract](https://github.com/jellyfin/jellyfin-plugin-subtitleextract) has the server do that beforehand. It has run here on Jellyfin 12.4 and 10.11 with a film of 20 GB, with plain subtitles, styled ones, and the pictures of Blu-ray discs (PGS):
+
+| From turning subtitles on until they were there | Without | With |
+| --- | --- | --- |
+| Fast disk | 8 to 27 seconds | less than half a second |
+| Disk that reads 150 MB a second, as a hard disk may | 2 minutes 8 seconds | less than half a second |
+
+1. In Jellyfin, open Dashboard, Plugins, and choose "Available". Open "Subtitle Extract", press Install, and restart the server.
+2. By itself it does nothing yet. Open it again under Plugins, press Settings, turn on "Extract subtitles and attachments during library scan", and save. From then on every scan does it for what is new, and takes longer. Leave "Text Subtitles" and "Graphical Subtitles" on, as they are.
+3. For the films and episodes you have already, open Dashboard, Scheduled Tasks, and start "Extract Subtitles" once, then "Extract Attachments", which is for the fonts of styled subtitles. The first reads every file with subtitles from beginning to end, so start it when nobody watches.
+
+The server keeps what it got out. That was 60 MB for the pictures in our film, and next to nothing for words.
+
 ## When something is wrong
 
 Settings, About Everyfin, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/everyfin/issues) and say which device you have and what happened. The app sends nothing of what you do to anyone but the servers you sign in to.
