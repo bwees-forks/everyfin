@@ -47,8 +47,8 @@ Future<void> main() async {
       await expectLater(open('unheard.mkv'), isRefused());
     });
 
-    for (final name in ['left-out.avi', 'left-out.mov']) {
-      test('refuses a film like $name when it finds no sound where the server has', () async {
+    for (final name in ['left-out.avi', 'left-out.mov', 'left-out.m3u8']) {
+      test('refuses a video like $name when it finds no sound where the server has', () async {
         await open(name);
 
         await expectLater(open(name, hasSound: true), isRefused());

@@ -445,20 +445,37 @@ void main() {
       expect(ctx.player.picture, (aspectRatio: null, frameRate: 24, mayScreenFollow: false));
     });
 
-    for (final (what, isDirect, isExternal, hasSound) in [
-      ('is in the file', true, false, true),
-      ('lies beside the file', true, true, false),
-      ('comes from the server, which may have found none after all', false, false, false),
+    for (final (what, isDirect, sound, hasSound) in [
+      ('is in the file', true, {'Codec': 'mp2'}, true),
+      ('lies beside the file', true, {'Codec': 'mp2', 'IsExternal': true}, false),
+      ('the server repackages', false, {'Codec': 'mp2'}, true),
+      ('the server puts to it from beside the file', false, {'Codec': 'mp2', 'IsExternal': true}, true),
+      ('the server only supposes, as it has not looked yet', false, <String, Object?>{}, false),
     ]) {
       test('tells the player ${hasSound ? 'to miss' : 'nothing of'} sound that $what', () async {
-        final sound = {'Codec': 'mp2', 'IsExternal': isExternal};
         final ctx = TestContext(isDirect: isDirect, firstAudio: sound, secondAudio: sound);
+        final told = <bool?>[];
+        ctx.player.onOpen = (_) => told.add(ctx.player.hasSound);
 
         await ctx.sut.start(ctx.item);
 
-        expect(ctx.player.hasSound, hasSound);
+        expect(told.first, hasSound);
       });
     }
+
+    test('plays a film without its sound in the end, rather than not at all', () async {
+      final ctx = TestContext(isDirect: false);
+      ctx.player.onOpen = (_) {
+        if (ctx.player.hasSound!) {
+          throw const PlayerException('There is no sound', isRefusal: true);
+        }
+      };
+
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.sut.state.value.phase, PlaybackPhase.playing);
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('AllowAudioStreamCopy', false));
+    });
 
     for (final (what, version, list) in [
       ('all pieces of a film', {'RunTimeTicks': _length.inTicks}, 'main.m3u8'),

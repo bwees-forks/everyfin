@@ -2431,6 +2431,7 @@ class Playback {
       canPlayerSeek: _planner.canSeekGrowing,
       piecesAhead: _planner.piecesAhead,
       picture: picture,
+      hasSound: _hasSound(plan),
       isSoundAlone: _isSoundAlone,
       onBegunLate: () => unawaited(_reporter.endLate(plan)),
       now: _now,
@@ -2488,9 +2489,11 @@ class Playback {
   String _write(WholeList list, {Duration from = Duration.zero}) =>
       _next?.list == list ? _next!.write(from: from) : list.write(from: from);
 
-  /// Only of the file itself is it known what is in there.
-  bool _hasSound(PlaybackPlan plan) =>
-      plan.method == PlayMethod.directPlay && plan.source.audioStreams.any((stream) => !(stream.isExternal ?? false));
+  /// Whether a player that finds no sound has left it out. Until the server has looked at a channel it only supposes that
+  /// there is some, and names no codec. In what it converts itself there is nothing more to be found.
+  bool _hasSound(PlaybackPlan plan) => plan.method == PlayMethod.directPlay
+      ? plan.source.audioStreams.any((stream) => !(stream.isExternal ?? false))
+      : _delivery != Delivery.converted && plan.source.audioStreams.any((stream) => stream.codec != null);
 
   ExpectedPicture? _expectPicture(MediaSourceInfo source) {
     final video = source.videoStream;

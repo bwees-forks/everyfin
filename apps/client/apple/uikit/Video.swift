@@ -372,12 +372,12 @@ final class Video {
   private var isPastEnd: Bool { item.duration.isNumeric && place >= item.duration }
 
   /// AVPlayer plays what it can of a video, and says nothing about the rest. Sound that it has no name for is not even
-  /// among the tracks.
+  /// among the tracks. Of a list of pieces they may come one after another, and there it knows all that servers send.
   private func findLoss() -> Failure? {
     let tracks = item.tracks.compactMap(\.assetTrack)
     let isPictureLost = wish.hasPicture && !tracks.contains { $0.mediaType == .video && $0.isDecodable }
     let sounds = tracks.filter { $0.mediaType == .audio }
-    let isSoundLost = (wish.hasSound || !sounds.isEmpty) && !sounds.contains(where: \.isDecodable)
+    let isSoundLost = (wish.isFile && wish.hasSound || !sounds.isEmpty) && !sounds.contains(where: \.isDecodable)
     guard !tracks.isEmpty, isPictureLost || isSoundLost else { return nil }
 
     return Failure("AVPlayer cannot decode the \(isPictureLost ? "picture" : "sound")", isRefusal: true)

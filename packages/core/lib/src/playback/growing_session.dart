@@ -21,6 +21,7 @@ class GrowingSession implements PlayerSession {
     this.canPlayerSeek = false,
     this.piecesAhead,
     this.picture,
+    this.hasSound = false,
     this.isSoundAlone = false,
     this.onBegunLate,
   }) : _uri = uri,
@@ -41,6 +42,7 @@ class GrowingSession implements PlayerSession {
 
   /// See [VideoPlayer.open].
   final ExpectedPicture? picture;
+  final bool hasSound;
   final bool isSoundAlone;
 
   /// Called when the server has begun with the video although nobody wants it any more. It was told so before it had
@@ -481,7 +483,13 @@ class GrowingSession implements PlayerSession {
     unawaited(_innerEvents?.cancel());
     await old?.close();
     _requireOpen();
-    final inner = await _player.open(uri, isGrowing: true, picture: picture, isSoundAlone: isSoundAlone);
+    final inner = await _player.open(
+      uri,
+      isGrowing: true,
+      picture: picture,
+      hasSound: hasSound,
+      isSoundAlone: isSoundAlone,
+    );
     if (_isClosed) {
       await inner.close();
       _requireOpen();

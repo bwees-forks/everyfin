@@ -75,6 +75,8 @@ fi
 # Sound that Android's player does not know in such a file. It leaves that out without a word.
 make -i "short.$kind" -map 0:v -map 0:a:0 "${x264[@]}" -c:a mp2 left-out.avi
 make -i "short.$kind" -map 0:v -map 0:a:0 -c:v copy -c:a pcm_s24le left-out.mov
+make -i "short.$kind" -map 0:v -map 0:a:0 -c:v copy -ac 2 -c:a s302m -strict -2 -f hls -hls_time 1 -hls_list_size 0 \
+  left-out.m3u8
 # As on a Blu-ray disc, where every packet has a clock in front.
 make -i "short.$kind" -c copy -f mpegts -mpegts_m2ts_mode 1 disc.m2ts
 # For a server that nobody vouches for.
