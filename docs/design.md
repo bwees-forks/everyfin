@@ -129,7 +129,7 @@ With 3,400 titles and one number key for each letter, the wanted one is among th
 | Memory, and the same on the disk | 250 KB | 1.5 MB |
 | A name that was heard wrong, beside that thread too | 5 ms | 29 ms |
 
-On an emulator with Android 16 and a library of 20,000 films, before and after by turns, nine rounds: from a letter to titles for it 569 > 17 ms, the start 385 > 396 ms, the search 25 > 24 ms until it is open, and 3 to 4 MB more memory after the first letters. While somebody new scrolled the home page and all names came, 2 of 1,150 pictures were late at most, as without them.
+On an emulator with Android 16 and a library of 20,000 films, before and after by turns, nine rounds: from a letter to titles for it 569 > 17 ms, the start 396 > 385 ms, the search 25 > 24 ms until it is open, and 3 to 4 MB more memory after the first letters. While somebody new scrolled the home page and all names came, 2 of 1,150 pictures were late at most, as without them.
 
 ### A mouse, and the keys of a computer
 

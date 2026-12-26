@@ -181,18 +181,20 @@ class _GuessedInputState extends State<GuessedInput> {
     };
   }
 
-  /// They keep their place while there are none, so that the keys do not move.
-  Widget _buildWords() => Container(
-    height: _wordsHeight + 18,
-    alignment: AlignmentDirectional.centerStart,
-    child: _choices.isEmpty
-        ? null
-        : ButtonRow(
-            focusNode: _words,
-            isQuiet: true,
-            isOpenEnded: true,
-            actions: [for (final word in _choices) RowAction(label: word, onSelect: () => _choose(word))],
-          ),
+  /// They keep their place while there are none, so that the keys do not move, and end before what is beside them.
+  Widget _buildWords() => ClipRect(
+    child: Container(
+      height: _wordsHeight + 18,
+      alignment: AlignmentDirectional.centerStart,
+      child: _choices.isEmpty
+          ? null
+          : ButtonRow(
+              focusNode: _words,
+              isQuiet: true,
+              isOpenEnded: true,
+              actions: [for (final word in _choices) RowAction(label: word, onSelect: () => _choose(word))],
+            ),
+    ),
   );
 
   Widget _buildKeys() => TvKeyboard(
