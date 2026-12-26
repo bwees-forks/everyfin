@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:core/core.dart';
 
 import '../../constants.dart';
+import '../../dev/held.dart';
 
 typedef _Answer = Future<void> Function(HttpResponse response, RelayAnswer answer);
 
@@ -112,7 +113,10 @@ class LoopbackRelay implements PlaylistRelay {
     final server = await _start();
     // Some players look at the end of the name.
     final name = '/${_newName()}.${uri.pathSegments.last.split('.').last}';
-    return _pieces[name] = _Piece(address: _addressOf(server, name), fetch: () => _Fetch(_client.getUrl(uri)));
+    return _pieces[name] = _Piece(
+      address: _addressOf(server, name),
+      fetch: () => _Fetch(_client.getUrl(uri), onHeld: (bytes) => _note('pieces', bytes)),
+    );
   }
 
   @override
@@ -137,20 +141,30 @@ class LoopbackRelay implements PlaylistRelay {
   Future<Uri> _offer(Map<String, _Answer> Function(String name) make) async {
     final server = await _start();
     final name = '/${_newName()}';
+    _forget();
     _offered = {for (final MapEntry(:key, :value) in make(name).entries) '$name$key': value};
-    _pieces.removeWhere((_, piece) => piece.isDropped);
     if (_end.isCompleted) {
       _end = Completer();
     }
     return _addressOf(server, '$name.m3u8');
   }
 
+  /// The lists of a long film take some megabytes, and whoever offered them is reached from here. So they go with the film.
   @override
   void hangUp() {
     if (!_end.isCompleted) {
       _end.complete();
     }
+    _forget();
   }
+
+  void _forget() {
+    _offered = const {};
+    _pieces.removeWhere((_, piece) => piece.isDropped);
+    heldForVideo['lists'] = 0;
+  }
+
+  static void _note(String what, int bytes) => heldForVideo.update(what, (held) => held + bytes, ifAbsent: () => bytes);
 
   static Uri _addressOf(HttpServer server, String path) => Uri.http('${server.address.address}:${server.port}', path);
 
@@ -196,7 +210,7 @@ class LoopbackRelay implements PlaylistRelay {
       return _refuse(response, answer);
     }
 
-    answer._bytes = text.length;
+    answer._bytes = heldForVideo['lists'] = text.length;
     response.headers.contentType = _type;
     response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
     response.write(text);
@@ -225,10 +239,13 @@ class _Piece implements PieceAhead {
     _kept = null;
   }
 
-  /// One that broke off is fetched once more.
+  /// One that broke off is fetched once more. A player that hangs may keep its line and read nothing, and then this never
+  /// ends. So it lets go of the piece as soon as it is hung up on.
   Future<void> write(HttpResponse response, RelayAnswer answer) async {
     final kept = _kept;
     final piece = kept == null || kept.isBroken ? _fetch() : (kept..hold());
+    final reading = Completer<void>();
+    unawaited(Future.any([reading.future, answer._end.future]).then((_) => piece.release()));
     try {
       final head = await Future.any([
         piece.head,
@@ -245,14 +262,14 @@ class _Piece implements PieceAhead {
         response.statusCode = HttpStatus.badGateway;
       }
     } finally {
-      piece.release();
+      reading.complete();
     }
   }
 }
 
 /// What the server hands out at an address, for more than one to read from its first byte on while it still comes.
 class _Fetch {
-  _Fetch(Future<HttpClientRequest> request) {
+  _Fetch(Future<HttpClientRequest> request, {required void Function(int bytes) onHeld}) : _onHeld = onHeld {
     head = _open(request)..ignore();
     whole = _read()..ignore();
   }
@@ -260,6 +277,9 @@ class _Fetch {
   late final Future<({ContentType? type, int length})> head;
   late final Future<void> whole;
   late final HttpClientResponse _response;
+
+  /// Hears how much more of it is here, or less.
+  final void Function(int bytes) _onHeld;
   final _parts = <List<int>>[];
   int received = 0;
   bool _isOver = false;
@@ -273,7 +293,13 @@ class _Fetch {
 
   void hold() => _holders++;
 
-  void release() => _holders--;
+  /// The last one takes along what has come, however long the server takes over the rest.
+  void release() {
+    if (--_holders == 0) {
+      _parts.clear();
+      _onHeld(-received);
+    }
+  }
 
   Future<({ContentType? type, int length})> _open(Future<HttpClientRequest> request) => _translate(() async {
     _response = await (await request.timeout(playlistLimit)).close().timeout(pieceLimit);
@@ -294,6 +320,7 @@ class _Fetch {
 
         _parts.add(part);
         received += part.length;
+        _onHeld(part.length);
         _tell();
       }
     } on Exception {

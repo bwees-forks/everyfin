@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:client/constants.dart';
+import 'package:client/dev/held.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/shared/closed_files.dart';
@@ -350,6 +352,62 @@ void main() {
         expect(asked, 1);
       });
 
+      test('takes no room any more once the film is left, although the server never comes to its end', () async {
+        answer = (response) async {
+          response
+            ..bufferOutput = false
+            ..contentLength = 6
+            ..write('123');
+          await response.flush();
+        };
+        final relay = LoopbackRelay();
+        final sut = await relay.fetch(piece);
+        final before = heldForVideo['pieces'] ?? 0;
+        final reader = (await get(sut.address)).listen(null);
+        while (sut.received < 3) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(heldForVideo['pieces'], before + 3);
+
+        // The film is left in the middle of it.
+        await reader.cancel();
+        relay.hangUp();
+        sut.drop();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        expect(heldForVideo['pieces'], before);
+      });
+
+      test(
+        'takes no room any more once the film is left, although a player that hangs keeps its line and reads nothing',
+        () async {
+          // More than a line on this device takes along by itself.
+          const size = 24 << 20;
+          answer = (response) async {
+            response.contentLength = size;
+            await response.addStream(Stream.fromIterable([for (var part = 0; part < 24; part++) Uint8List(1 << 20)]));
+          };
+          final relay = LoopbackRelay();
+          final sut = await relay.fetch(piece);
+          final before = heldForVideo['pieces'] ?? 0;
+          final player = await Socket.connect(sut.address.host, sut.address.port);
+          final stuck = player.listen(null)..pause();
+          addTearDown(() {
+            stuck.cancel();
+            player.destroy();
+          });
+          player.write('GET ${sut.address.path} HTTP/1.1\r\nHost: tv\r\n\r\n');
+          await sut.whole;
+          expect(heldForVideo['pieces'], before + size);
+
+          relay.hangUp();
+          sut.drop();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+
+          expect(heldForVideo['pieces'], before);
+        },
+      );
+
       test('is known to be read until that is over', () async {
         final rest = Completer<void>();
         answer = (response) async {
@@ -430,6 +488,16 @@ void main() {
       expect((await asking.timeout(const Duration(seconds: 5))).statusCode, HttpStatus.notFound);
       expect((await get(uri).timeout(const Duration(seconds: 5))).statusCode, HttpStatus.notFound);
       expect(await utf8.decodeStream(await get(await sut.offer(() async => 'the next'))), 'the next');
+    });
+
+    test('keeps no list of a film that is over', () async {
+      final sut = LoopbackRelay();
+      await utf8.decodeStream(await get(await sut.offer(() async => 'a list')));
+      expect(heldForVideo['lists'], 6);
+
+      sut.hangUp();
+
+      expect(heldForVideo['lists'], 0);
     });
 
     test('offers a list under a name that no other app can guess', () async {
