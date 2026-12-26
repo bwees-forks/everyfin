@@ -18,6 +18,9 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${suffix:-dev}
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
+# Copies for trying go over each other in any order, so all of them have the same.
+number=1000
+[[ $suffix ]] || number=$(build_number)
 copy=$root/.toolchain/android
 home=$root/.toolchain/android-home
 mkdir -p "$home"
@@ -48,7 +51,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
     "$flutter" "$@"
     # The tests of what is written in Kotlin. Those in Dart need no Android, see tool/check.sh.
     gradle testReleaseUnitTest --quiet' build "$flutter" build apk --no-pub --release --target lib/main_android.dart \
-  --target-platform "${TARGETS:-android-arm,android-arm64}" "$@"
+  --target-platform "${TARGETS:-android-arm,android-arm64}" --build-number "$number" "$@"
 if [[ ${CHECKSUMS:-} == new ]]; then
   cp "$copy/apps/client/android/gradle/verification-metadata.xml" "$root/apps/client/android/gradle/"
 fi

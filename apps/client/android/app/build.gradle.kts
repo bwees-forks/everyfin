@@ -32,8 +32,8 @@ android {
         minSdk = 25
         targetSdk = 36
         versionName = flutter.versionName
-        // Android only goes by this number, and installs nothing over a higher one: 1.2.3 is 10203.
-        versionCode = flutter.versionName.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+        // Android only goes by this number, and installs nothing over a higher one. See build_number in tool/env.sh.
+        versionCode = flutter.versionCode
     }
 
     signingConfigs {

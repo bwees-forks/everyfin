@@ -9,6 +9,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 folder=$root/apps/client/build/ios
+number=$(build_number)
 
 if [[ -n ${MAC:-} ]]; then
   there=${MAC_FOLDER:-everyfin-build}
@@ -16,11 +17,11 @@ if [[ -n ${MAC:-} ]]; then
   ssh "$MAC" "mkdir -p $(printf %q "$there")/{ios,home,tmp}"
   rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs,tool,.gitignore} "$MAC:$there/ios/"
   # Every tool writes into this folder only, and leaves the rest of the Mac to whoever uses it.
-  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "$@")" <<'THERE'
+  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "$number" "$@")" <<'THERE'
 cd "$1" && there=$PWD
 export HOME=$there/home CFFIXED_USER_HOME=$there/home TMPDIR=$there/tmp PUB_CACHE=$there/pub-cache OFFICIAL_FLUTTER_ROOT=$there/flutter
-export DEV_BRIDGE=$2 APP_SUFFIX=$3
-shift 3
+export DEV_BRIDGE=$2 APP_SUFFIX=$3 BUILD_NUMBER=$4
+shift 4
 nice ios/tool/setup.sh ios && nice ios/tool/build_ios.sh "$@"
 THERE
   rm -rf "$folder"
@@ -53,7 +54,7 @@ rm -rf "${built:?}/$products"
 (
   cd "$copy/apps/client"
   "${flutter[@]}" pub get --enforce-lockfile
-  "${flutter[@]}" build ios --no-pub "${target[@]}" --target lib/main_ios.dart "$@"
+  "${flutter[@]}" build ios --no-pub "${target[@]}" --target lib/main_ios.dart --build-number "$number" "$@"
 )
 
 # What only a build for development has, `Silence.swift` among it, and nobody else may get.

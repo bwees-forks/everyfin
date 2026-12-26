@@ -6,6 +6,7 @@
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 folder=$root/apps/client/build/tvos
+number=$(build_number)
 
 if [[ -n ${MAC:-} ]]; then
   there=${MAC_FOLDER:-everyfin-build}
@@ -13,12 +14,12 @@ if [[ -n ${MAC:-} ]]; then
   ssh "$MAC" "mkdir -p $(printf %q "$there")/{tvos,home,tmp}"
   rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs,tool,.gitignore} "$MAC:$there/tvos/"
   # Every tool writes into this folder only, and leaves the rest of the Mac to whoever uses it.
-  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "$@")" <<'THERE'
+  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "$number" "$@")" <<'THERE'
 cd "$1" && there=$PWD
 export HOME=$there/home CFFIXED_USER_HOME=$there/home TMPDIR=$there/tmp PUB_CACHE=$there/pub-cache
 export OFFICIAL_FLUTTER_ROOT=$there/flutter FLUTTER_TVOS_ROOT=$there/flutter-tvos
-export DEV_BRIDGE=$2 APP_SUFFIX=$3
-shift 3
+export DEV_BRIDGE=$2 APP_SUFFIX=$3 BUILD_NUMBER=$4
+shift 4
 nice tvos/tool/setup.sh tvos && nice tvos/tool/build_tvos.sh "$@"
 THERE
   rm -rf "$folder"
@@ -57,7 +58,7 @@ rm -rf "${built:?}/$products"
 (
   cd "$copy/apps/client"
   "${flutter_tvos[@]}" pub get --enforce-lockfile
-  "${flutter_tvos[@]}" build tvos --no-pub "${target[@]}" --target lib/main_tvos.dart "$@"
+  "${flutter_tvos[@]}" build tvos --no-pub "${target[@]}" --target lib/main_tvos.dart --build-number "$number" "$@"
 )
 
 # What only a build for development has, `Silence.swift` among it, and nobody else may get.

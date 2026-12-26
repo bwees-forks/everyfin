@@ -45,6 +45,16 @@ windows_player_image=${WINDOWS_PLAYER_IMAGE:-everyfin-windows-build-player}
 android_image=${ANDROID_IMAGE:-everyfin-android-build}
 webos_image=${WEBOS_IMAGE:-everyfin-webos-build}
 
+# What Android, Apple and the shops go by to tell which of two builds is newer: the minutes from the beginning of 2026 to the
+# newest change in git. So it rises by itself, is the same for everything that is built of that change, and is there without
+# the rest of the history. BUILD_NUMBER hands it on to where there is no git.
+build_number() {
+  local changed
+  [ -z "${BUILD_NUMBER:-}" ] || { echo "$BUILD_NUMBER"; return; }
+  changed=$(git -C "$root" log -1 --format=%ct) || return
+  echo $(((changed - 1767225600) / 60))
+}
+
 # Brings the code of the app, as it is right now, into a folder of its own. Every Flutter leaves notes beside the code
 # about the packages it found, and two of them in one place take each other's.
 copy_code() {
