@@ -8,6 +8,7 @@ import '../../i18n.dart';
 import '../platform.dart';
 import '../shared/claiming_player.dart';
 import '../shared/device_sound.dart';
+import '../shared/disk_files.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_code_reader.dart';
@@ -185,6 +186,9 @@ class AndroidPlatform implements ClientPlatform {
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
   }) => DiskPictures(Directory('${_facts.cache}/pictures'), http: _http, now: now, addressesOf: addressesOf);
+
+  @override
+  late final SpareFiles spare = DiskFiles(Directory('${_facts.cache}/names'));
 
   /// Android holds back what is sent to everyone at once, unless an app has a lock for it. Servers answer only whoever
   /// asked, so this needs neither the lock nor the permission that goes with it.

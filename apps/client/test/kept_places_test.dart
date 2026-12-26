@@ -25,7 +25,10 @@ void main() {
   Future<List<String>> askedDuring(TestContext ctx, Future<void> Function() act) async {
     ctx.server.requests.clear();
     await act();
-    return [for (final ApiRequest(:method, :uri) in ctx.server.requests) '$method ${uri.path}'];
+    return [
+      for (final request in ctx.server.requests)
+        if (!request.isForNames) '${request.method} ${request.uri.path}',
+    ];
   }
 
   testWidgets('live TV loads once when it is opened again, whatever has happened to its recordings', (tester) async {

@@ -263,8 +263,8 @@ class LiveTvServer {
 
   /// What was asked about live TV since there were [before] requests.
   List<String> askedSince(int before) => [
-    for (final ApiRequest(:method, :uri) in context.server.requests.skip(before))
-      if (uri.path.startsWith('/LiveTv/')) '$method ${uri.path}',
+    for (final request in context.server.requests.skip(before))
+      if (request.uri.path.startsWith('/LiveTv/') && !request.isForNames) '${request.method} ${request.uri.path}',
   ];
 
   Iterable<Object?> bodies(String method, String path) =>

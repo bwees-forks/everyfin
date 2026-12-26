@@ -80,6 +80,7 @@ class SessionKeeper {
     _session.commands.start();
     _session.syncPlay.start();
     _session.devices.start();
+    _session.names.start();
     _comeBackToCast();
   }
 
@@ -91,6 +92,7 @@ class SessionKeeper {
     for (final stop in _stops) {
       stop();
     }
+    _session.names.stop();
     _session.devices.stop();
     _session.syncPlay.stop();
     _session.commands.stop();
@@ -328,6 +330,9 @@ class SessionKeeper {
 
     _pending = null;
     _session.library.markChanged(change);
+    if (change.isContent) {
+      _session.names.noteChange();
+    }
   }
 
   void _follow() {

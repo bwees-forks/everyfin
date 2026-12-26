@@ -435,6 +435,9 @@ abstract interface class ClientPlatform {
   /// server with an ID is.
   PictureStore openPictures(DateTime Function() now, {required KnownAddresses? Function(String serverId) addressesOf});
 
+  /// Beside the pictures, for what the app gets again when it is gone.
+  SpareFiles get spare;
+
   /// Decides when somebody has to say who they are.
   DeviceUse get use;
 

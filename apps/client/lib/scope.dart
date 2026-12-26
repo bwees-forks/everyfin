@@ -61,6 +61,7 @@ class Services {
     accounts.all.listen((_) {
       _noteSecrets();
       _forgetServers();
+      unawaited(_forgetNames());
     });
     platform.links.begin(_onLink);
     journal
@@ -171,6 +172,12 @@ class Services {
       if (token != null && token.isNotEmpty) token: '…',
     for (final host in {..._hosts, ...accounts.hosts}) serverNamed(host): 'server',
   };
+
+  /// Nobody searches in what somebody else had.
+  Future<void> _forgetNames() => platform.spare.keepOnly({
+    for (final account in accounts.all.value)
+      if (!account.isSignedOut) TitleNames.fileOf(account.id),
+  });
 
   Set<String> _findServers() => {for (final account in accounts.all.value) account.serverId};
 
@@ -462,6 +469,18 @@ class Session {
     kept: KeptViews(store: _services.platform.store, accountId: account.id, isKnown: _isKnown),
   );
 
+  /// What they can find while they type. From the server itself, because what is on this device has a search of its own.
+  late final names = TitleNames(
+    client: _services.clientOf(account),
+    files: _services.platform.spare,
+    accountId: account.id,
+    profile: profile,
+    isKnown: () => !(_services.accounts.find(account.id)?.isSignedOut ?? true),
+    isBusy: () => player.hasVideo,
+    now: _services.now,
+    logger: _services.logger,
+  );
+
   final keptLists = KeptLists();
   late final arrangement = LibraryArrangement(client: client, profile: profile);
 
@@ -471,6 +490,8 @@ class Session {
     now: _services.now,
     library: library,
     here: library?.id == hereLibraryId ? here : null,
+    names: names,
+    begun: home.begun,
     beyond: (term, above) => requests.newSearchShelf(term, above: above, library: library),
   );
 

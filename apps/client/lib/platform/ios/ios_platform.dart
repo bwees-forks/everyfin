@@ -10,6 +10,7 @@ import '../shared/apple_clock.dart';
 import '../shared/apple_player.dart';
 import '../shared/claiming_player.dart';
 import '../shared/device_sound.dart';
+import '../shared/disk_files.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_code_reader.dart';
@@ -166,6 +167,9 @@ class IosPlatform implements ClientPlatform {
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
   }) => DiskPictures(Directory('${_facts.cache}/pictures'), http: _http, now: now, addressesOf: addressesOf);
+
+  @override
+  late final SpareFiles spare = DiskFiles(Directory('${_facts.cache}/names'));
 
   /// Only Apple's word for each app lets it ask everyone at home at once. A development build asks nobody but the device
   /// it runs on, and a simulated one the Mac around it.

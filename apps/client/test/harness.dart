@@ -30,7 +30,13 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/fake_folder.dart';
 import '../../../packages/core/test/fake_releases.dart';
+import '../../../packages/core/test/memory_files.dart';
 import 'fingers.dart';
+
+extension WhatFor on ApiRequest {
+  /// Whether this is for the names that the search has on this device, see [TitleNames]. They come wherever somebody is.
+  bool get isForNames => uri.queryParameters['enableImages'] == 'false' && uri.path == '/LiveTv/Channels';
+}
 
 /// Answers by `METHOD /path`. Anything else is not found.
 class FakeServer implements ApiTransport, FileReader {
@@ -793,6 +799,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
   }) => pictures..addressesOf = addressesOf;
+
+  @override
+  final MemoryFiles spare = MemoryFiles();
 
   @override
   final FakePlayer player = FakePlayer();

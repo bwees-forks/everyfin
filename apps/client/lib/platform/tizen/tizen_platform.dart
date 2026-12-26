@@ -8,6 +8,7 @@ import 'package:video_player_videohole/video_player_platform_interface.dart' sho
 
 import '../../constants.dart';
 import '../platform.dart';
+import '../shared/disk_files.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
@@ -174,6 +175,9 @@ class TizenPlatform implements ClientPlatform {
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
   }) => DiskPictures(Directory('$_directory/pictures'), http: _http, now: now, addressesOf: addressesOf);
+
+  @override
+  late final SpareFiles spare = DiskFiles(Directory('$_directory/names'));
 
   @override
   ServerDiscovery get discovery => const LanDiscovery();

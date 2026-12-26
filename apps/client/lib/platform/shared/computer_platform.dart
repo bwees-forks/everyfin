@@ -8,6 +8,7 @@ import '../../constants.dart';
 import '../platform.dart';
 import 'computer.dart';
 import 'computer_sleep.dart';
+import 'disk_files.dart';
 import 'disk_pictures.dart';
 import 'host_controls.dart';
 import 'host_links.dart';
@@ -116,6 +117,9 @@ abstract class ComputerPlatform implements ClientPlatform {
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
   }) => DiskPictures(Directory('${_cache.path}/pictures'), http: _http, now: now, addressesOf: addressesOf);
+
+  @override
+  late final SpareFiles spare = DiskFiles(Directory('${_cache.path}/names'));
 
   @override
   Observable<bool>? get hasSoundOutput => switch (player) {
