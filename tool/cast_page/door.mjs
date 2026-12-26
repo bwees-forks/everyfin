@@ -12,11 +12,16 @@ export async function openDoor(port, address) {
     /** What to answer in place of the server: a number, a text or what is to be JSON, or a promise of it. By the end of the place. */
     answers: new Map(),
     isClosed: false,
+    /** How many have found it closed. */
+    turnedAway: 0,
     address: `http://127.0.0.1:${port}`,
     close: () => server.closeAllConnections() || server.close(),
   };
   const server = createServer((request, response) => {
-    if (door.isClosed) return request.socket.destroy();
+    if (door.isClosed) {
+      door.turnedAway += 1;
+      return request.socket.destroy();
+    }
     if (request.method !== 'OPTIONS') {
       const told = { method: request.method, url: request.url, isSigned: !!request.headers.authorization, body: '' };
       door.asked.push(told);

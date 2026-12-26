@@ -52,6 +52,8 @@ let retry = null;
 /** Whether anything of what is on was there already, and where it was then. */
 let hasMoved = false;
 let reached = 0;
+/** Where it is to go on, while nothing is on. */
+let goal = 0;
 /** Whether the device has said that it is there. Nobody can be told anything before. */
 let isUp = false;
 let isPreparing = false;
@@ -94,7 +96,7 @@ function tell({ isAsked = false } = {}) {
   const isWhole = isAsked || !told || JSON.parse(told).item !== (title && title.id) || JSON.parse(told).run !== run;
   told = words;
   toldAt = now();
-  context.sendCustomMessage(LINE, undefined, Object.assign(describe(isWhole), { at: title ? whereItIs() : 0 }));
+  context.sendCustomMessage(LINE, undefined, Object.assign(describe(isWhole), { at: title ? whereItIs() : goal }));
 }
 
 // ----- What the server hears -----
@@ -130,24 +132,30 @@ function onRefused(problem) {
 
 const device = { can: (...kind) => context.canDisplayType(...kind) };
 
-async function open(at, { from = 0, tracks, like, without } = {}) {
+/** What is tried again after some trouble [isQuiet] until it comes to something, so that nothing goes back and forth. */
+async function open(at, { from = 0, tracks, like, without, isQuiet } = {}) {
   const mine = ++turn;
   clearTimeout(retry);
   close();
   player.stop();
   index = at;
-  phase = 'opening';
-  trouble = null;
-  screen.open({ from });
-  tell();
+  goal = from;
+  const show = () => {
+    phase = 'opening';
+    trouble = null;
+    screen.open({ from });
+    tell();
+  };
+  if (!isQuiet) show();
   const wish = { from, tracks, like, without, limit, device };
   try {
     const opened = await openTitle(server, queue[at], wish);
     if (mine !== turn) return reports.stop(opened, { at: 0 });
+    if (isQuiet) show();
     begin(opened);
     player.load(opened, { at: from, sign: server.sign });
   } catch (problem) {
-    if (mine === turn) onTrouble(problem, () => open(at, wish));
+    if (mine === turn) onTrouble(problem, () => open(at, Object.assign({}, wish, { isQuiet: true })));
   }
 }
 
@@ -221,6 +229,7 @@ function finish() {
   phase = 'ready';
   trouble = null;
   aim = null;
+  goal = 0;
   screen.ready();
   tell();
 }
@@ -231,6 +240,7 @@ function finish() {
 function fail(kind, again) {
   turn += 1;
   const mine = turn;
+  if (title) goal = jump ? jump.to : reached;
   close();
   player.stop();
   phase = 'trouble';
@@ -256,11 +266,11 @@ async function onFailed() {
   const failed = title;
   const from = jump ? jump.to : reached;
   const tracks = { source: failed.source.Id, audio: failed.audio, subtitle: failed.subtitle };
-  const again = (without) => open(index, { from, tracks, without });
+  const again = (without, isQuiet) => open(index, { from, tracks, without, isQuiet });
   try {
     await server.ask(`/Users/Me`);
   } catch (problem) {
-    if (mine === turn) onTrouble(problem, () => again(failed.without));
+    if (mine === turn) onTrouble(problem, () => again(failed.without, true));
     return;
   }
   if (mine !== turn) return;
@@ -429,6 +439,8 @@ context.addEventListener(cast.framework.system.EventType.READY, () => {
   tell({ isAsked: true });
 });
 context.addEventListener(cast.framework.system.EventType.SHUTDOWN, () => close());
+// A phone that is gone lets go of nothing any more.
+context.addEventListener(cast.framework.system.EventType.SENDER_DISCONNECTED, () => answers.aim({ at: null }));
 
 const options = new cast.framework.CastReceiverOptions();
 Object.assign(options, {

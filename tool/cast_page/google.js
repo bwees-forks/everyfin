@@ -268,6 +268,7 @@
       facts = words.deviceCapabilities;
       tell('READY');
     }
+    if (namespace === SYSTEM && words.type === 'senderdisconnected') tell('SENDER_DISCONNECTED');
     const isMeant = words.type === 'LOAD' || words.mediaSessionId === session;
     if (namespace === MEDIA && isMeant && orders[words.type]) orders[words.type](words);
     if (hearers[namespace]) hearers[namespace]({ type: 'message', senderId, data: words });
@@ -294,7 +295,7 @@
     CastReceiverOptions: class {},
     PlaybackConfig: class {},
     LoggerLevel: names('NONE'),
-    system: { EventType: names('READY SHUTDOWN'), MessageType: names('JSON') },
+    system: { EventType: names('READY SHUTDOWN SENDER_DISCONNECTED'), MessageType: names('JSON') },
     events: { EventType, EndedReason: names('END_OF_STREAM STOPPED INTERRUPTED ERROR'), DetailedErrorCode: { LOAD_FAILED } },
     messages: Object.assign(plain('MediaInformation MusicTrackMediaMetadata GenericMediaMetadata LoadRequestData QueueItem'), {
       MessageType,

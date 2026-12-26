@@ -1146,9 +1146,9 @@ On `urn:x-cast:org.everyfin.cast`, as JSON, version 1. `tool/cast_page_words.jso
 | `play` | Everything that the page needs: the server with a sign-in of its own, what the server is to call the device, the titles with the place in them, the tracks, the limit in bits per second, and the wishes for intros, the clock and the language. `run` names it. |
 | `add`, `go` | Puts titles in line, or goes to one. |
 | `resume`, `pause`, `stop`, `seek`, `skip`, `tracks` | As they say. |
-| `aim` | Where a finger is on the line, or `null` when it has let go without a jump. |
+| `aim` | Where a finger is on the line, or `null` when it has let go without a jump. It is over with a phone that goes, too. |
 
-The page answers with one word only, `state`, to everybody: when something changes, and every five seconds while it plays. It has the `phase` (`ready`, `opening`, `playing`, `paused`, `waiting`, `trouble`), which `trouble` that is, what is on with its tracks and place, what can be passed over (`offer`), and whether the server knows of everything that is over (`isTold`). With `run` an app knows its own again. The queue and the tracks come along when they are new or somebody asks. A field that one side does not know is passed over.
+The page answers with one word only, `state`, to everybody: when something changes, and every five seconds while it plays. It has the `phase` (`ready`, `opening`, `playing`, `paused`, `waiting`, `trouble`), which `trouble` that is, what is on with its tracks and place, what can be passed over (`offer`), and whether the server knows of everything that is over (`isTold`). While nothing is on, the place is that where it goes on. What the page tries again by itself is no news before it comes to something, so nothing goes back and forth on a phone or the TV. With `run` an app knows its own again. The queue and the tracks come along when they are new or somebody asks. A field that one side does not know is passed over.
 
 ## Server support
 

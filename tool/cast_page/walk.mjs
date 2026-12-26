@@ -88,6 +88,8 @@ for (const file of CAST_SERVERS.split(':')) {
         ctx.device.say({ type: 'tracks', audio: other.Index, subtitle: words.Index });
         const chosen = await ctx.state(({ phase, audio, subtitle }) => phase === 'playing' && audio === other.Index && subtitle === words.Index);
         assert.equal(chosen.index, 0);
+        const between = ctx.device.states.filter(({ phase }) => phase === 'opening').pop();
+        assert.ok(between.at >= 20 && between.at < 30, 'a phone shows where it goes on');
         await ctx.moves(20, 30);
         await ctx.wait('words on the TV', () => ctx.text('words'));
         ctx.device.say({ type: 'tracks', subtitle: -1 });
@@ -215,8 +217,12 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(40);
         ctx.door.isClosed = true;
         ctx.device.say({ type: 'seek', at: 100 });
-        await ctx.state(({ trouble }) => trouble === 'serverAway', 120000);
+        const { at } = await ctx.state(({ trouble }) => trouble === 'serverAway', 120000);
+        assert.ok(at >= 100 && at < 110, `a phone can go on from there, and not at ${at}`);
         assert.match(await ctx.text('troubleText'), /by itself once the server is back/);
+        const [tries, words] = [ctx.door.turnedAway, ctx.device.states.length];
+        await ctx.wait('another try', () => ctx.door.turnedAway > tries);
+        assert.equal(ctx.device.states.length, words, 'a try that comes to nothing is no news');
         ctx.door.isClosed = false;
         await ctx.state(({ phase }) => phase === 'playing');
         await ctx.moves(100, 30);
@@ -259,7 +265,11 @@ for (const file of CAST_SERVERS.split(':')) {
       test('goes on without the phone, and does what others in the network say', async () => {
         ctx.play([ctx.find('The Glass Harbour'), ctx.find('Copper Valley')]);
         await ctx.moves(0);
+        const isAimed = () => ctx.page.run(`!!document.querySelector('[data-aim]')`);
+        ctx.device.say({ type: 'aim', at: 120 });
+        await ctx.wait('the place that somebody looks for', isAimed);
         ctx.device.leave();
+        await ctx.wait('nobody looking for it any more', async () => !(await isAimed()));
         const { place } = await ctx.moves(0);
         await ctx.moves(place + 2);
         ctx.device.press('PAUSE');
