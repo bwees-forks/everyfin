@@ -128,7 +128,7 @@ void main() {
     if (environment['CAMERA'] case final String camera) {
       look.platform.codeReader = FakeCodeReader()
         ..mayLook = camera == 'on'
-        ..answer = camera == 'never' ? CameraAnswer.never : CameraAnswer.yes;
+        ..answer = camera == 'never' ? AccessAnswer.never : AccessAnswer.yes;
     }
     if (environment['PICTURE'] case final String path) {
       look.platform.pictureChooser = FakePictureChooser()..file = File(path).readAsBytesSync();

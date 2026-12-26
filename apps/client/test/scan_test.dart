@@ -52,7 +52,7 @@ void main() {
       final ctx = await GuestContext.withGuests(tester);
       ctx.camera
         ..mayLook = false
-        ..answer = CameraAnswer.no;
+        ..answer = AccessAnswer.no;
       await ctx.openPage();
       await ctx.tap(_offer);
 
@@ -65,7 +65,7 @@ void main() {
       final ctx = await GuestContext.withGuests(tester);
       ctx.camera
         ..mayLook = false
-        ..answer = CameraAnswer.never;
+        ..answer = AccessAnswer.never;
       await ctx.openPage();
       await ctx.tap(_offer);
       expect(find.textContaining('in the settings of this phone'), findsOneWidget);
@@ -84,14 +84,14 @@ void main() {
 
     testWidgets('stays off when the app is out of sight by the time of the answer', (tester) async {
       final ctx = await GuestContext.withGuests(tester);
-      final answer = Completer<CameraAnswer>();
+      final answer = Completer<AccessAnswer>();
       ctx.camera
         ..mayLook = false
         ..later = answer.future;
       await ctx.openPage();
       await ctx.tap(_offer);
       hideApp(tester);
-      answer.complete(CameraAnswer.yes);
+      answer.complete(AccessAnswer.yes);
       await ctx.settle();
       expect(ctx.camera.isOn, isFalse);
 
@@ -105,7 +105,7 @@ void main() {
       final ctx = await GuestContext.withGuests(tester);
       ctx.camera
         ..mayLook = false
-        ..answer = CameraAnswer.never;
+        ..answer = AccessAnswer.never;
       final code = ctx.askFor(1).codes.single;
       await ctx.openPage();
       await ctx.tap(_offer);

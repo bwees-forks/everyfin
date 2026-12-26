@@ -360,13 +360,13 @@ void main() {
       final sut = (await phone.load()).codeReader!;
 
       expect(await sut.isAllowed(), isTrue);
-      expect(await sut.ask(), CameraAnswer.never);
+      expect(await sut.ask(), AccessAnswer.never);
     });
   });
 
-  test('CodeReader.kt has answers that CameraAnswer has as well', () {
-    final answers = find(r'(?:-> |success\(")"?(yes|no|never)"', '$_host/CodeReader.kt');
+  test('Access.kt has answers that AccessAnswer has as well', () {
+    final answers = find(r'(?:-> |success\(")"?(yes|no|never)"', '$_host/Access.kt');
 
-    expect(answers, {for (final answer in CameraAnswer.values) answer.name});
+    expect(answers, {for (final answer in AccessAnswer.values) answer.name});
   });
 }

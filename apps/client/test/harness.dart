@@ -520,10 +520,10 @@ class FakeCodeReader implements CodeReader {
   bool mayLook = true;
 
   /// What somebody will say when asked.
-  CameraAnswer answer = CameraAnswer.yes;
+  AccessAnswer answer = AccessAnswer.yes;
 
   /// The same, once they have thought about it.
-  Future<CameraAnswer>? later;
+  Future<AccessAnswer>? later;
   final quarters = Observable(1);
 
   /// How often the device had to ask, and how often its settings were opened.
@@ -550,10 +550,10 @@ class FakeCodeReader implements CodeReader {
   Future<bool> isAllowed() async => mayLook;
 
   @override
-  Future<CameraAnswer> ask() async {
+  Future<AccessAnswer> ask() async {
     questions++;
     answer = await (later ?? Future.value(answer));
-    mayLook = answer == CameraAnswer.yes;
+    mayLook = answer == AccessAnswer.yes;
     return answer;
   }
 

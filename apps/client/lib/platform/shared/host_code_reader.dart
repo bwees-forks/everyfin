@@ -37,7 +37,7 @@ class HostCodeReader implements CodeReader {
   Future<bool> isAllowed() async => (await _channel.invokeMethod<bool>('isAllowed'))!;
 
   @override
-  Future<CameraAnswer> ask() async => CameraAnswer.values.byName((await _channel.invokeMethod<String>('ask'))!);
+  Future<AccessAnswer> ask() async => AccessAnswer.values.byName((await _channel.invokeMethod<String>('ask'))!);
 
   @override
   Future<void> openSettings() => _channel.invokeMethod('openSettings');

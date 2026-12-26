@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.Rect
@@ -18,12 +17,10 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.MeteringRectangle
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
-import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.Surface
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -50,8 +47,7 @@ class CodeReader(
 ) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "client/codes").also { it.setMethodCallHandler(this) }
 
-    /** Who waits for an answer about the camera. */
-    private var asker: MethodChannel.Result? = null
+    private val access = Access(app, front, Manifest.permission.CAMERA, QUESTION)
 
     /** Who waits for the camera to be on. */
     private var opener: MethodChannel.Result? = null
@@ -71,10 +67,10 @@ class CodeReader(
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "isAllowed" -> result.success(isAllowed)
-            "ask" -> ask(result)
+            "isAllowed" -> result.success(access.isAllowed)
+            "ask" -> access.ask(result)
             "openSettings" -> {
-                front.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)))
+                access.openSettings()
                 result.success(null)
             }
             "open" -> open(result)
@@ -86,37 +82,7 @@ class CodeReader(
         }
     }
 
-    private val isAllowed get() = app.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-
-    private fun ask(result: MethodChannel.Result) {
-        val page = front.page
-        if (isAllowed || page == null) {
-            return result.success(if (isAllowed) "yes" else "no")
-        }
-
-        asker?.success("no")
-        asker = result
-        page.requestPermissions(arrayOf(Manifest.permission.CAMERA), QUESTION)
-    }
-
-    /**
-     * Android asks twice at most, and says no by itself from then on. It tells that by wanting no word about what the camera is for,
-     * as it also does when somebody went back from the first question. The settings help both of them.
-     */
-    fun onAnswer(page: Activity, question: Int) {
-        if (question != QUESTION) {
-            return
-        }
-
-        asker?.success(
-            when {
-                isAllowed -> "yes"
-                page.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) -> "no"
-                else -> "never"
-            },
-        )
-        asker = null
-    }
+    fun onAnswer(page: Activity, question: Int) = access.onAnswer(page, question)
 
     private fun open(result: MethodChannel.Result) {
         close()

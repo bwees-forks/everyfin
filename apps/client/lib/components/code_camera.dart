@@ -149,11 +149,11 @@ class _CodeCameraState extends State<CodeCamera> {
     }
 
     switch (answer) {
-      case CameraAnswer.yes:
+      case AccessAnswer.yes:
         await _open();
-      case CameraAnswer.no:
+      case AccessAnswer.no:
         break;
-      case CameraAnswer.never:
+      case AccessAnswer.never:
         setState(() => _sight = _Sight.barred);
     }
   }

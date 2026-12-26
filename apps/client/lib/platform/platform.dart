@@ -143,8 +143,8 @@ abstract interface class SmallWindow {
   Future<void> leave();
 }
 
-/// What people say when the device asks them whether the app may use the camera.
-enum CameraAnswer {
+/// What people say when the device asks them whether the app may use something of it, such as the camera.
+enum AccessAnswer {
   yes,
   no,
 
@@ -181,7 +181,7 @@ abstract interface class CodeReader {
   Future<bool> isAllowed();
 
   /// Has the device ask, where it still does.
-  Future<CameraAnswer> ask();
+  Future<AccessAnswer> ask();
 
   /// Where people can allow it later.
   Future<void> openSettings();

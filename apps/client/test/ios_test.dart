@@ -76,8 +76,8 @@ void main() {
     final answers = RegExp(r'isAllowed \? "(\w+)" : "(\w+)"').firstMatch(swift)!;
 
     expect(
-      [for (var i = 1; i <= 2; i++) CameraAnswer.values.byName(answers[i]!)],
-      [CameraAnswer.yes, CameraAnswer.never],
+      [for (var i = 1; i <= 2; i++) AccessAnswer.values.byName(answers[i]!)],
+      [AccessAnswer.yes, AccessAnswer.never],
     );
   });
 
