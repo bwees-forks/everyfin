@@ -72,4 +72,13 @@ void main() {
     expect(uri.path, '/Videos/v1/Trickplay/320/2.jpg');
     expect(uri.queryParameters, {'mediaSourceId': 'v1', 'ApiKey': 'token'});
   });
+
+  test('is the same however often it is looked up, until there are more pictures', () {
+    SeekPreviews? find({int count = 250}) =>
+        SeekPreviews.of(item({'320': _size(320, count: count)}), source, maxWidth: 400);
+
+    expect(find(), find());
+    expect(find().hashCode, find().hashCode);
+    expect(find(count: 251), isNot(find()));
+  });
 }

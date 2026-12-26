@@ -1116,6 +1116,9 @@ class PictureServer implements HttpClient {
   /// Where it does so.
   String? silentHost;
 
+  /// Until then what was asked for is on its way.
+  Completer<void>? hold;
+
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
     requests.add(url);
@@ -1127,6 +1130,7 @@ class PictureServer implements HttpClient {
       await Completer<void>().future;
     }
 
+    await hold?.future;
     return _PictureRequest();
   }
 

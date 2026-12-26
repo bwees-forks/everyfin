@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:client/screens/player/seek_preview.dart';
+import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -133,5 +137,82 @@ void main() {
     expect(find.byType(SeekPreviewImage), findsOneWidget);
     expect(drawn(tester), isNull);
     await ctx.finish();
+  });
+
+  group('of what a video took', () {
+    late Set<ui.Image> handles;
+
+    /// Whoever shows a picture has a handle of its own, and they all lead to the same.
+    List<ui.Image> unpacked() => [
+      for (final (index, image) in handles.indexed)
+        if (!handles.take(index).any(image.isCloneOf)) image,
+    ];
+
+    /// Counts what is unpacked from here on, and still there.
+    void count() {
+      handles = {};
+      final (created, disposed) = (ui.Image.onCreate, ui.Image.onDispose);
+      ui.Image.onCreate = handles.add;
+      ui.Image.onDispose = handles.remove;
+      addTearDown(() {
+        ui.Image.onCreate = created;
+        ui.Image.onDispose = disposed;
+      });
+    }
+
+    Future<void> leave(TestContext ctx) async {
+      await ctx.tester.sendKeyEvent(LogicalKeyboardKey.mediaStop);
+      await ctx.settle();
+      await ctx.settlePictures();
+      expect(find.byType(PlayerScreen), findsNothing);
+    }
+
+    testWidgets('there is one sheet unpacked at a time, however far the mark goes', (tester) async {
+      final ctx = await play(tester);
+      count();
+
+      for (var i = 0; i < 12; i++) {
+        await move(ctx, right);
+        expect(unpacked(), hasLength(1), reason: 'after press ${i + 1}');
+      }
+
+      expect(sheets().toSet().length, greaterThan(3));
+      await ctx.finish();
+    });
+
+    testWidgets('nothing is left once it was left', (tester) async {
+      final ctx = await play(tester);
+      count();
+      await move(ctx, right);
+      await move(ctx, right);
+      expect(unpacked(), isNotEmpty);
+
+      await leave(ctx);
+
+      expect(unpacked(), isEmpty);
+      expect(PaintingBinding.instance.imageCache.currentSize, 0, reason: 'the pages behind it need the room');
+      await ctx.finish();
+    });
+
+    testWidgets('a sheet that comes after it was left is not unpacked', (tester) async {
+      final ctx = await play(tester);
+      final late = pictures.hold = Completer();
+      var most = 0;
+      count();
+      final add = ui.Image.onCreate!;
+      ui.Image.onCreate = (image) {
+        add(image);
+        most++;
+      };
+      await move(ctx, right);
+      expect(sheets(), ['0.jpg']);
+
+      await leave(ctx);
+      late.complete();
+      await ctx.settlePictures();
+
+      expect(most, 0);
+      await ctx.finish();
+    });
   });
 }

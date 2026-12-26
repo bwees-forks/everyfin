@@ -12,6 +12,7 @@ import '../input/remote.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
+import '../screens/player/preview_sheets.dart';
 import '../screens/player_screen.dart';
 import 'page_change.dart';
 import 'toasts.dart';
@@ -122,7 +123,7 @@ class _SessionHostState extends State<SessionHost> {
   void _show() {
     // Time runs from left to right in every language.
     final route = _video = screenRoute<void>(
-      const PlayerScreen(),
+      const PreviewSheets(child: PlayerScreen()),
       hasCorner: false,
       hasArrow: false,
       direction: TextDirection.ltr,

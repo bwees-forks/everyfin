@@ -1,0 +1,108 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import '../../dev/held.dart';
+import '../../scope.dart';
+
+/// The sheets of small pictures that a page with a video holds. One can take 23 MB, more than all the pictures of the page
+/// behind it. So only the last one stays unpacked, and it is kept apart from those pictures, which would have to make room
+/// for it. All of them go with the page.
+class PreviewSheets extends StatefulWidget {
+  const PreviewSheets({super.key, required this.child});
+
+  final Widget child;
+
+  static PreviewSheetsState of(BuildContext context) => context.getInheritedWidgetOfExactType<_SheetsScope>()!.sheets;
+
+  @override
+  State<PreviewSheets> createState() => PreviewSheetsState();
+}
+
+class PreviewSheetsState extends State<PreviewSheets> {
+  /// How many stay as they came from the server: this one, and one to either side. Each has about half a megabyte.
+  static const _mostPacked = 3;
+
+  /// By their addresses, the last one that was used at the end.
+  final _packed = <Uri, Future<Uint8List>>{};
+  ({Uri uri, ui.Image image})? _last;
+
+  /// The sheet when it is still unpacked. Whoever gets one gives it back.
+  ui.Image? find(Uri uri) => switch (_last) {
+    (uri: final here, :final image) when here == uri => image.clone(),
+    _ => null,
+  };
+
+  /// Unpacked at most [width] wide, or null when it [isWanted] no more by then. Whoever gets one gives it back.
+  Future<ui.Image?> load(Uri uri, {required int width, required bool Function() isWanted}) async {
+    final bytes = await fetch(uri);
+    if (!isWanted()) {
+      return null;
+    }
+
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final codec = await PaintingBinding.instance.instantiateImageCodecWithSize(
+      buffer,
+      getTargetSize: (sent, height) =>
+          sent > width ? ui.TargetImageSize(width: width) : ui.TargetImageSize(width: sent, height: height),
+    );
+    if (!isWanted()) {
+      codec.dispose();
+      return null;
+    }
+
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    if (!isWanted()) {
+      image.dispose();
+      return null;
+    }
+
+    _keep((uri: uri, image: image));
+    return image.clone();
+  }
+
+  /// Has it here for when it is wanted, but not unpacked.
+  Future<Uint8List> fetch(Uri uri) {
+    final packed = _packed.remove(uri) ?? _ask(uri);
+    _packed[uri] = packed;
+    if (_packed.length > _mostPacked) {
+      _packed.remove(_packed.keys.first);
+    }
+    return packed;
+  }
+
+  Future<Uint8List> _ask(Uri uri) {
+    final packed = ServicesScope.of(
+      context,
+    ).pictures.load(uri, serverId: SessionScope.of(context).account.serverId, isKept: false);
+    // Else a failure would be kept as if it were the sheet.
+    packed.then<void>((_) {}, onError: (_) => _packed.removeWhere((_, other) => other == packed));
+    return packed;
+  }
+
+  void _keep(({Uri uri, ui.Image image})? sheet) {
+    _last?.image.dispose();
+    _last = sheet;
+    heldForVideo['previews'] = sheet == null ? 0 : sheet.image.width * sheet.image.height * 4;
+  }
+
+  @override
+  void dispose() {
+    _keep(null);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _SheetsScope(sheets: this, child: widget.child);
+}
+
+class _SheetsScope extends InheritedWidget {
+  const _SheetsScope({required this.sheets, required super.child});
+
+  final PreviewSheetsState sheets;
+
+  @override
+  bool updateShouldNotify(_SheetsScope old) => false;
+}

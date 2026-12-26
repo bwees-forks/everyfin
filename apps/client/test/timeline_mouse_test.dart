@@ -263,6 +263,7 @@ void main() {
     }
     final other = drawn()!;
     await mouse.moveTo(placeAt(tester, 0.1));
+    await ctx.settlePictures();
 
     expect(drawn()!.shouldRepaint(other), isTrue);
     await ctx.finish();

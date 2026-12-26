@@ -56,6 +56,15 @@ class SeekPreviews {
     return (sheet: index ~/ (columns * _info.tileHeight!), column: place % columns, row: place ~/ columns);
   }
 
+  /// The same for as long as the video is, although they are looked up anew each time something is drawn.
+  @override
+  bool operator ==(Object other) =>
+      other is SeekPreviews &&
+      (other._sourceId, other.width, other._info.thumbnailCount) == (_sourceId, width, _info.thumbnailCount);
+
+  @override
+  int get hashCode => Object.hash(_sourceId, width, _info.thumbnailCount);
+
   Uri sheetUri(JellyfinClient client, int sheet) =>
       client.resolveWithToken('/Videos/$_sourceId/Trickplay/$width/$sheet.jpg', {'mediaSourceId': _sourceId});
 }
