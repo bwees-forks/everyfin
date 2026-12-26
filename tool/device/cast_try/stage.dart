@@ -126,7 +126,7 @@ class Stage {
   /// What the app would have for everyone who played something.
   final _casts = <TestServer, Casts>{};
   Casts? _cast;
-  CastLink? _link;
+  JellyfinCastLink? _link;
   RemotePlayer? _remote;
 
   /// The film that is on. Null before the first one and after a stop.
@@ -447,7 +447,7 @@ class Stage {
     final pages = (await (await open()).getStatus()).pages ?? const [];
     _ours.addAll(pages.map((page) => page.session));
     _on = pages.firstOrNull;
-    _link = link;
+    _link = link as JellyfinCastLink;
     _remote = RemotePlayer(
       link: link,
       library: Library(client: server.client, logger: notes),

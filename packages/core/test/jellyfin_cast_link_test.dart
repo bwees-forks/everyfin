@@ -1581,7 +1581,7 @@ void main() {
     check('leaves no question to the page open', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
-      final link = await ctx.casts.rejoin();
+      final link = await ctx.casts.rejoin() as JellyfinCastLink?;
       ctx.device.isStuck = true;
 
       var isOver = false;

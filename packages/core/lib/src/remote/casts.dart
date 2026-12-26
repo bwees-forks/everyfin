@@ -16,6 +16,7 @@ import 'cast_page.dart';
 import 'cast_server.dart';
 import 'cast_sign_in.dart';
 import 'cast_stage.dart';
+import 'jellyfin_cast_link.dart';
 import 'remote_link.dart';
 
 /// The way from this device to Chromecasts. Whoever opens a line gets one of its own.
@@ -319,7 +320,7 @@ class Casts {
 
   CastLink _create(_Cast cast) {
     late final CastLink link;
-    return link = CastLink(
+    return link = JellyfinCastLink(
       device: cast.device,
       openStage: ({required onSaid, required onChanged}) => CastStage(
         open: () => _open(cast.device),
