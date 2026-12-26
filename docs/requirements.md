@@ -1294,6 +1294,27 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 **Check:** in the dashboard of the server there is one more device while something plays there. Sign out on the phone: the film stops, its place is kept, and the device is gone from the dashboard.
 
+### CST-7: our own page on the TV
+
+It is at `https://everyfin.org/cast/`, and used from the day on that the app knows its ID (CST-9). Channels, recordings that still run, speakers and displays such as the Nest Hub come later.
+
+- It looks like the rest of Everyfin, also on the first Chromecasts: what is ready, what is coming with its picture, the title and the line with the time for five seconds, songs with their cover and their words. A picture that stands for more than three minutes is dimmed.
+- Films, episodes and songs play from a place, with the sound and the subtitles that were chosen, and one follows the other. The next episode is announced when the app would do that too, and has been fetched by the time it is due. A film in HDR stays one where the TV can show it.
+- Subtitles stand where the film shows their lines, in our letters. Signs keep their place, their colours, their size and their fading. What sings along, moves, turns or is a drawing or a picture is drawn into the film by the server. The film never waits for them: they follow when the server has got them out of a large file.
+- While somebody looks for a place on the phone, the TV shows it with its picture. The three first generations show the time without a picture, because they lack the memory. An intro can be passed over from the phone.
+- What does not work is said on the TV in words, with what to do: the server does not answer, the sign-in has ended, somebody may not see this, it cannot be played. When the server is back, the film goes on by itself where it was.
+- It goes on without the phone. It ends after 20 minutes of pause. The remote of the TV can pause it, go on to the next one and stop it. When somebody else in the network sends another film, ours goes on.
+
+**Check:** `tool/test_cast_page.sh` with a server of 12.4 and one of 10.11, in Chromium 70, 90 and today's. The same with `--google`, which takes Google's own player. On a TV: `tool/test_cast_page.sh` can say nothing about HDR on a screen, so play one film in HDR there and look at what the TV says about it.
+
+### CST-8: the page keeps the sign-in to itself
+
+- The page gets a sign-in of its own (CST-6). It is only ever in the memory of the device and gone with the page. It goes to the server in a header and is in no address, in no message to the phones in the network, in nothing that the device keeps, and in no log. That goes for the player of Google in it as well.
+- The page asks nobody for anything but its own folder, Google for its player, and the server that the phone has named. Browsers enforce that for the folder, and the rest of the site keeps its stricter rules. Nothing is measured and nobody is told anything.
+- Phones in the same network hear from Google's player what is on and how far, as from every Chromecast, but not where it comes from. Nobody but the page can put a film into that player.
+
+**Check:** `tool/test_cast_page.sh` looks for the token after each of its checks, in every address that was asked for, in every message and in what is kept, and for any address that is not one of those. `tool/test_site.sh` holds the rules in `site/_headers` against this.
+
 ## On Android TV
 
 ### ATV-1: starting and leaving

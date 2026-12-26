@@ -1,0 +1,53 @@
+// A pretended Chromecast: what it says to the page on it, whether that has Google's script or the one that stands in for it.
+import { listen } from './line.mjs';
+
+const SYSTEM = 'urn:x-cast:com.google.cast.system';
+const MEDIA = 'urn:x-cast:com.google.cast.media';
+const EVERYFIN = 'urn:x-cast:org.everyfin.cast';
+/** Where Google's script looks for the device that it runs on. */
+const PORT = 8008;
+const PHONE = 'phone';
+
+/** [facts] is what the device says of itself. */
+export async function openDevice({ facts = {} } = {}) {
+  /** Everything that the page has said, to whomever. */
+  const heard = [];
+  let write = () => {};
+  let count = 0;
+  const say = (namespace, senderId, data) => write(JSON.stringify({ namespace, senderId, data: JSON.stringify(data) }));
+  const about = { applicationId: 'EVERYFIN', applicationName: 'Everyfin', sessionId: 'one', launchingSenderId: PHONE, launchedFrom: 'cast' };
+  const greet = () => {
+    const deviceCapabilities = { display_supported: true, is_hdr_supported: false, is_dv_supported: false, ...facts };
+    say(SYSTEM, 'SystemSender', { type: 'ready', messagesVersion: '1.0', version: '1.68', closedCaption: {}, ...about, deviceCapabilities });
+    say(SYSTEM, 'SystemSender', { type: 'visibilitychanged', visible: true });
+    say(SYSTEM, 'SystemSender', { type: 'standbychanged', standby: false });
+    say(SYSTEM, 'SystemSender', { type: 'senderconnected', senderId: PHONE, userAgent: 'Everyfin' });
+  };
+  const line = await listen(PORT, (writeNew) => {
+    write = writeNew;
+    return (text) => {
+      const message = JSON.parse(text);
+      const data = JSON.parse(message.data);
+      heard.push({ namespace: message.namespace, to: message.senderId, data });
+      if (message.namespace === SYSTEM && data.type === 'ready') greet();
+    };
+  });
+  return {
+    heard,
+    /** What the page has said of itself, from first to last. */
+    get states() {
+      return heard.filter(({ namespace }) => namespace === EVERYFIN).map(({ data }) => data);
+    },
+    /** From the app on a phone. */
+    say: (data) => say(EVERYFIN, PHONE, data),
+    /** From anything in the same network, such as the remote of the TV. */
+    press(type, more) {
+      const { data } = heard.findLast((it) => it.namespace === MEDIA && it.data.type === 'MEDIA_STATUS' && it.data.status.length) || {};
+      const mediaSessionId = data && data.status[0].mediaSessionId;
+      say(MEDIA, 'other', { requestId: ++count, mediaSessionId, type, ...more });
+    },
+    /** The phone is gone. */
+    leave: (reason = 'transport_closed') => say(SYSTEM, 'SystemSender', { type: 'senderdisconnected', senderId: PHONE, reason }),
+    close: line.close,
+  };
+}

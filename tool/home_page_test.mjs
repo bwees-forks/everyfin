@@ -56,7 +56,8 @@ test('loads what is there, and nothing from anybody else', () => {
 test('has no file that nobody asks for', () => {
   const asked = [...loaded.map(({ pathname }) => pathname), ...links.map((link) => `/${link}`), '/in', '/404', '/robots.txt', '/.well-known/assetlinks.json'];
   const needed = new Set(asked.map(findFile));
-  assert.deepEqual(files.filter((file) => !needed.has(file)), []);
+  // What Chromecasts show is a page of its own, see tool/cast_page_test.mjs.
+  assert.deepEqual(files.filter((file) => !needed.has(file) && !file.startsWith('/cast/')), []);
 });
 
 test('has links that lead somewhere', () => {

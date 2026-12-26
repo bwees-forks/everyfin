@@ -1,11 +1,12 @@
 # What is on everyfin.org
 
-`public` has the files as they are. `infra` puts them online. Nothing there comes from anybody else, sets a cookie or sends anything, and `_headers` has browsers see to that.
+`public` has the files as they are. `infra` puts them online. Nothing there comes from anybody else, sets a cookie or sends anything, and `_headers` has browsers see to that. Only `cast` takes one thing from elsewhere, the player of Google, and has rules of its own for that.
 
 - `index.html`, at `/`: the start page. `page.js` turns the arrow keys into a remote, lights the room and puts the device of the visitor first. Without it everything can still be read. The page names no version, and its downloads always lead to the newest release.
 - `404.html`: what stands at an address that does not exist.
 - `in.html`, at `/in`: where the QR code of a TV leads. A phone with the app never sees it. Any other goes on to the page of its own server at once.
 - `.well-known/assetlinks.json`: tells Android that the app may open that address by itself. It has the fingerprint of the key that every release is signed with.
+- `cast`, at `/cast/`: what a Chromecast shows when the app sends something there. A person who opens it in a browser sees only that it is ready. The address is registered with Google, so it has to stay. `docs/design.md` says how it works, and `tool/test_cast_page.sh` tries it with a server. `package.json` beside `public` only tells Node.js how to read its files, and is not put online.
 
 `tool/test_site.sh` tries the pages. The QR codes of the app lead here (`doorstepAddress`), so versions that are out need the last two files for good. Android looks for `assetlinks.json` when the app is installed.
 

@@ -1,0 +1,44 @@
+// Stands in front of a server: writes down what it is asked for, can add what a server has nothing of, and can be closed.
+import { createServer, request as ask } from 'node:http';
+
+const open = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
+
+/** [address] is that of the server behind it. */
+export async function openDoor(port, address) {
+  const { hostname, port: behind } = new URL(address);
+  const door = {
+    /** The addresses that were asked for, what was said along with it, and whether it came with a name of who asks. */
+    asked: [],
+    /** What to answer in place of the server: a number, a text or what is to be JSON, or a promise of it. By the end of the place. */
+    answers: new Map(),
+    isClosed: false,
+    address: `http://127.0.0.1:${port}`,
+    close: () => server.closeAllConnections() || server.close(),
+  };
+  const server = createServer((request, response) => {
+    if (door.isClosed) return request.socket.destroy();
+    if (request.method !== 'OPTIONS') {
+      const told = { method: request.method, url: request.url, isSigned: !!request.headers.authorization, body: '' };
+      door.asked.push(told);
+      request.on('data', (data) => (told.body += data));
+    }
+    const { pathname } = new URL(request.url, door.address);
+    const [, own] = [...door.answers].find(([end]) => pathname.endsWith(end)) || [];
+    if (own !== undefined && request.method !== 'OPTIONS') {
+      return void Promise.resolve(own).then((said) => {
+        response.writeHead(typeof said === 'number' ? said : 200, { ...open, 'Content-Type': 'application/json' });
+        response.end(typeof said === 'number' ? '' : typeof said === 'string' ? said : JSON.stringify(said));
+      });
+    }
+    const { method, url: path, headers } = request;
+    const onward = ask({ hostname, port: behind, method, path, headers }, (answer) => {
+      response.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(response);
+    });
+    onward.on('error', () => response.destroy());
+    response.on('close', () => onward.destroy());
+    return request.pipe(onward);
+  });
+  await new Promise((done, fail) => server.once('error', fail).listen(port, '127.0.0.1', done));
+  return door;
+}
