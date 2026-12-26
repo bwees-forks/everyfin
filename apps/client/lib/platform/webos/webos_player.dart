@@ -320,6 +320,8 @@ class WebosPlayerSession implements PlayerSession {
 
     try {
       await _ask(FilmCall.sound, value: ordinal);
+      // Nobody promises that the TV says so by itself.
+      _sound = ordinal;
       return true;
     } on PlayerException {
       return false;

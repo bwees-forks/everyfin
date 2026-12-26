@@ -773,11 +773,19 @@ void main() {
       expect(await session.getShownRange(), (range: VideoRangeType.hlg, isConverted: false));
     });
 
-    test('and says which sound plays, also after another one was chosen', () async {
-      final session = await open();
-      expect(await session.getPlayedSound(), isNull, reason: 'the TV has not said');
-      films
-        ..say({
+    group('and says which sound plays', () {
+      const first = (codec: 'aac', channels: 2, sampleRate: 44100);
+      const second = (codec: 'eac3', channels: 6, sampleRate: null);
+      late PlayerSession session;
+
+      void say(int track) => films.say({
+        'audioInfo': {'track': track, 'dualMono': false},
+      });
+
+      setUp(() async {
+        session = await open();
+        expect(await session.getPlayedSound(), isNull, reason: 'the TV has not said');
+        films.say({
           'sourceInfo': {
             'programInfo': [
               {
@@ -790,19 +798,33 @@ void main() {
               },
             ],
           },
-        })
-        ..say({
-          'audioInfo': {'track': 0, 'dualMono': false},
         });
-      expect(await session.getPlayedSound(), (codec: 'aac', channels: 2, sampleRate: 44100));
-
-      films.say({
-        'audioInfo': {'track': 1, 'dualMono': false},
+        say(0);
       });
 
-      expect(await session.getPlayedSound(), (codec: 'eac3', channels: 6, sampleRate: null));
-      await session.close();
-      expect(await session.getPlayedSound(), isNull);
+      test('by the word of the TV', () async {
+        expect(await session.getPlayedSound(), first);
+
+        say(1);
+
+        expect(await session.getPlayedSound(), second);
+        await session.close();
+        expect(await session.getPlayedSound(), isNull);
+      });
+
+      test('after another one was chosen, though the TV says nothing of it', () async {
+        await session.selectAudio((count) => count - 1);
+
+        expect(await session.getPlayedSound(), second);
+      });
+
+      test('after the TV refused another one', () async {
+        films.answers[FilmCall.sound] = () => 'Not that one';
+
+        await session.selectAudio((count) => count - 1);
+
+        expect(await session.getPlayedSound(), first);
+      });
     });
 
     test('and still knows how many there are where a TV describes them in another way', () async {
@@ -822,9 +844,10 @@ void main() {
         },
       });
 
+      expect(await session.getPlayedSound(), (codec: null, channels: null, sampleRate: null));
       expect(await session.selectAudio((count) => count - 1), isTrue);
       expect(films.asked.last.value, 2);
-      expect(await session.getPlayedSound(), (codec: null, channels: null, sampleRate: null));
+      expect(await session.getPlayedSound(), isNull, reason: 'nobody described that one');
     });
 
     testWidgets('and asks what the screen shows no more often than that can change', (tester) async {

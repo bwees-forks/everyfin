@@ -219,6 +219,17 @@ void describePlayer(
       expect(await play('hdr.$kind'), isNull);
     });
 
+    test('says so of another sound as well once that is chosen', () async {
+      final session = await open('film.$kind');
+      await session.play();
+      await session.selectAudio((count) => count - 1);
+
+      PlayedSound? sound;
+      await waitUntil(() async => (sound = await session.getPlayedSound())?.channels == 2);
+
+      expect(sound, (codec: 'aac', channels: 2, sampleRate: 48000));
+    });
+
     for (final (list, codec, isDecoded) in [
       ('aac-called-eac3', 'aac', true),
       ('eac3-called-aac', 'eac3', decodesEac3),

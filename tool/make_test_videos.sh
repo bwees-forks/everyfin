@@ -12,9 +12,9 @@ tone() { echo "sine=frequency=$1:sample_rate=48000:duration=$2"; }
 x264=(-c:v libx264 -preset ultrafast -pix_fmt yuv420p)
 
 # The places that a picture can be decoded from are far apart, so that a player has to work for a jump to land. An MP4
-# says what is in it at its end, if not told otherwise, and then half of one plays nowhere.
+# says what is in it at its end, if not told otherwise, and then half of one plays nowhere. The second sound is in stereo.
 make -f lavfi -i "$(picture 20)" -f lavfi -i "$(tone 440 20)" -f lavfi -i "$(tone 880 20)" \
-  -map 0 -map 1 -map 2 "${x264[@]}" -g 250 -c:a aac -movflags +faststart "film.$kind"
+  -map 0 -map 1 -map 2 "${x264[@]}" -g 250 -c:a aac -ac:a:1 2 -movflags +faststart "film.$kind"
 make -i "film.$kind" -t 2 -c copy "short.$kind"
 if [ "$kind" = mkv ]; then
   # Two subtitles, one without a look and one with.
