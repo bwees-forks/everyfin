@@ -146,6 +146,27 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('settings that leave the app in sight help too, and no question of the device counts as them', (
+    tester,
+  ) async {
+    final voice = FakeVoiceInput()..answer = AccessAnswer.never;
+    final ctx = await open(tester, voice: voice);
+    void comeBack() =>
+        [AppLifecycleState.inactive, AppLifecycleState.resumed].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await ctx.press([up, select]);
+    comeBack();
+    await ctx.settle();
+    expect((voice.questions, voice.isOn), (1, false));
+
+    await ctx.press([select]);
+    voice.answer = AccessAnswer.yes;
+    comeBack();
+    await ctx.settle();
+    expect((voice.questions, voice.isOn), (2, true));
+    await ctx.back();
+    await ctx.finish();
+  });
+
   testWidgets('when nobody said anything it listens again', (tester) async {
     final voice = FakeVoiceInput();
     final ctx = await open(tester, voice: voice);

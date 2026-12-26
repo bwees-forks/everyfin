@@ -43,10 +43,14 @@ class _VoicePanel extends StatefulWidget {
 
 class _VoicePanelState extends State<_VoicePanel> {
   late final SightListener _app;
+  late final AppLifecycleListener _return;
   _Stage _stage = _Stage.asking;
 
   /// What was understood so far.
   String _text = '';
+
+  /// Whether somebody went to the settings of the device from here.
+  bool _isAway = false;
 
   /// Whether the panel is on its way out.
   bool _isLeft = false;
@@ -56,15 +60,18 @@ class _VoicePanelState extends State<_VoicePanel> {
     super.initState();
     _app = SightListener(
       ServicesScope.of(context).platform,
-      onHide: () => _stage == _Stage.barred ? null : _leave(null),
-      onShow: () => _stage == _Stage.barred ? unawaited(_begin()) : null,
+      onHide: () => _isAway ? null : _leave(null),
+      onShow: () {},
     );
+    // The settings of a TV leave the app in sight.
+    _return = AppLifecycleListener(onResume: () => _isAway ? unawaited(_begin()) : null);
     unawaited(_begin());
   }
 
   @override
   void dispose() {
     _app.dispose();
+    _return.dispose();
     _stop();
     super.dispose();
   }
@@ -87,6 +94,7 @@ class _VoicePanelState extends State<_VoicePanel> {
 
   Future<void> _begin() async {
     _text = '';
+    _isAway = false;
     _show(_Stage.asking);
     switch (await widget.voice.ask()) {
       case AccessAnswer.yes:
@@ -115,6 +123,11 @@ class _VoicePanelState extends State<_VoicePanel> {
     }
   }
 
+  void _openSettings() {
+    _isAway = true;
+    unawaited(widget.voice.openSettings());
+  }
+
   String get _title => switch (_stage) {
     _Stage.asking => t('voice_search'),
     _Stage.listening => _text.isEmpty ? t('voice_listening') : _text,
@@ -137,7 +150,7 @@ class _VoicePanelState extends State<_VoicePanel> {
   RowAction get _action => switch (_stage) {
     _Stage.asking || _Stage.listening => RowAction(label: t('done'), onSelect: () => unawaited(widget.voice.finish())),
     _Stage.nothing || _Stage.broken => RowAction(label: t('try_again'), onSelect: () => unawaited(_begin())),
-    _Stage.barred => RowAction(label: t('open_settings'), onSelect: () => unawaited(widget.voice.openSettings())),
+    _Stage.barred => RowAction(label: t('open_settings'), onSelect: _openSettings),
   };
 
   @override
