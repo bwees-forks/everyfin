@@ -62,8 +62,8 @@ class ShelvesView extends StatefulWidget {
   final ArtworkPicker? wideArtwork;
   final ValueChanged<BaseItemDto>? onHighlight;
 
-  /// Called when something is opened from here.
-  final VoidCallback? onOpen;
+  /// Called when something is opened from here. Without it when that is all of a row.
+  final ValueChanged<BaseItemDto?>? onOpen;
 
   /// What stands above the rows.
   final List<Section> above;
@@ -111,7 +111,7 @@ class _ShelvesViewState extends State<ShelvesView> {
   }
 
   void _open(BaseItemDto item) {
-    widget.onOpen?.call();
+    widget.onOpen?.call(item);
     openItem(context, item);
   }
 
@@ -214,7 +214,7 @@ class _ShelvesViewState extends State<ShelvesView> {
             artwork: shapeOf(shelf) == CardShape.wide ? widget.wideArtwork : null,
             onHighlight: widget.onHighlight,
             onSelect: (item) => _openIn(shelf, item),
-            onShowAll: () => widget.onOpen?.call(),
+            onShowAll: () => widget.onOpen?.call(null),
           ),
         );
 
@@ -463,6 +463,7 @@ CardShape shapeOf(Shelf shelf) => switch (shelf.kind) {
   ShelfKind.directedBy ||
   ShelfKind.starring ||
   ShelfKind.suggestions ||
+  ShelfKind.bestMatches ||
   ShelfKind.genre ||
   ShelfKind.notInLibrary ||
   ShelfKind.waitingRequests ||

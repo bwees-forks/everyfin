@@ -52,8 +52,8 @@ class Guess {
 
   final Map<String, NameHit> _hits;
 
-  /// The letters and digits that lead on to some title.
-  final Set<String> next;
+  /// The letters and digits that lead on to some title. Null where only the server may say that there is one.
+  final Set<String>? next;
 
   /// The titles. Whatever is told of this guess comes from what is in there.
   final Shelf shelf;
@@ -162,9 +162,10 @@ class Search {
     final titles = [for (final hit in found.hits) hit.title];
     return Guess._(
       found.hits,
-      next: found.next,
+      next: _names!.isGuarded ? null : found.next,
       shelf: Shelf(
-        id: ['best', typed, ?library?.id].join(' '),
+        // Rows with the same ID keep what they show, and there may be other names by now.
+        id: ['best', typed, ?library?.id, Object.hashAll(titles.map((title) => title.id))].join(' '),
         kind: ShelfKind.bestMatches,
         logger: _logger,
         // For whoever wants to know what is in the library.

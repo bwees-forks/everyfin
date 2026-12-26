@@ -54,7 +54,7 @@ void main() {
     final keyboard = ctx.platform.keyboard = FakeKeyboard()..answers.addAll(['film', null]);
     await ctx.start();
     await ctx.press([up, left, select]);
-    expect(find.byType(TvKeyboard), findsNothing);
+    expect(find.text('A–Z'), findsNothing);
 
     await ctx.press([select]);
     await ctx.settle();

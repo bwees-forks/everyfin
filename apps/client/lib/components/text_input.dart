@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../input/remote.dart';
-import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'focus_frame.dart';
@@ -15,103 +14,78 @@ class TextInput extends StatelessWidget {
   const TextInput({
     super.key,
     required this.controller,
-    this.onChanged,
-    this.onDone,
-    this.onLeave,
-    this.focusNode,
-    this.hint = '',
+    required this.onDone,
     this.isSecret = false,
     this.shortcuts = const [],
-    this.layout = KeyboardLayout.full,
-    this.gap = 26,
   });
 
   final TextEditingController controller;
-
-  /// Called for what is typed here, not for what is put into [controller].
-  final ValueChanged<String>? onChanged;
-
-  /// See [TvKeyboard.onDone].
-  final VoidCallback? onDone;
-
-  /// See [TvKeyboard.onLeave].
-  final bool Function()? onLeave;
-  final FocusNode? focusNode;
-
-  /// Stands there while there is no text.
-  final String hint;
+  final VoidCallback onDone;
 
   /// Shows only how long the text is.
   final bool isSecret;
   final List<String> shortcuts;
-  final KeyboardLayout layout;
-  final double gap;
-
-  void _change(String text) {
-    controller.text = text;
-    onChanged?.call(text);
-  }
 
   @override
   Widget build(BuildContext context) {
-    final field = ValueListenableBuilder(
+    final line = ValueListenableBuilder(
       valueListenable: controller,
-      builder: (context, value, _) => _Field(value: isSecret ? '•' * value.text.length : value.text, hint: hint),
+      builder: (context, value, _) => TypedLine(isSecret ? '•' * value.text.length : value.text),
     );
     if (ServicesScope.of(context).platform.keyboard case final keyboard?) {
-      return _AskingField(
-        focusNode: focusNode,
-        ask: () => keyboard.type(title: hint, initial: controller.text, isSecret: isSecret),
+      return AskingLine(
+        ask: () => keyboard.type(title: '', initial: controller.text, isSecret: isSecret),
         onAnswer: (text) {
-          _change(text);
-          onDone?.call();
+          controller.text = text;
+          onDone();
         },
-        onLeave: onLeave,
-        child: field,
+        child: line,
       );
     }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: gap,
+      spacing: 26,
       children: [
-        field,
+        line,
         TvKeyboard(
-          layout: layout,
-          focusNode: focusNode,
           shortcuts: shortcuts,
-          onType: (text) => _change(controller.text + text),
-          onErase: () => _change(controller.text.characters.skipLast(1).string),
+          onType: (text) => controller.text += text,
+          onErase: () => controller.text = controller.text.characters.skipLast(1).string,
           onDone: onDone,
-          onLeave: onLeave,
         ),
       ],
     );
   }
 }
 
-/// A line that has its text from a [SystemKeyboard].
-class _AskingField extends StatefulWidget {
-  const _AskingField({
-    required this.focusNode,
+/// A line that has its text from the keyboard of the system, see [SystemKeyboard].
+class AskingLine extends StatefulWidget {
+  const AskingLine({
+    super.key,
     required this.ask,
     required this.onAnswer,
-    required this.onLeave,
     required this.child,
+    this.focusNode,
+    this.isAutofocused = true,
+    this.onLeave,
   });
 
   final FocusNode? focusNode;
+  final bool isAutofocused;
   final Future<String?> Function() ask;
   final ValueChanged<String> onAnswer;
+
+  /// See [TvKeyboard.onLeave].
   final bool Function()? onLeave;
   final Widget child;
 
   @override
-  State<_AskingField> createState() => _AskingFieldState();
+  State<AskingLine> createState() => _AskingLineState();
 }
 
-class _AskingFieldState extends State<_AskingField> {
+class _AskingLineState extends State<AskingLine> {
   bool _hasFocus = false;
 
   Future<void> _ask() async {
@@ -136,7 +110,7 @@ class _AskingFieldState extends State<_AskingField> {
   @override
   Widget build(BuildContext context) => RemoteArea(
     focusNode: widget.focusNode,
-    isAutofocused: true,
+    isAutofocused: widget.isAutofocused,
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     onPress: _onPress,
     child: FocusFrame(isFocused: _hasFocus, child: widget.child),
@@ -144,10 +118,12 @@ class _AskingFieldState extends State<_AskingField> {
 }
 
 /// Shows what has been typed so far, always keeping the end in view.
-class _Field extends StatelessWidget {
-  const _Field({required this.value, required this.hint});
+class TypedLine extends StatelessWidget {
+  const TypedLine(this.text, {super.key, this.hint = ''});
 
-  final String value;
+  final String text;
+
+  /// Stands there while there is no text.
   final String hint;
 
   @override
@@ -170,11 +146,11 @@ class _Field extends StatelessWidget {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               reverse: true,
-              child: Text(value, style: TextStyles.heading, maxLines: 1),
+              child: Text(text, style: TextStyles.heading, maxLines: 1),
             ),
           ),
           Container(width: 2, height: 26, margin: const EdgeInsets.only(left: 2, right: 8), color: Palette.accent),
-          if (value.isEmpty) Text(hint, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
+          if (text.isEmpty) Text(hint, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
         ],
       ),
     ),

@@ -10,6 +10,7 @@ abstract final class AppIcons {
   static const favorite = IconData(0xe25b, fontFamily: _family);
   static const favoriteBorder = IconData(0xe25c, fontFamily: _family);
   static const search = IconData(0xe567, fontFamily: _family);
+  static const numberKeys = IconData(0xe1ce, fontFamily: _family);
   static const settings = IconData(0xe57f, fontFamily: _family);
   static const subtitles = IconData(0xe619, fontFamily: _family);
   static const audio = IconData(0xe0b6, fontFamily: _family);

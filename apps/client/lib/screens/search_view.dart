@@ -8,12 +8,12 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../app.dart';
 import '../components/button_row.dart';
 import '../components/desk_field.dart';
+import '../components/ended_by_back.dart';
+import '../components/guessed_input.dart';
 import '../components/kept_page.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/section_column.dart';
-import '../components/text_input.dart';
-import '../components/tv_keyboard.dart';
 import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
@@ -94,6 +94,16 @@ class _SearchViewState extends State<SearchView> {
   String _searched = '';
   Timer? _wait;
 
+  /// What fits to the text, as far as this device knows.
+  Guess? _guess;
+  void Function()? _stopGuess;
+
+  /// What the server found last. It stays there until it has found something else.
+  List<Shelf> _below = const [];
+
+  /// Whether somebody types with the number keys of the remote, and has not touched the others since.
+  bool _isDialling = false;
+
   /// Whether anything is on this device to search in.
   late bool _hasHere = _session.here?.hasAny ?? false;
 
@@ -118,7 +128,10 @@ class _SearchViewState extends State<SearchView> {
       ).downloads?.revision.listen((_) => _session.here!.hasAny == _hasHere ? null : _noteHere()),
       // The row for what the library does not have comes or goes.
       _session.seerr.state.listen((_) => _searched.isEmpty ? null : unawaited(_find(_term))),
+      // Nothing moves under somebody who chooses.
+      _session.names.revision.listen((_) => _term.isEmpty || _results.hasFocus ? null : _onChanged(_term)),
     ];
+    _session.names.want();
     _lookIn(widget.library ?? (_session.isWithoutServer.value ? _hereLibrary : null));
   }
 
@@ -131,6 +144,7 @@ class _SearchViewState extends State<SearchView> {
     for (final stop in _stops) {
       stop();
     }
+    _stopGuess?.call();
     _offered.dispose();
     _found.dispose();
     _results.dispose();
@@ -147,6 +161,8 @@ class _SearchViewState extends State<SearchView> {
     _offered = Shelves();
     unawaited(_offer(_search));
     if (_searched.isNotEmpty) {
+      _below = const [];
+      _makeGuess(_term);
       unawaited(_find(_term));
     }
   }
@@ -161,33 +177,57 @@ class _SearchViewState extends State<SearchView> {
   void _onChanged(String term) {
     _wait?.cancel();
     if (term.trim().isEmpty) {
-      _forget();
-    } else {
-      _wait = Timer(searchDelay, () => unawaited(_find(term)));
+      return _forget();
+    }
+
+    if (_searched.isEmpty) {
+      _session.names.want();
+    }
+    setState(() => _makeGuess(term));
+    _wait = Timer(searchDelay, () => unawaited(_find(term)));
+  }
+
+  /// What this device knows is there with every press. The server is asked once somebody takes a breath.
+  void _makeGuess(String term) {
+    _stopGuess?.call();
+    final guess = _guess = _search.guess(term);
+    if (guess != null) {
+      _stopGuess = guess.shelf.items.listen((_) => setState(() {}));
+      _found.show([guess.shelf, ..._below]);
+      _searched = term.trim();
     }
   }
 
   void _forget() {
     _found.dispose();
+    _stopGuess?.call();
     setState(() {
       _found = Shelves();
+      _below = const [];
+      _guess = null;
       _searched = '';
+      _isDialling = false;
     });
   }
 
   Future<void> _find(String term) async {
-    final search = _search;
-    final rows = await search.find(term.trim());
+    final (search, guess) = (_search, _guess);
+    final rows = await search.find(term.trim(), guess: guess);
     // Someone may have typed on, or be looking somewhere else.
-    if (mounted && term == _term && search == _search) {
+    if (mounted && term == _term && search == _search && guess == _guess) {
+      _below = [
+        for (final row in rows)
+          if (row != guess?.shelf) row,
+      ];
       _found.show(rows);
       setState(() => _searched = term.trim());
     }
   }
 
   Future<void> _searchAgain(String term) async {
-    _wait?.cancel();
     _text.text = term;
+    _onChanged(term);
+    _wait?.cancel();
     await _find(term);
     // Unless the remote went elsewhere meanwhile.
     if (mounted && _results.hasFocus) {
@@ -195,19 +235,43 @@ class _SearchViewState extends State<SearchView> {
     }
   }
 
-  void _remember() {
+  /// Nobody knows later what number keys stood for, so then it is the word that led to [item].
+  void _remember(BaseItemDto? item) {
     if (_searched.isNotEmpty) {
-      _session.preferences.rememberSearch(_searched);
+      final word = hasNumberKeys(_searched) && item != null ? _guess?.wordOf(item) : null;
+      _session.preferences.rememberSearch(word ?? _read(_searched));
     }
+  }
+
+  String _read(String typed) => GuessedInput.read(typed, _guess);
+
+  void _typeNumber(String digit, {required bool isDialled}) {
+    _session.preferences.isSearchPadOn.value = true;
+    _isDialling = isDialled;
+    _text.text += numberKey(digit);
+    _onChanged(_text.text);
+  }
+
+  void _erase() {
+    _text.text = _term.characters.skipLast(1).string;
+    _onChanged(_term);
+  }
+
+  /// Also while the highlight is on what was found, because that is what the digits of a remote are for on this page.
+  void _dial(String digit) {
+    widget.focusNode.requestFocus();
+    _typeNumber(digit, isDialled: true);
   }
 
   /// Enter does not wait for more letters. It leads to what they find once that is there. Until then, what was found for
   /// the letters before may still be on the screen.
   Future<void> _findNow() async {
-    _wait?.cancel();
     final term = _term;
-    if (term.trim() != _searched) {
-      await _find(term);
+    if ((_wait?.isActive ?? false) || term.trim() != _searched) {
+      _wait?.cancel();
+      final finding = _find(term);
+      // What this device knows is enough to go on.
+      _guess == null ? await finding : unawaited(finding);
     }
     if (_searched.isNotEmpty) {
       await _found.answer;
@@ -224,6 +288,7 @@ class _SearchViewState extends State<SearchView> {
     final hasHistory = _searched.isEmpty && _session.preferences.searches.value.isNotEmpty;
     if (hasRows || hasHistory || _shown.failure != null) {
       _results.requestFocus();
+      setState(() => _isDialling = false);
     }
     return true;
   }
@@ -266,7 +331,7 @@ class _SearchViewState extends State<SearchView> {
         widget.focusNode.requestFocus();
       case RemoteKey.right when _places.hasFocus:
         _goToResults();
-      case RemoteKey.down when widget.focusNode.hasFocus && widget.library != null:
+      case RemoteKey.down when !_results.hasFocus && !_places.hasFocus && _libraries.isNotEmpty:
         _places.requestFocus();
       case RemoteKey.up when _places.hasFocus:
         widget.focusNode.requestFocus();
@@ -280,9 +345,16 @@ class _SearchViewState extends State<SearchView> {
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
     onPress: _hasTextInput ? _onPressAtDesk : _onPress,
-    child: Padding(
-      padding: EdgeInsets.only(top: _top),
-      child: _hasTextInput ? _belowField() : _besideKeyboard(),
+    onNumber: _hasTextInput ? null : _dial,
+    canBeginWithDash: false,
+    child: EndedByBack(
+      // The highlight is nowhere then, and Back is the only key beside the digits.
+      isBegun: _isDialling,
+      onEnd: _erase,
+      child: Padding(
+        padding: EdgeInsets.only(top: _top),
+        child: _hasTextInput ? _belowField() : _besideKeyboard(),
+      ),
     ),
   );
 
@@ -374,15 +446,7 @@ class _SearchViewState extends State<SearchView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 18,
           children: [
-            TextInput(
-              controller: _text,
-              hint: t('search'),
-              layout: KeyboardLayout.plain,
-              gap: 18,
-              focusNode: widget.focusNode,
-              onChanged: _onChanged,
-              onLeave: _goToResults,
-            ),
+            Observe(_session.preferences.isSearchPadOn, builder: (context, isPad) => _guessedInput(isPad: isPad)),
             if (_libraries.isNotEmpty) _placeChoice(),
           ],
         ),
@@ -390,6 +454,21 @@ class _SearchViewState extends State<SearchView> {
       // Rows that were scrolled end beside the keyboard.
       Expanded(child: ClipRect(child: _panel())),
     ],
+  );
+
+  Widget _guessedInput({required bool isPad}) => GuessedInput(
+    controller: _text,
+    hint: t('search'),
+    guess: _guess,
+    isPad: isPad,
+    isDialling: _isDialling,
+    focusNode: widget.focusNode,
+    onChanged: _onChanged,
+    onNumber: _typeNumber,
+    onErase: _erase,
+    onTurn: () => _session.preferences.isSearchPadOn.value = !isPad,
+    onStir: () => setState(() => _isDialling = false),
+    onLeave: _goToResults,
   );
 
   Widget _placeChoice() => ButtonRow(
@@ -421,7 +500,7 @@ class _SearchViewState extends State<SearchView> {
       focusNode: _results,
       isAutofocused: false,
       above: [if (_searched.isEmpty && searches.isNotEmpty) _history(searches)],
-      emptyMessage: _searched.isEmpty ? t('search_hint') : t('search_empty', {'term': _searched}),
+      emptyMessage: _searched.isEmpty ? t('search_hint') : t('search_empty', {'term': _read(_searched)}),
       onOpen: _remember,
     ),
   );

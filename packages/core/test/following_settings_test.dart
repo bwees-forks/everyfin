@@ -250,6 +250,7 @@ void main() {
       'custom_download_quality',
       'hdr_brightness',
       'playback_info',
+      'search_pad',
       'searches',
       'series_tracks',
       'start_page',

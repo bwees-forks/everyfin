@@ -341,6 +341,7 @@ class PersonPreferences {
         read: KeptSuggestions.read,
         write: (kept) => kept.toJson(),
       ),
+      isSearchPadOn = Setting.flag(store, '$accountId/search_pad', initial: false),
       searches = Setting.json(
         store,
         '$accountId/searches',
@@ -477,6 +478,9 @@ class PersonPreferences {
 
   /// See [HomeSuggestions].
   final Setting<KeptSuggestions> suggestions;
+
+  /// Whether a TV has number keys in the search, and not letters. That goes by the remote, so it stays on the device.
+  final Setting<bool> isSearchPadOn;
 
   /// What was searched for, the last one first.
   final Setting<List<String>> searches;

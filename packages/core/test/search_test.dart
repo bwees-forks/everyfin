@@ -156,7 +156,7 @@ void main() {
       final ctx = await _newGuessing(['Heat', 'Hereafter'], policy: {'MaxParentalRating': 6}, gone: {0});
 
       final guess = ctx.sut.guess(keysOf('43'))!;
-      expect((guess.shelf.items.value, guess.reading, guess.words.isEmpty), (null, null, true));
+      expect((guess.shelf.items.value, guess.reading, guess.words.isEmpty, guess.next), (null, null, true, null));
 
       await guess.shelf.ensure();
       expect((_namesOf(guess.shelf).single, guess.reading), ('Hereafter', 'he'));
