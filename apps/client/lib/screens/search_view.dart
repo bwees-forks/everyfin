@@ -137,8 +137,7 @@ class _SearchViewState extends State<SearchView> {
       // Nothing moves under somebody who chooses.
       _session.names.revision.listen((_) => _term.isEmpty || _results.hasFocus ? null : _onChanged(_term)),
     ];
-    _session.names.want();
-    unawaited(_findTranscriber());
+    unawaited(_prepare());
     _lookIn(widget.library ?? (_session.isWithoutServer.value ? _hereLibrary : null));
   }
 
@@ -160,7 +159,14 @@ class _SearchViewState extends State<SearchView> {
     super.dispose();
   }
 
-  Future<void> _findTranscriber() async {
+  /// What nobody misses in the first picture of the page would only hold it up.
+  Future<void> _prepare() async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) {
+      return;
+    }
+
+    _session.names.want();
     final transcriber = await _voice?.find();
     if (transcriber != null && mounted) {
       setState(() => _transcriber = transcriber);
