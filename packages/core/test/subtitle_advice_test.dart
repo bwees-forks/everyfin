@@ -73,6 +73,16 @@ void main() {
       1,
     ),
     ('whose server does not say', true, 503, 1),
+    ('who gets a page of something in between', true, const ApiResponse(200, null, null, {}, 'text/html'), 1),
+    (
+      'whose server has one that it does not name',
+      true,
+      [
+        ..._others,
+        const {'Name': 'Subtitle Extract'},
+      ],
+      1,
+    ),
     ('who could not install it', false, _others, 0),
   ]) {
     test('nothing is said to somebody $whom', () async {
@@ -85,6 +95,15 @@ void main() {
       expect(ctx.logger.errors, isEmpty);
     });
   }
+
+  test('a server without any plugins does not have it either', () async {
+    await begin(plugins: const <Object>[]);
+    await turnOn();
+
+    await wait(subtitlePatience);
+
+    expect(sut.isDue, isTrue);
+  });
 
   test('an answer is only for those who waited then, as somebody may install it meanwhile', () async {
     final late = Completer<Object?>();

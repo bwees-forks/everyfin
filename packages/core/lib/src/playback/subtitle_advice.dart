@@ -46,13 +46,22 @@ class SubtitleAdvice {
 
   Future<void> _ask(DateTime? since) async {
     try {
-      final plugins = await _client.plugin.getPlugins();
-      // One that is turned off is known to whoever did that.
-      if (plugins.every((plugin) => plugin.id != _plugin)) {
+      if (_isMissingFrom(await _client.send('GET', '/Plugins'))) {
         _missed = since;
       }
     } on Exception catch (error) {
       _logger.debug('Nobody knows which plugins the server has: $error');
     }
   }
+
+  /// One that is turned off is known to whoever did that. An answer that is not a list, or does not say what is on it,
+  /// comes from something in between, and nobody knows then.
+  static bool _isMissingFrom(Object? plugins) =>
+      plugins is List &&
+      plugins.every(
+        (plugin) => switch (plugin) {
+          {'Id': final String id} => id != _plugin,
+          _ => false,
+        },
+      );
 }
