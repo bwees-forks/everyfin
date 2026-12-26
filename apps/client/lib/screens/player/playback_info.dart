@@ -301,7 +301,7 @@ List<(String label, String value)> describePlayback(
       [
         if (hasSoundOutput && sound != null) ...[
           if (sound.codec case final String codec) formatCodec(codec),
-          if (sound.channels case final int channels) formatChannels(channels),
+          if (sound.channels case final int channels) _describeChannels(channels, audio),
           if (sound.sampleRate case final int rate) '${formatShort(rate / 1000)} kHz',
         ],
       ],
@@ -345,6 +345,13 @@ String? _describeDelivery(PlaybackState state, TranscodingInfo? conversion) => s
   _ when conversion == null => null,
   _ when conversion.isVideoDirect != true => t('info_picture_converted'),
   _ => conversion.isAudioDirect ?? false ? t('info_repackaged') : t('info_audio_converted'),
+};
+
+/// A player counts them and does not say where they belong: six can be 5.1 or 6.0. The server knows, if it has seen as many.
+String _describeChannels(int channels, MediaStream? audio) => switch (channels) {
+  1 => t('mono'),
+  2 => t('stereo'),
+  _ => (channels == audio?.channels ? audio?.channelLayout : null) ?? t('info_channel_count', {'count': channels}),
 };
 
 String? _describeSize(int? width, int? height) => width == null || height == null ? null : '$width × $height';

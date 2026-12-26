@@ -211,13 +211,6 @@ const _codecNames = {
 /// What people call it. The server uses the names of its converter, such as `mpeg2video`.
 String formatCodec(String codec) => _codecNames[codec.toLowerCase()] ?? codec.toUpperCase();
 
-String formatChannels(int channels) => switch (channels) {
-  1 => t('mono'),
-  2 => t('stereo'),
-  4 || 5 => '$channels.0',
-  _ => '${channels - 1}.1',
-};
-
 /// How a song sounds, such as `FLAC`, `24 bit`, `96 kHz` and `2.8 Mbps`. Leaves out what is unknown.
 List<String> formatAudio(MediaStream audio) => [
   if (audio.codec case final String codec) formatCodec(codec),

@@ -113,10 +113,6 @@ void main() {
     });
   }
 
-  test('channels are written as everyone knows them, also those without a subwoofer', () {
-    expect([1, 2, 3, 4, 5, 6, 7, 8].map(formatChannels), ['Mono', 'Stereo', '2.1', '4.0', '5.0', '5.1', '6.1', '7.1']);
-  });
-
   test('codecs have the name everyone knows them by', () {
     const codecs = ['h264', 'mpeg2video', 'mpeg1video', 'mpeg4', 'eac3', 'wmv3', 'wmav2'];
 

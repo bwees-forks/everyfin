@@ -212,10 +212,28 @@ void main() {
       );
       for (final (sound, words) in const [
         ((codec: 'aac', channels: 2, sampleRate: 48000), 'AAC  ·  Stereo  ·  48\u00a0kHz'),
-        ((codec: 'eac3', channels: 6, sampleRate: 44100), 'EAC3  ·  5.1  ·  44.1\u00a0kHz'),
+        ((codec: 'eac3', channels: 6, sampleRate: 44100), 'EAC3  ·  6\u00a0channels  ·  44.1\u00a0kHz'),
         ((codec: null, channels: 1, sampleRate: null), 'Mono'),
       ]) {
         expect(describePlayback(const PlaybackState(), null, null, sound: sound), [('You hear', words)]);
+      }
+      for (final (channels, seen, words) in const [
+        (6, {'Channels': 6, 'ChannelLayout': '5.1'}, '5.1'),
+        (3, {'Channels': 3, 'ChannelLayout': '3.0'}, '3.0'),
+        (6, {'Channels': 6}, '6\u00a0channels'),
+        (6, {'Channels': 8, 'ChannelLayout': '7.1'}, '6\u00a0channels'),
+        (2, {'Channels': 6, 'ChannelLayout': '5.1'}, 'Stereo'),
+      ]) {
+        final file = MediaSourceInfo({
+          'MediaStreams': [
+            {'Type': 'Audio', 'Index': 1, ...seen},
+          ],
+        });
+        final heard = (codec: null, channels: channels, sampleRate: null);
+        expect(describePlayback(PlaybackState(source: file, audioIndex: 1), null, null, sound: heard).last, (
+          'You hear',
+          words,
+        ), reason: 'the server has seen $seen');
       }
       const sound = (codec: 'aac', channels: 2, sampleRate: 48000);
       expect(
