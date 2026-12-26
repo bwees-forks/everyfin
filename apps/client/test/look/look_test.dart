@@ -67,6 +67,8 @@ const _keys = {
 /// `pull:200,600,200,200:NAME` takes a picture before it lets go.
 /// `hide` and `show` leave the app and come back to it.
 /// CAMERA=on is one that the app may use, CAMERA=ask one that it may use when asked, and CAMERA=never one that it may not.
+/// VOICE=stays is a device that writes down by itself what somebody says, VOICE=never one that may not listen, and anything
+/// else is the name of who does it there. `hear:Some_words` says something, and `heard:Some_words` is all of it.
 /// TITLES=<folder> is where titles are taken along to, for the next run too. LINE=2000 lets in so many bytes a
 /// millisecond, COSTLY=yes is a mobile network, and CARD=yes puts a card into the device. AWAY=yes starts without the
 /// server, and `line:off` and `line:on` cut the line to it.
@@ -129,6 +131,13 @@ void main() {
       look.platform.codeReader = FakeCodeReader()
         ..mayLook = camera == 'on'
         ..answer = camera == 'never' ? AccessAnswer.never : AccessAnswer.yes;
+    }
+    if (environment['VOICE'] case final String way) {
+      look.platform.voiceInput = FakeVoiceInput()
+        ..transcriber = way == 'stays'
+            ? const Transcriber(VoiceWay.stays)
+            : Transcriber(VoiceWay.handedOn, name: way.replaceAll('_', ' '))
+        ..answer = way == 'never' ? AccessAnswer.never : AccessAnswer.yes;
     }
     if (environment['PICTURE'] case final String path) {
       look.platform.pictureChooser = FakePictureChooser()..file = File(path).readAsBytesSync();
@@ -276,6 +285,10 @@ void main() {
           for (final character in rest.first.split('')) {
             await sendKey(tester, LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
           }
+        case 'hear':
+          look.platform.voiceInput!.hear(rest.first.replaceAll('_', ' '));
+        case 'heard':
+          look.platform.voiceInput!.understand([rest.first.replaceAll('_', ' ')]);
         case 'code':
           look.platform.codeReader!.show(environment[rest.first]!);
         case 'run':

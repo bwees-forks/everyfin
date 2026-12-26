@@ -98,12 +98,10 @@ class Installer(private val app: Context, private val front: Front, messenger: B
         Settings.Secure.getInt(app.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
     }
 
-    private val isFireTv get() = packages.hasSystemFeature("amazon.hardware.fire_tv")
-
     /** By the names of `PermitPlace` in Dart. */
     private fun findPermitPlace() = when {
         Build.VERSION.SDK_INT < 26 -> "everyApp"
-        isFireTv -> "fireTv"
+        isFireTv(app) -> "fireTv"
         packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> "list"
         else -> "ownPage"
     }
@@ -112,7 +110,7 @@ class Installer(private val app: Context, private val front: Front, messenger: B
     private fun openPermitPage() = listOfNotNull(
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", app.packageName, null)),
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
-        if (isFireTv) Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) else null,
+        if (isFireTv(app)) Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) else null,
         Intent(Settings.ACTION_SECURITY_SETTINGS),
         Intent(Settings.ACTION_SETTINGS),
     ).any(front::open)

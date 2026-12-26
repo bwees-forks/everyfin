@@ -24,6 +24,7 @@ class DeskField extends StatefulWidget {
     this.keyboard = TextInputType.text,
     this.isFollowed = false,
     this.isSearch = false,
+    this.onListen,
     this.roomBelow = DeskText.roomAround,
     this.autofillHints = const [],
   });
@@ -58,6 +59,9 @@ class DeskField extends StatefulWidget {
   /// Says at its start that something is looked for here, and has a button at its end that empties it.
   final bool isSearch;
 
+  /// Has a microphone at the end for whoever would rather say it.
+  final VoidCallback? onListen;
+
   /// See [DeskText.roomBelow].
   final double roomBelow;
 
@@ -73,6 +77,7 @@ class DeskField extends StatefulWidget {
 class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDetectorBuilderDelegate {
   final _ownNode = FocusNode();
   final _button = FocusNode();
+  final _microphone = FocusNode();
   late final _mouse = TextSelectionGestureDetectorBuilder(delegate: this);
   bool _isRevealed = false;
 
@@ -91,23 +96,26 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
   void dispose() {
     _ownNode.dispose();
     _button.dispose();
+    _microphone.dispose();
     super.dispose();
   }
 
   bool _onPress(RemotePress press) {
+    final buttons = [if (widget.isSecret || _isEmptiable) _button, if (widget.onListen != null) _microphone];
+    final at = _node.hasFocus ? -1 : buttons.indexWhere((button) => button.hasFocus);
     switch (press.key) {
-      case RemoteKey.right when _node.hasFocus && _hasButton:
-        _button.requestFocus();
-      case RemoteKey.left when _button.hasFocus:
+      case RemoteKey.right when at < buttons.length - 1:
+        buttons[at + 1].requestFocus();
+      case RemoteKey.left when at == 0:
         // Back to where the cursor was. Focus alone would mark everything.
         editableTextKey.currentState!.requestKeyboard();
+      case RemoteKey.left when at > 0:
+        buttons[at - 1].requestFocus();
       case _:
         return false;
     }
     return true;
   }
-
-  bool get _hasButton => widget.isSecret || _isEmptiable;
 
   bool get _isEmptiable => widget.isSearch && widget.controller.text.isNotEmpty;
 
@@ -167,6 +175,13 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
                 ? _FieldButton(icon: AppIcons.close, label: t('text_empty'), focusNode: _button, onSelect: _empty)
                 : const SizedBox.shrink(),
           ),
+          if (widget.onListen case final VoidCallback onListen)
+            _FieldButton(
+              icon: AppIcons.microphone,
+              label: t('voice_search'),
+              focusNode: _microphone,
+              onSelect: onListen,
+            ),
         ],
       ),
     ),

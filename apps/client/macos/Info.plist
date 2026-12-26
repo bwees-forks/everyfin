@@ -41,7 +41,11 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Everyfin looks for Jellyfin servers in your home and plays from them, also on your TVs and speakers.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Everyfin listens when you press the microphone in the search, until you have said what you are looking for.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Everyfin finds what you say in your libraries. Where this device cannot turn your voice into text by itself, it is sent to Apple for that.</string>
 </dict>
 </plist>

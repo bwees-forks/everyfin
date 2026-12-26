@@ -176,6 +176,10 @@ class TvosPlatform implements ClientPlatform {
   @override
   CodeReader? get codeReader => null;
 
+  /// The keyboard of the system does that itself.
+  @override
+  VoiceInput? get voiceInput => null;
+
   @override
   PictureChooser? get pictureChooser => null;
 

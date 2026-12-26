@@ -9,6 +9,7 @@ import '../../theme.dart';
 import '../platform.dart';
 import '../shared/apple_clock.dart';
 import '../shared/computer_platform.dart';
+import '../shared/host_voice_input.dart';
 import '../shared/input_methods.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/missing_player.dart';
@@ -105,6 +106,9 @@ class MacPlatform extends ComputerPlatform {
     isHereOnly: devBridgeUrl.isNotEmpty,
     openSettings: _mac.openSettings,
   );
+
+  @override
+  final VoiceInput voiceInput = HostVoiceInput();
 
   @override
   Widget buildVideo(BuildContext context) => switch (_player) {

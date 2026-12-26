@@ -27,8 +27,11 @@ void main() {
       ),
       {
         'Video.swift': ['AVPlayer(', 'AVQueuePlayer('],
+        // It only listens.
+        'VoiceInput.swift': ['AVAudioEngine'],
       },
     );
+    expect(find(r'outputNode|mainMixerNode|AVAudioPlayerNode|\.connect\('), isEmpty);
     expect(find(r'isMuted.*'), {
       'Video.swift': ['isMuted = isSilent'],
     });
@@ -45,13 +48,19 @@ void main() {
     expect(find(r'setCategory\([^\n]*'), {
       'Sound.swift': ['setCategory(.playback, mode: mode, options: soundOptions)'],
       'Development.swift': ['setCategory(.playback, options: soundOptions)'],
+      // Somebody who presses the microphone wants to be understood, whatever plays.
+      'VoiceInput.swift': ['setCategory(.record, mode: .measurement)'],
     });
   });
 
   test('it hands nothing to whatever may not be silent', () {
     expect(find(r'\.open\([^\n)]*'), {
-      // The settings of the device, where the camera is allowed.
+      // The settings of the device, where the camera and the microphone are allowed.
       'CodeReader.swift': ['.open(URL(string: UIApplication.openSettingsURLString'],
+      'VoiceInput.swift': [
+        '.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\\(part',
+        '.open(URL(string: UIApplication.openSettingsURLString',
+      ],
       'Device.swift': ['.open(url'],
       'tvos/Device.swift': ['.open(URL(string: UIApplication.openSettingsURLString'],
     });

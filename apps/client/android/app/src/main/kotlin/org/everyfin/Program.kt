@@ -51,6 +51,7 @@ class Program private constructor(
     private val videos = Videos(app, front, screen, picture, blind, receiver, messenger)
     private val installer = Installer(app, front, messenger)
     private val links = Links(messenger)
+    private val voiceInput = VoiceInput(app, front, messenger)
 
     /** Null on a TV. A car says itself whether it is parked, and a phone that brings the app to one has to find that out. */
     private val car: CarNews? = when {
@@ -96,6 +97,12 @@ class Program private constructor(
     /** Something is about to cover the page, or it already does. In a car, Dart has to know of that before it hears it from Flutter. */
     fun onCover() {
         car?.onSight(isSeen = false)
+    }
+
+    /** Somebody has said whether the app may use something of the device. */
+    fun onAnswer(page: Activity, question: Int) {
+        voiceInput.onAnswer(page, question)
+        hand?.onAnswer(page, question)
     }
 
     fun onResume() {
@@ -150,6 +157,7 @@ class Program private constructor(
         startPage?.leave()
         sound.giveBack()
         installer.close()
+        voiceInput.close()
         engine.destroy()
     }
 

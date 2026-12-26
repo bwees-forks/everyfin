@@ -54,6 +54,10 @@
 	<string>Everyfin reads the code that a TV shows, to sign you in there. What the camera sees stays on this device and is not kept.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Everyfin looks for Jellyfin servers in your home and plays from them, also on your TVs and speakers.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Everyfin listens when you press the microphone in the search, until you have said what you are looking for.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Everyfin finds what you say in your libraries. Where this device cannot turn your voice into text by itself, it is sent to Apple for that.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

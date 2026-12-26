@@ -53,7 +53,7 @@ Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel, {Future<void>?
 /// A question, with its answers [below]. It stands in the middle of the page. Where that is the size of a phone it is a
 /// [Panel] instead, so that the answers are near a thumb.
 class QuestionPanel extends StatelessWidget {
-  const QuestionPanel({super.key, required this.title, required this.below, this.detail});
+  const QuestionPanel({super.key, required this.title, required this.below, this.detail, this.sign});
 
   static const _width = 820.0;
   static const _radius = 16.0;
@@ -65,6 +65,9 @@ class QuestionPanel extends StatelessWidget {
   final String? detail;
   final Widget below;
 
+  /// Shows at a glance what this is about.
+  final Widget? sign;
+
   @override
   Widget build(BuildContext context) => switch (Room.of(context)) {
     final Room room when room.isTight && RoomText.growthOf(context) > _mostGrowthIn(room) => _buildInOne(),
@@ -74,12 +77,25 @@ class QuestionPanel extends StatelessWidget {
       child: switch (detail) {
         final String detail => SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Markable(child: Text(detail, style: TextStyles.body)),
+          child: _withSign(Markable(child: Text(detail, style: TextStyles.body)), space: 18),
         ),
-        null => const SizedBox.shrink(),
+        null => _withSign(const SizedBox.shrink(), space: 0),
       },
     ),
     _ => FadeTransition(opacity: ModalRoute.of(context)!.animation!, child: _buildInMiddle(context)),
+  };
+
+  Widget _withSign(Widget words, {required double space}) => switch (sign) {
+    final Widget sign => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: space,
+      children: [
+        Center(child: sign),
+        words,
+      ],
+    ),
+    null => words,
   };
 
   /// All of it scrolls as one, the answers after the question.
@@ -93,6 +109,7 @@ class QuestionPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 18,
           children: [
+            if (sign case final Widget sign) Center(child: sign),
             Text(title, style: TextStyles.title),
             if (detail case final String detail) Markable(child: Text(detail, style: TextStyles.body)),
             below,
@@ -114,6 +131,7 @@ class QuestionPanel extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (sign case final Widget sign) Padding(padding: const EdgeInsets.only(bottom: 22), child: sign),
               Markable(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

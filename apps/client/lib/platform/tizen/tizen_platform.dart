@@ -188,6 +188,10 @@ class TizenPlatform implements ClientPlatform {
   @override
   CodeReader? get codeReader => null;
 
+  /// Samsung says nowhere that an app may do that on a TV.
+  @override
+  VoiceInput? get voiceInput => null;
+
   @override
   PictureChooser? get pictureChooser => null;
 

@@ -577,6 +577,63 @@ class FakeCodeReader implements CodeReader {
   Future<void> close() async => _onCode = _onEnd = null;
 }
 
+/// Hears what a test says.
+class FakeVoiceInput implements VoiceInput {
+  Transcriber? transcriber = const Transcriber(VoiceWay.handedOn, name: 'Voices');
+
+  /// What somebody will say when asked.
+  AccessAnswer answer = AccessAnswer.yes;
+
+  /// How often the device had to ask, and how often its settings were opened.
+  int questions = 0;
+  int visits = 0;
+
+  /// How often somebody said that this was all.
+  int ends = 0;
+  void Function(String text)? _onText;
+  Completer<List<String>>? _heard;
+
+  bool get isOn => _heard != null;
+
+  void hear(String text) => _onText!(text);
+
+  /// All that it can have been.
+  void understand(List<String> texts) => _end()!.complete(texts);
+
+  void fail() => _end()!.completeError(const VoiceFailure('Gone'));
+
+  Completer<List<String>>? _end() {
+    final heard = _heard;
+    _heard = null;
+    _onText = null;
+    return heard;
+  }
+
+  @override
+  Future<Transcriber?> find() async => transcriber;
+
+  @override
+  Future<AccessAnswer> ask() async {
+    questions++;
+    return answer;
+  }
+
+  @override
+  Future<void> openSettings() async => visits++;
+
+  @override
+  Future<List<String>> listen({required void Function(String text) onText}) {
+    _onText = onText;
+    return (_heard = Completer()).future;
+  }
+
+  @override
+  Future<void> finish() async => ends++;
+
+  @override
+  Future<void> stop() async => _end()?.complete(const []);
+}
+
 /// Has the picture that a test says.
 class FakePictureChooser implements PictureChooser {
   /// Null for someone who leaves without one.
@@ -914,6 +971,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeCodeReader? codeReader;
+
+  @override
+  FakeVoiceInput? voiceInput;
 
   @override
   FakePictureChooser? pictureChooser;

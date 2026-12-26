@@ -91,7 +91,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(question: Int, permissions: Array<out String>, answers: IntArray) {
         super.onRequestPermissionsResult(question, permissions, answers)
-        program.hand?.onAnswer(this, question)
+        program.onAnswer(this, question)
     }
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {

@@ -23,7 +23,7 @@ final class AppController: UIViewController {
     super.init(nibName: nil, bundle: nil)
     program.screenCare.page = self
     helpers = [
-      controls, Sound(messenger), CastSearch(messenger), smallWindow,
+      controls, Sound(messenger), CastSearch(messenger), VoiceInput(messenger), smallWindow,
       CodeReader(messenger, textures: program.engine.textureRegistry) { [weak self] in self?.view.window?.windowScene },
       PictureChooser(messenger) { [weak self] in self },
     ]

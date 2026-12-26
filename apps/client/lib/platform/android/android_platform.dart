@@ -15,6 +15,7 @@ import '../shared/host_code_reader.dart';
 import '../shared/host_links.dart';
 import '../shared/host_picture_chooser.dart';
 import '../shared/host_small_window.dart';
+import '../shared/host_voice_input.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/picture_memory.dart';
@@ -156,6 +157,9 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   late final CodeReader? codeReader = _hand != null && _facts.hasCamera ? HostCodeReader() : null;
+
+  @override
+  final VoiceInput voiceInput = HostVoiceInput();
 
   /// Not on the screen of a car either, see [otherApps].
   @override

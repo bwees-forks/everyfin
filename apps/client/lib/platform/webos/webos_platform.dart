@@ -196,6 +196,10 @@ class WebosPlatform implements ClientPlatform {
   @override
   CodeReader? get codeReader => null;
 
+  /// LG gives what is said to its own keyboard alone.
+  @override
+  VoiceInput? get voiceInput => null;
+
   @override
   PictureChooser? get pictureChooser => null;
 

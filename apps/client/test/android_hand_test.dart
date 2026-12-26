@@ -101,6 +101,7 @@ void main() {
     ('shared/host_small_window', 'SmallWindow'),
     ('shared/host_network', 'Network'),
     ('shared/host_code_reader', 'CodeReader'),
+    ('shared/host_voice_input', 'VoiceInput'),
     ('shared/host_picture_chooser', 'PictureChooser'),
     ('shared/host_links', 'Links'),
     ('android/android_start_page', 'StartPage'),

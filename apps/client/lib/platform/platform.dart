@@ -193,6 +193,59 @@ abstract interface class CodeReader {
   Future<void> close();
 }
 
+/// What becomes of what somebody says while it is turned into text.
+enum VoiceWay {
+  /// It does not leave this device.
+  stays,
+
+  /// It goes over the internet to whoever does it.
+  sent,
+
+  /// Another app of this device does it, and may send it on.
+  handedOn,
+}
+
+/// Who turns what somebody says into text.
+class Transcriber {
+  const Transcriber(this.way, {this.name = ''});
+
+  final VoiceWay way;
+
+  /// Empty where it is this device itself.
+  final String name;
+}
+
+class VoiceFailure implements Exception {
+  const VoiceFailure(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'Nothing was heard: $reason';
+}
+
+/// Has the device write down what somebody says. The microphone is on during [listen], and at no other time.
+abstract interface class VoiceInput {
+  /// Null when nobody here does it. Asks nobody for anything.
+  Future<Transcriber?> find();
+
+  /// Has the device ask whether the app may listen, where it still does.
+  Future<AccessAnswer> ask();
+
+  /// Where people can allow it later.
+  Future<void> openSettings();
+
+  /// Listens until somebody has said something, or nothing for a while. Then it returns all that this can have been, the
+  /// most likely first, and nothing when nobody knows. [onText] gets what is understood so far. Throws a [VoiceFailure].
+  Future<List<String>> listen({required void Function(String text) onText});
+
+  /// That was all somebody has to say.
+  Future<void> finish();
+
+  /// Nobody wants to know any more.
+  Future<void> stop();
+}
+
 class PictureFailure implements Exception {
   const PictureFailure(this.reason);
 
@@ -495,6 +548,9 @@ abstract interface class ClientPlatform {
   /// Null where people have no pictures of their own, or the app cannot ask for one. Read each time, because a phone in a car
   /// has no room for it.
   PictureChooser? get pictureChooser;
+
+  /// Null where the system lets no app listen, or has nobody who writes down what is said.
+  VoiceInput? get voiceInput;
 
   AppLinks get links;
 

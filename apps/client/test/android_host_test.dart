@@ -14,7 +14,7 @@ void main() {
   Iterable<String> findAll(String pattern, String text) => RegExp(pattern).allMatches(text).map((match) => match[1]!);
 
   test(
-    'asks for the network, what Alexa needs, its own new versions, music and titles out of sight, the start page and codes, and for nothing else',
+    'asks for the network, what Alexa needs, its own new versions, music and titles out of sight, the start page, codes and a voice, and for nothing else',
     () {
       expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), [
         'android.permission.INTERNET',
@@ -33,8 +33,9 @@ void main() {
         'com.android.providers.tv.permission.READ_EPG_DATA',
         'com.android.providers.tv.permission.WRITE_EPG_DATA',
         'android.permission.CAMERA',
+        'android.permission.RECORD_AUDIO',
       ]);
-      expect(findAll('(<uses-permission)', manifest), hasLength(16));
+      expect(findAll('(<uses-permission)', manifest), hasLength(17));
     },
   );
 
@@ -216,11 +217,12 @@ void main() {
     );
   });
 
-  test('needs neither a camera, a touchscreen nor Wi-Fi', () {
+  test('needs neither a camera, a microphone, a touchscreen nor Wi-Fi', () {
     expect(findAll('(<uses-feature[^>]*>)', manifest), everyElement(contains('android:required="false"')));
     expect(findAll('<uses-feature[^>]* android:name="([^"]+)"', manifest), [
       'android.hardware.camera',
       'android.hardware.camera.autofocus',
+      'android.hardware.microphone',
       'android.software.leanback',
       'android.hardware.touchscreen',
       'android.hardware.wifi',

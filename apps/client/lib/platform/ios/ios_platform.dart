@@ -20,6 +20,7 @@ import '../shared/host_network.dart';
 import '../shared/host_picture_chooser.dart';
 import '../shared/host_screen_care.dart';
 import '../shared/host_small_window.dart';
+import '../shared/host_voice_input.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
@@ -182,6 +183,9 @@ class IosPlatform implements ClientPlatform {
 
   @override
   late final CodeReader? codeReader = _facts.hasCamera ? HostCodeReader() : null;
+
+  @override
+  final VoiceInput voiceInput = HostVoiceInput();
 
   @override
   final PictureChooser pictureChooser = const HostPictureChooser(hidesApp: false);

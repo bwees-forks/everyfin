@@ -133,6 +133,10 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   CodeReader? get codeReader => null;
 
+  /// Linux has nobody for that, and Windows only for apps that are installed as a package.
+  @override
+  VoiceInput? get voiceInput => null;
+
   @override
   PictureChooser? get pictureChooser => null;
 

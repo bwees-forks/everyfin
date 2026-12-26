@@ -14,12 +14,14 @@ import '../components/kept_page.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/section_column.dart';
+import '../components/voice_panel.dart';
 import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'screen_corner.dart';
@@ -82,6 +84,10 @@ class _SearchViewState extends State<SearchView> {
 
   late final Session _session = SessionScope.of(context);
   late final bool _hasTextInput = ServicesScope.of(context).platform.hasTextInput;
+  late final VoiceInput? _voice = ServicesScope.of(context).platform.voiceInput;
+
+  /// Who writes down what somebody says. Without one there is no microphone.
+  Transcriber? _transcriber;
   late final List<void Function()> _stops;
   final _results = FocusNode();
   final _places = FocusNode();
@@ -132,6 +138,7 @@ class _SearchViewState extends State<SearchView> {
       _session.names.revision.listen((_) => _term.isEmpty || _results.hasFocus ? null : _onChanged(_term)),
     ];
     _session.names.want();
+    unawaited(_findTranscriber());
     _lookIn(widget.library ?? (_session.isWithoutServer.value ? _hereLibrary : null));
   }
 
@@ -151,6 +158,13 @@ class _SearchViewState extends State<SearchView> {
     _places.dispose();
     _text.dispose();
     super.dispose();
+  }
+
+  Future<void> _findTranscriber() async {
+    final transcriber = await _voice?.find();
+    if (transcriber != null && mounted) {
+      setState(() => _transcriber = transcriber);
+    }
   }
 
   void _noteHere() => setState(() => _hasHere = _session.here!.hasAny);
@@ -263,9 +277,32 @@ class _SearchViewState extends State<SearchView> {
     _typeNumber(digit, isDialled: true);
   }
 
+  /// Null where nobody can.
+  VoidCallback? get _listen => switch (_transcriber) {
+    final Transcriber transcriber => () => unawaited(_listenTo(transcriber)),
+    null => null,
+  };
+
+  /// What was heard may be written in another way than the title that is meant.
+  Future<void> _listenTo(Transcriber transcriber) async {
+    final place = FocusManager.instance.primaryFocus!;
+    if (Hands.areFingers(context)) {
+      // Else the keyboard comes back afterwards, over what was found.
+      widget.focusNode.unfocus();
+    }
+    final heard = await _session.player.whileQuiet(() => listenTo(context, _voice!, by: transcriber));
+    if (heard != null && mounted) {
+      _text.text = _search.understand(heard);
+      _onChanged(_term);
+      await _findNow(from: place);
+    }
+  }
+
   /// Enter does not wait for more letters. It leads to what they find once that is there. Until then, what was found for
   /// the letters before may still be on the screen.
-  Future<void> _findNow() async {
+  ///
+  /// Whoever has left the place [from] which they asked wants to go nowhere any more. Usually they typed.
+  Future<void> _findNow({FocusNode? from}) async {
     final term = _term;
     if ((_wait?.isActive ?? false) || term.trim() != _searched) {
       _wait?.cancel();
@@ -277,7 +314,7 @@ class _SearchViewState extends State<SearchView> {
       await _found.answer;
     }
     await WidgetsBinding.instance.endOfFrame;
-    if (mounted && term == _term && widget.focusNode.hasFocus) {
+    if (mounted && term == _term && (from ?? widget.focusNode).hasFocus) {
       _goToResults();
     }
   }
@@ -432,6 +469,7 @@ class _SearchViewState extends State<SearchView> {
     hint: t('search'),
     focusNode: widget.focusNode,
     isSearch: Hands.canTouch(context) || Room.of(context).isTight,
+    onListen: _listen,
     onChanged: _onChanged,
     onDone: () => unawaited(_findNow()),
   );
@@ -469,6 +507,7 @@ class _SearchViewState extends State<SearchView> {
     onTurn: () => _session.preferences.isSearchPadOn.value = !isPad,
     onStir: () => setState(() => _isDialling = false),
     onLeave: _goToResults,
+    onListen: _listen,
   );
 
   Widget _placeChoice() => ButtonRow(

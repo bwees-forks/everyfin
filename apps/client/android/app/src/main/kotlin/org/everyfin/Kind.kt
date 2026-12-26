@@ -41,6 +41,8 @@ fun findKind(app: Context): Kind {
     )
 }
 
+fun isFireTv(app: Context) = app.packageManager.hasSystemFeature("amazon.hardware.fire_tv")
+
 /** Of the shorter side of the whole screen, in points. What the app is told about itself is only its part of it. */
 @Suppress("DEPRECATION")
 fun findScreenWidth(app: Context): Int {

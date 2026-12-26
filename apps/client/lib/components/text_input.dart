@@ -121,6 +121,8 @@ class _AskingLineState extends State<AskingLine> {
 class TypedLine extends StatelessWidget {
   const TypedLine(this.text, {super.key, this.hint = ''});
 
+  static const height = 58.0;
+
   final String text;
 
   /// Stands there while there is no text.
@@ -131,7 +133,7 @@ class TypedLine extends StatelessWidget {
     // Our keyboard types from left to right.
     textDirection: TextDirection.ltr,
     child: Container(
-      height: 58,
+      height: height,
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 18),
       alignment: Alignment.centerLeft,

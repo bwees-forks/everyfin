@@ -27,6 +27,9 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <!-- For who looks for a title by voice. They are asked when they press the microphone, and nobody before. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <!-- Made for TVs, and nothing here keeps it off anything else. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
@@ -44,6 +47,10 @@
         <provider android:authorities="androidx.car.app.connection"/>
         <!-- Where the start page of a TV has its titles. -->
         <provider android:authorities="android.media.tv"/>
+        <!-- Whoever writes down what somebody says. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
     </queries>
     <!-- What is kept here signs people in, so it is copied to nowhere: neither to the cloud nor to the next device, which
          newer versions ask about separately. Back is told beforehand whether the app wants it, which Android 13 to 15 have to be
