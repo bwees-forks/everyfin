@@ -5,4 +5,4 @@ if ! command -v node >/dev/null; then
   echo "The pages of the site: there is no Node.js here."
   exit 77
 fi
-node --test "$(dirname "$0")"/{site,home_page}_test.mjs
+node --test "$(dirname "$0")"/{site,home_page,cast_page}_test.mjs

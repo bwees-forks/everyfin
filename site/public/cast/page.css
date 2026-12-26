@@ -1,0 +1,125 @@
+/* The look of the app on a TV, on the same canvas of 1280 x 720: 1rem is 10 of its units (screen.js sets it).
+   Written for browsers from Chrome 70 on. Only opacity and transform move, nothing is blurred. */
+/* One file for each weight: browsers like that of the first Chromecast set the letters of a variable font on top of each other. */
+@font-face { font-family: Figtree; src: url(fonts/figtree-400.woff2) format("woff2"); font-weight: 400; font-display: block }
+@font-face { font-family: Figtree; src: url(fonts/figtree-500.woff2) format("woff2"); font-weight: 500; font-display: block }
+@font-face { font-family: Figtree; src: url(fonts/figtree-600.woff2) format("woff2"); font-weight: 600; font-display: block }
+@font-face { font-family: Figtree; src: url(fonts/figtree-700.woff2) format("woff2"); font-weight: 700; font-display: block }
+:root { --accent: #ffa15f; --surface: #171c26; --text: #f1f4f9; --muted: #9ba6b8; --focus: #fff; --problem: #ff7a7e; --scrim: rgba(0,0,0,.85) }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); cursor: none }
+body { font: 400 1.8rem/1.4 Figtree, Roboto, "Noto Sans", sans-serif }
+svg { display: block; fill: currentColor }
+
+.display { font-size: 4.6rem; font-weight: 700; line-height: 1.1 }
+.title { font-size: 3rem; font-weight: 700; line-height: 1.25 }
+.heading { font-size: 2.1rem; font-weight: 600; line-height: 1.25 }
+.body { font-size: 1.8rem }
+.label { font-size: 1.7rem; font-weight: 600; line-height: 1.25 }
+.small { font-size: 1.5rem; font-weight: 500; line-height: 1.25; color: var(--muted) }
+.muted { color: var(--muted) }
+p:empty { display: none }
+
+#film, section, #words, #signs { position: absolute; top: 0; left: 0; width: 100%; height: 100% }
+#film { object-fit: contain; opacity: 0 }
+[data-on=film] #film { opacity: 1 }
+section { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s }
+[data-on=ready] #ready, [data-on=opening] #opening, [data-on=song] #music, [data-on=trouble] #trouble,
+[data-bar] #bar, [data-on=song] #bar, [data-offer] #offer { opacity: 1; visibility: visible; transition: opacity .3s }
+.small section, .small .wave { transition: none !important; animation: none !important }
+.mute body { display: none }
+
+/* Ready */
+#water { width: 100%; height: 100% }
+.wave { animation: swell 9s ease-in-out infinite alternate; will-change: transform }
+.wave.far { animation-duration: 13s; animation-direction: alternate-reverse }
+@keyframes swell { from { transform: translateX(-60px) } to { transform: translateX(60px) } }
+#hello { position: absolute; left: 5.6rem; top: 22rem; width: 62rem; transition: opacity 1.2s }
+#hello .name { height: 9.4rem; margin: 0 0 1.6rem -.2rem }
+#hello .body { margin-top: .6rem }
+#clock { position: absolute; top: 4rem; right: 5.6rem; opacity: 0 }
+[data-on=ready] #clock, [data-on=opening] #clock, [data-on=song] #clock { opacity: 1 }
+#tile { position: absolute; top: 3.2rem; left: 5.6rem; width: 3.8rem; opacity: 0; transition: opacity .3s }
+[data-on=opening] #tile, [data-on=trouble] #tile, [data-paused][data-bar] #tile { opacity: 1 }
+
+/* On its way */
+.back { position: absolute; top: 0; right: 0; width: 100%; height: 100%; background: center/cover no-repeat; opacity: 0; transition: opacity .5s }
+.back.there { opacity: 1 }
+#opening::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to top, #000 4%, rgba(0,0,0,.6) 45%, rgba(0,0,0,.2)), linear-gradient(to right, rgba(0,0,0,.75), rgba(0,0,0,0) 65%) }
+.foot { position: absolute; z-index: 1; left: 5.6rem; right: 5.6rem; bottom: 5.6rem }
+#openingLogo { display: none; max-width: 46rem; max-height: 17rem; margin: 0 0 1.8rem -.4rem }
+#openingLogo.there { display: block }
+#openingFacts { margin-top: .8rem }
+.wait { display: flex; align-items: center; margin-top: 2.6rem; height: 3rem }
+.spinner { width: 3rem; margin-right: 1.4rem; stroke: var(--accent); fill: none; animation: turn .9s linear infinite }
+@keyframes turn { to { transform: rotate(360deg) } }
+
+/* What plays, and where in it */
+#bar { top: auto; bottom: 0; height: auto; padding: 9rem 5.6rem 3.4rem; background: linear-gradient(rgba(0,0,0,0), var(--scrim) 55%) }
+.head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: .8rem }
+.who { min-width: 0; flex: 1; margin-right: 2.4rem }
+.who p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#barClock { white-space: pre }
+#barFacts, #openingFacts { white-space: pre }
+.line { display: flex; align-items: center; height: 2.6rem }
+#barSign { width: 2.4rem; margin-right: 1.4rem }
+#barFrom { min-width: 7.4rem }
+#barTo { min-width: 8.2rem; text-align: right }
+#track { position: relative; flex: 1; height: .6rem; border-radius: .3rem; background: rgba(255,255,255,.2); margin: 0 1rem }
+#track i { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 50%; transform: scaleX(0); background: rgba(255,255,255,.3) }
+#track #done { background: var(--accent) }
+#knob { position: absolute; top: -.6rem; left: 0; width: 1.8rem; height: 1.8rem; margin-left: -.9rem; border-radius: 50%; background: var(--focus); opacity: 0 }
+#barFacts { margin: 1.4rem 0 0 3.8rem; min-height: 1.9rem }
+[data-aim] #knob { opacity: 1 }
+#aim { position: absolute; left: 0; bottom: 2.4rem; width: 28.8rem; margin-left: -14.4rem; text-align: center; opacity: 0 }
+[data-aim] #aim { opacity: 1 }
+[data-aim] .who, [data-aim] #barClock, [data-aim] #words, [data-aim] #signs { opacity: 0 }
+#aimPicture { border: .2rem solid var(--focus); background: var(--surface) no-repeat }
+#aimTime { display: block; margin-top: .8rem; text-shadow: 0 .2rem .4rem #000 }
+[data-blind] #aimPicture { display: none }
+
+/* What could follow */
+#offer { top: auto; left: auto; right: 5.6rem; bottom: 5.6rem; width: auto; height: auto; display: flex; align-items: center; padding: 1.4rem 2.4rem 1.4rem 1.4rem; border-radius: 1rem; background: var(--surface) }
+[data-bar] #offer { bottom: 18.4rem }
+#offerPicture { width: 17.6rem; height: 9.9rem; object-fit: cover; border-radius: .5rem; margin-right: 1.6rem }
+#offerSign { display: none; width: 2.8rem; margin: .4rem 1.4rem .4rem .8rem }
+#offer.skip #offerPicture { display: none } #offer.skip #offerSign { display: block }
+#offerTitle { margin-top: .3rem; max-width: 26rem }
+#offer.skip div { display: flex; flex-direction: column-reverse }
+
+/* Music */
+#music .glow { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: center/cover no-repeat; opacity: .34 }
+#cover { position: absolute; left: 5.6rem; top: 7rem; width: 35rem; height: 35rem; object-fit: cover; border-radius: 1rem }
+#song { position: absolute; left: 5.6rem; top: 44.2rem; width: 39rem }
+#song p { margin-bottom: .4rem }
+#lyrics { position: absolute; left: 49.6rem; right: 5.6rem; top: 9.6rem; height: 44rem; overflow: hidden }
+#verses { transition: transform .5s ease-out; will-change: transform }
+.small #verses { transition: none }
+#verses p { padding: .9rem 0; font-size: 2.8rem; font-weight: 700; line-height: 1.25; color: var(--muted); opacity: .75 }
+#verses p.now { color: var(--text); opacity: 1 }
+#verses p.sung { opacity: .38 }
+[data-on=song] #bar { background: none; padding-bottom: 4.4rem }
+[data-on=song] .who { display: none }
+[data-on=song] #barClock { visibility: hidden }
+
+/* Subtitles */
+#words, #signs { z-index: 1 }
+#words { top: auto; height: auto; bottom: 5rem; text-align: center; padding: 0 12rem; font-size: 3.2rem; font-weight: 600; line-height: 1.3; white-space: pre-line; text-shadow: 0 .2rem .4rem #000, 0 0 1rem #000; transition: transform .2s }
+#words.top { top: 5rem; bottom: auto }
+[data-bar] #words { transform: translateY(-12rem) }
+[data-bar] #words.top { transform: none }
+#signs span { position: absolute; white-space: pre; font-weight: 600 }
+
+/* Standing still: after some seconds only a small sign is left, and it wanders */
+#still { position: absolute; left: 5.6rem; bottom: 4.4rem; width: 3.2rem; opacity: 0; transition: opacity .3s, transform 1s; filter: none }
+[data-paused] #still { opacity: .8 } [data-bar] #still { opacity: 0 }
+[data-dim] #film { opacity: .25; transition: opacity 2s }
+
+/* What went wrong */
+#trouble { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: #000 }
+#trouble svg { width: 4.8rem; color: var(--muted); margin-bottom: 1.8rem }
+#trouble p { max-width: 86rem } #trouble .body { margin-top: .8rem }
+
+/* A smart display draws its own controls over a film, so ours stay away */
+.touch #bar, .touch #offer { display: none !important }
+.touch #music, .touch #ready { height: 88% }

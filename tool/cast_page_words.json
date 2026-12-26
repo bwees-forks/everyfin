@@ -1,0 +1,61 @@
+{
+  "app": {
+    "hello": {"type": "hello"},
+    "play": {
+      "type": "play",
+      "run": "5f2c",
+      "server": {"address": "https://films.example.org/jellyfin", "user": "5a1e", "token": "a-token-for-this-device"},
+      "device": {"name": "Living room TV", "id": "5a1e-cast", "version": "1.2.3"},
+      "items": ["a1", "b2", "c3"],
+      "index": 1,
+      "at": 62.5,
+      "tracks": {"source": "b2", "audio": 2, "subtitle": -1},
+      "limit": 100000000,
+      "wishes": {
+        "skip": {"Intro": "ask", "Outro": "ask", "Recap": "skip", "Commercial": "skip", "Preview": "none"},
+        "is24Hour": true,
+        "language": "en-GB"
+      }
+    },
+    "add": {"type": "add", "items": ["d4"], "isNext": true},
+    "go": {"type": "go", "index": 2},
+    "resume": {"type": "resume"},
+    "pause": {"type": "pause"},
+    "stop": {"type": "stop"},
+    "seek": {"type": "seek", "at": 120.0},
+    "aim": {"type": "aim", "at": 90.5},
+    "skip": {"type": "skip"},
+    "tracks": {"type": "tracks", "audio": 1, "subtitle": 3}
+  },
+  "page": {
+    "type": "state",
+    "version": 1,
+    "run": "5f2c",
+    "phase": "playing",
+    "index": 1,
+    "trouble": null,
+    "offer": "Intro",
+    "isTold": true,
+    "item": "b2",
+    "source": "b2",
+    "audio": 2,
+    "subtitle": -1,
+    "end": 1800.5,
+    "at": 62.5,
+    "items": ["a1", "b2", "c3"],
+    "streams": [
+      {
+        "Index": 1,
+        "Type": "Audio",
+        "Codec": "aac",
+        "Language": "eng",
+        "DisplayTitle": "English - AAC - Stereo",
+        "IsDefault": true,
+        "IsForced": false,
+        "IsExternal": false,
+        "IsTextSubtitleStream": false,
+        "Channels": 2
+      }
+    ]
+  }
+}

@@ -1121,6 +1121,34 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 `tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. The films play with `Casts` and `CastLink`, as in the app. It went over a real television on 24 and 25 December 2026. What the second time found is repaired, and that has only been seen by pretended devices. `tool/device/pretend_try.dart` is one before a real server, to go through a walk without a television.
 
+### Our own page for Chromecasts
+
+`site/public/cast` is a page of plain files, without a framework and with nothing to build. A Chromecast of the first three generations has Chromium 70, 512 MB and draws at 720p, so nothing in it is newer than that and nothing moves but opacity and place. Google's player (CAF) plays, and the page draws everything that is seen. It is written against what that player really does: its own script runs in a browser on a PC when something plays the device for it (`tool/cast_page/device.mjs`), and `tool/test_cast_page.sh --google` does that. `tool/cast_page/google.js` stands in for the script where nothing may be fetched from Google and where a browser lacks H.264. It does the same awkward things.
+
+- **Who does what:** `main.js` has all that the page knows and decides, `player.js` is the only file that knows Google's player, `server.js` the only one with the token, `screen.js` draws what it is told. `title.js`, `abilities.js`, `subtitles.js` and `offers.js` are rules without a page, and tried without one (`tool/cast_page_test.mjs`).
+- **What the device plays is asked of the device** (`canDisplayType`), and becomes the list that Jellyfin wants. When something does not play, it is asked for once more without what failed: not as a file, then without HDR, then all made anew. After that the page says so.
+- **HDR has to be taken by the page.** The server always offers a second picture without it for older players. The browser of a TV often says that it has no such screen, and then Google's player takes that one. So the page removes it from the list, and with it the word about the contrast, or the player would find nothing that it may take.
+- **Films in pieces, even where the file would play:** only those can wait beside the one that plays. 45 seconds before the end the server hears of the next title, and 30 seconds before it Google's player begins to fetch. An MP4 or a song follows without that.
+- **An error of the title that waits ends nothing.** Google's player goes on to it all the same, so the page puts only the next one in line, and that late.
+- **The token goes into the headers of the player** (`manifestRequestHandler`, `segmentRequestHandler`). The server writes it into the addresses that it gives out, also into those inside of lists, so it is taken out of everything that the player gets. The list of small pictures goes too, because the player fetches that at once.
+- **Google's player tells the whole network where a film comes from**, in three places of one message. The page takes the address out of copies, as the player goes on with the same objects.
+- **A film that somebody else sends has stopped ours before the page can say no.** So the page begins ours again where it was.
+- **An empty style element has to be allowed by its hash.** Google's player makes one and fills it later, and dies without it. Nothing else inline is let in.
+
+#### What the app and the page say to each other
+
+On `urn:x-cast:org.everyfin.cast`, as JSON, version 1. `tool/cast_page_words.json` has one example of each, and both sides are tried with it.
+
+| From the app | |
+|---|---|
+| `hello` | Asks how it is. Anybody may. |
+| `play` | Everything that the page needs: the server with a sign-in of its own, what the server is to call the device, the titles with the place in them, the tracks, the limit in bits per second, and the wishes for intros, the clock and the language. `run` names it. |
+| `add`, `go` | Puts titles in line, or goes to one. |
+| `resume`, `pause`, `stop`, `seek`, `skip`, `tracks` | As they say. |
+| `aim` | Where a finger is on the line, or `null` when it has let go without a jump. |
+
+The page answers with one word only, `state`, to everybody: when something changes, and every five seconds while it plays. It has the `phase` (`ready`, `opening`, `playing`, `paused`, `waiting`, `trouble`), which `trouble` that is, what is on with its tracks and place, what can be passed over (`offer`), and whether the server knows of everything that is over (`isTold`). With `run` an app knows its own again. The queue and the tracks come along when they are new or somebody asks. A field that one side does not know is passed over.
+
 ## Server support
 
 Facts about Jellyfin 12.4 that the client depends on, each covered by a test:

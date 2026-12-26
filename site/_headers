@@ -14,3 +14,15 @@
 
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The page for Chromecasts. Google's script and its player come from two folders of Google's, and speak with the device at
+# localhost:8008. A server may be anywhere, so everything else that can be fetched is only data: pictures come that way too.
+# Only the player opens an address by itself, for films and songs that need nothing done to them.
+/cast/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.gstatic.com/cast/sdk/libs/ https://ajax.googleapis.com/ajax/libs/shaka-player/; connect-src http: https: ws://localhost:8008; media-src blob: http: https:; img-src blob:; font-src 'self'; style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), display-capture=(), usb=(), serial=(), hid=(), midi=(), payment=()
+  X-Robots-Tag: noindex
+
+/cast/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
