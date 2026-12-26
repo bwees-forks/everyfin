@@ -54,6 +54,10 @@ let hasMoved = false;
 let reached = 0;
 /** Where it is to go on, while nothing is on. */
 let goal = 0;
+/** How what is on was asked for. */
+let wanted = {};
+/** What was asked of a film that was still on its way. */
+let later = {};
 /** Whether the device has said that it is there. Nobody can be told anything before. */
 let isUp = false;
 let isPreparing = false;
@@ -64,7 +68,7 @@ let isSettled = true;
 const now = () => Date.now();
 const whereItIs = () => {
   if (jump && now() < jump.until) return jump.to;
-  return hasMoved ? player.place || reached : title.from;
+  return (hasMoved && player.place) || reached;
 };
 
 // ----- What the phones hear -----
@@ -133,13 +137,15 @@ function onRefused(problem) {
 const device = { can: (...kind) => context.canDisplayType(...kind) };
 
 /** What is tried again after some trouble [isQuiet] until it comes to something, so that nothing goes back and forth. */
-async function open(at, { from = 0, tracks, like, without, isQuiet } = {}) {
+async function open(at, { from = 0, tracks, like, without, isQuiet, isPaused = false } = {}) {
   const mine = ++turn;
   clearTimeout(retry);
   close();
   player.stop();
   index = at;
   goal = from;
+  wanted = { tracks, like, without };
+  later = { isPaused };
   const show = () => {
     phase = 'opening';
     trouble = null;
@@ -155,7 +161,7 @@ async function open(at, { from = 0, tracks, like, without, isQuiet } = {}) {
     begin(opened);
     player.load(opened, { at: from, sign: server.sign });
   } catch (problem) {
-    if (mine === turn) onTrouble(problem, () => open(at, Object.assign({}, wish, { isQuiet: true })));
+    if (mine === turn) onTrouble(problem, () => open(at, Object.assign({}, wish, { from: goal, isPaused: later.isPaused, isQuiet: true })));
   }
 }
 
@@ -163,12 +169,23 @@ async function open(at, { from = 0, tracks, like, without, isQuiet } = {}) {
 function begin(opened) {
   title = opened;
   hasMoved = false;
-  reached = title.from;
+  reached = later.at === undefined ? title.from : later.at;
   offers = watchOffers(title.segments, { actions: wishes.skip || {}, isEpisode: title.isEpisode });
   offer = {};
   screen.begin(title, { server });
   tell();
   if (opened.lateWords) opened.lateWords.then((words) => takeWords(opened, words));
+}
+
+/** Whether it is to stand once it is there again. */
+const isStill = () => (phase === 'opening' ? later.isPaused : phase === 'paused');
+
+/** Once a film is there, it does what was asked of it before. */
+function catchUp() {
+  const { at, isPaused } = later;
+  later = {};
+  if (at !== undefined) seek(at);
+  if (isPaused) player.pause();
 }
 
 /** The film is on already by then. What cannot be drawn here needs another one from the server. */
@@ -204,9 +221,12 @@ function dropNext() {
   screen.announce(null);
 }
 
+/** What the next one is to sound like, also when this one was never there. */
+const likeThis = () => (title ? rememberTracks(title) : wanted.like);
+
 /** To the next title. The last one [isOver] when it has come to its end, and the player does not know by then where that was. */
 function goOn({ isOver = false } = {}) {
-  const like = title && rememberTracks(title);
+  const like = likeThis();
   const opened = next;
   next = null;
   close(isOver ? title.end : undefined);
@@ -214,6 +234,8 @@ function goOn({ isOver = false } = {}) {
   if (!opened) return open(index + 1, { like });
   turn += 1;
   index += 1;
+  wanted = { like };
+  later = {};
   phase = 'opening';
   screen.open({ from: 0 });
   begin(opened);
@@ -266,7 +288,8 @@ async function onFailed() {
   const failed = title;
   const from = jump ? jump.to : reached;
   const tracks = { source: failed.source.Id, audio: failed.audio, subtitle: failed.subtitle };
-  const again = (without, isQuiet) => open(index, { from, tracks, without, isQuiet });
+  const isPaused = isStill();
+  const again = (without, isQuiet) => open(index, { from, tracks, without, isQuiet, isPaused });
   try {
     await server.ask(`/Users/Me`);
   } catch (problem) {
@@ -297,6 +320,7 @@ function hear(what, { key, isFollowed, by }) {
       stillSince = 0;
       screen.play();
       report();
+      catchUp();
       break;
     case 'stands':
       phase = 'paused';
@@ -332,7 +356,12 @@ function hear(what, { key, isFollowed, by }) {
 // ----- What the phones say -----
 
 function seek(to) {
-  if (!title || !Number.isFinite(to)) return;
+  if (!Number.isFinite(to)) return;
+  if (phase === 'opening') {
+    later.at = goal = reached = Math.max(0, to);
+    return;
+  }
+  if (!title) return;
   const place = Math.max(0, Math.min(to, title.end || to));
   offers.jump(whereItIs(), place);
   jump = { to: place, until: now() + JUMPS };
@@ -369,10 +398,12 @@ const answers = {
     if (phase === 'ready') open(index + 1);
   },
   resume() {
-    title && player.play();
+    if (phase === 'opening') later.isPaused = false;
+    else if (title) player.play();
   },
   pause() {
-    title && player.pause();
+    if (phase === 'opening') later.isPaused = true;
+    else if (title) player.pause();
   },
   stop() {
     finish();
@@ -393,17 +424,13 @@ const answers = {
   go({ index: to }) {
     if (!server || !(to >= 0 && to < queue.length)) return;
     if (to === index + 1) goOn();
-    else open(to, { like: title && rememberTracks(title) });
+    else open(to, { like: likeThis() });
   },
   tracks({ audio, subtitle }) {
-    if (!title) return;
-    const { source } = title;
-    const pick = (chosen, last) => (chosen === undefined ? last : chosen);
-    open(index, {
-      from: whereItIs(),
-      tracks: { source: source.Id, audio: pick(audio, title.audio), subtitle: pick(subtitle, title.subtitle) },
-      without: title.without,
-    });
+    if (!title && phase !== 'opening') return;
+    const last = title ? { tracks: { source: title.source.Id, audio: title.audio, subtitle: title.subtitle }, without: title.without } : wanted;
+    const tracks = Object.assign({}, last.tracks, audio === undefined ? {} : { audio }, subtitle === undefined ? {} : { subtitle });
+    open(index, Object.assign({}, last, { from: title ? whereItIs() : goal, tracks, isPaused: isStill() }));
   },
 };
 

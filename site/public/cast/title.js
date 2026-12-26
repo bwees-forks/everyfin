@@ -60,13 +60,13 @@ function findPreviews({ Trickplay }, sourceId) {
 }
 
 /**
- * [tracks] has what somebody has chosen, else those that are [like] the ones before are taken. [without] is what failed
+ * [tracks] has what somebody has chosen. Those that are [like] the ones before are taken for the rest. [without] is what failed
  * with this title already, see `describe`.
  */
 export async function openTitle(server, id, { from = 0, tracks = {}, like, without = [], limit, device }) {
   const item = await server.ask(`/Items/${id}?userId=${server.user}`);
   const isSong = item.MediaType === 'Audio';
-  const chosen = like ? carry(like, item) : tracks;
+  const chosen = Object.assign(like ? carry(like, item) : {}, tracks);
   const [own = {}] = item.MediaSources || [];
 
   const choose = async (areWordsDrawn) => {

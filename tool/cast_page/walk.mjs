@@ -83,7 +83,7 @@ for (const file of CAST_SERVERS.split(':')) {
         ctx.play([film], { at: 20 });
         await ctx.state(({ phase }) => phase === 'playing');
         const { MediaStreams } = film.MediaSources[0];
-        const [, other] = MediaStreams.filter(({ Type }) => Type === 'Audio');
+        const [first, other] = MediaStreams.filter(({ Type }) => Type === 'Audio');
         const words = MediaStreams.find(({ Type }) => Type === 'Subtitle');
         ctx.device.say({ type: 'tracks', audio: other.Index, subtitle: words.Index });
         const chosen = await ctx.state(({ phase, audio, subtitle }) => phase === 'playing' && audio === other.Index && subtitle === words.Index);
@@ -95,6 +95,18 @@ for (const file of CAST_SERVERS.split(':')) {
         ctx.device.say({ type: 'tracks', subtitle: -1 });
         await ctx.state(({ phase, subtitle }) => phase === 'playing' && subtitle === -1);
         assert.equal(await ctx.text('words'), '');
+
+        // What is asked while it opens is done once it is there.
+        ctx.device.say({ type: 'tracks', subtitle: words.Index });
+        ctx.device.say({ type: 'tracks', audio: first.Index });
+        ctx.device.say({ type: 'seek', at: 90 });
+        ctx.device.say({ type: 'pause' });
+        const { audio, subtitle } = await ctx.state(({ phase, at }) => phase === 'paused' && Math.abs(at - 90) < 3);
+        assert.deepEqual({ audio, subtitle }, { audio: first.Index, subtitle: words.Index });
+        ctx.device.say({ type: 'tracks', audio: other.Index });
+        await ctx.state(({ phase, audio: now }) => phase === 'paused' && now === other.Index);
+        ctx.device.say({ type: 'resume' });
+        await ctx.moves(90, 100);
       });
 
       test('goes on with the next one, which was ready before', async () => {
@@ -287,7 +299,8 @@ for (const file of CAST_SERVERS.split(':')) {
         assert.equal(told().items.length, 1);
         ctx.device.press('LOAD', { media: other });
         await ctx.state(({ phase }) => phase === 'opening');
-        await ctx.state(({ index, phase }) => index === 1 && phase === 'playing');
+        await ctx.state(({ index, phase }) => index === 1 && phase === 'paused');
+        ctx.device.press('PLAY');
         await ctx.moves(0);
         assert.equal(ctx.door.asked.some(({ url }) => /other/.test(url)), false);
         ctx.device.press('STOP');
