@@ -34,7 +34,8 @@ class Artwork {
       imageType: type,
       imageIndex: index,
       tag: tag,
-      fillWidth: width,
+      // The server has no note of how large these are, and with `fillWidth` it then sends all of a picture in 4K.
+      maxWidth: width,
       quality: 90,
       blur: blur,
     ),
