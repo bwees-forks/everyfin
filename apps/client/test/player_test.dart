@@ -255,13 +255,19 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('have the server get the subtitles ready as soon as somebody looks for them', (tester) async {
-      final ctx = await play(tester, answers: {'GET /Sessions': const <Object>[]});
-      expect(ctx.server.to('/Sessions'), isEmpty);
+    testWidgets('leave the subtitles with the server until somebody turns them on', (tester) async {
+      final ctx = await play(tester);
+      List<String> listAsked() => [
+        for (final ApiRequest(:method, :uri) in ctx.server.requests)
+          if (method == 'GET') uri.path,
+      ];
+      final asked = listAsked();
 
       await open(ctx, 1);
+      expect(listAsked(), asked);
 
-      expect(ctx.server.to('/Sessions'), hasLength(1));
+      await ctx.press([down, select]);
+      expect(listAsked().skip(asked.length), ['/Videos/e1/e1/Subtitles/3/0/Stream.js']);
       await ctx.finish();
     });
 

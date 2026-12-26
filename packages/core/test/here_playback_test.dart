@@ -379,57 +379,23 @@ void main() {
     });
   });
 
-  test('nobody asks the server beforehand for the subtitles of a film that is here', () async {
-    for (final (id, isAsked) in [('film', false), ('other', true)]) {
-      final [version] = home.items[id]!['MediaSources']! as List<Map<String, Object?>>;
-      version['MediaStreams'] = [
-        ...version['MediaStreams']! as List<Object?>,
-        {'Type': 'Subtitle', 'Codec': 'subrip', 'Index': 2, 'IsTextSubtitleStream': true},
-      ];
-      if (!isAsked) {
-        await ctx.take(id);
-      }
-      await sut.play(id);
-      home.requests.clear();
-
-      await ctx.run(sut.player.playback.expectSubtitles);
-
-      expect(sut.player.playback.state.value.subtitleStreams, hasLength(1));
-      expect(home.requests, isAsked ? contains('GET /Sessions') : isEmpty);
-    }
-  });
-
-  group('the subtitles in another version than the one that is here', () {
-    setUp(() {
-      (home.items['film']!['MediaSources']! as List<Object?>).add({
-        'Id': 'larger',
-        'Container': 'mkv',
-        'Size': 9000,
-        'MediaStreams': [
-          {'Type': 'Video', 'Codec': 'h264', 'Index': 0},
-          {'Type': 'Subtitle', 'Codec': 'subrip', 'Index': 1, 'IsTextSubtitleStream': true},
-        ],
-      });
+  test('subtitles in another version than the one that is here come out of the file as it plays', () async {
+    (home.items['film']!['MediaSources']! as List<Object?>).add({
+      'Id': 'larger',
+      'Container': 'mkv',
+      'Size': 9000,
+      'MediaStreams': [
+        {'Type': 'Video', 'Codec': 'h264', 'Index': 0},
+        {'Type': 'Subtitle', 'Codec': 'subrip', 'Index': 1, 'IsTextSubtitleStream': true},
+      ],
     });
+    sut.device.inside = [(kind: SubtitleKind.text, language: null)];
+    await sut.play('film', tracks: const TrackChoice(sourceId: 'larger'));
 
-    test('come out of the file as it plays', () async {
-      sut.device.inside = [(kind: SubtitleKind.text, language: null)];
-      await sut.play('film', tracks: const TrackChoice(sourceId: 'larger'));
+    await ctx.run(() => sut.player.playback.selectSubtitle(1));
 
-      await ctx.run(() => sut.player.playback.selectSubtitle(1));
-
-      expect(sut.device.current.inner.keys, [0]);
-      expect(home.requests.where((request) => request.contains('/Subtitles/')), isEmpty);
-    });
-
-    test('are asked for beforehand where the player keeps them to itself', () async {
-      await sut.play('film', tracks: const TrackChoice(sourceId: 'larger'));
-      home.requests.clear();
-
-      await ctx.run(sut.player.playback.expectSubtitles);
-
-      expect(home.requests, contains('GET /Sessions'));
-    });
+    expect(sut.device.current.inner.keys, [0]);
+    expect(home.requests.where((request) => request.contains('/Subtitles/')), isEmpty);
   });
 
   group('subtitles that only the server can draw', () {

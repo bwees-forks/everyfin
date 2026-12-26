@@ -29,6 +29,9 @@ enum SubtitleKind {
   };
 }
 
+/// Whether the server has to get these out of the video before it hands them out.
+bool isInnerSubtitle(MediaStream stream) => !(stream.isExternal ?? false) && SubtitleKind.of(stream) != null;
+
 /// Subtitles that a player finds in the file it plays. The [kind] is null for those that it cannot hand out.
 typedef InnerTrack = ({SubtitleKind? kind, String? language});
 

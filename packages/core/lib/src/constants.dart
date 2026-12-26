@@ -414,10 +414,6 @@ const subtitlePatience = Duration(seconds: 2);
 /// How long a player that stands still to read subtitles waits for those of the server, which can have them already.
 const subtitleHeadStart = Duration(seconds: 1);
 
-/// How long a video has to run without a hitch before the server is asked for its subtitles as well. Just after its start
-/// all that the server and the line can give goes into the picture.
-const subtitleRestraint = Duration(seconds: 15);
-
 /// How often to ask for subtitles that the server is still digging up. Each try takes 20 to 30 seconds, and the server
 /// reads the whole file for them, which for the largest films takes a quarter of an hour.
 const subtitleTries = 60;
