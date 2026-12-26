@@ -46,10 +46,6 @@ void main() {
     } else {
       await ctx.openPlace('Search');
     }
-    if (phone != null) {
-      await ctx.fingers.tap(tester.getCenter(find.byType(DeskField)));
-      await ctx.settle();
-    }
     return ctx;
   }
 

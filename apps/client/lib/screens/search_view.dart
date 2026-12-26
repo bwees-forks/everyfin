@@ -292,7 +292,8 @@ class _SearchViewState extends State<SearchView> {
   /// What was heard may be written in another way than the title that is meant.
   Future<void> _listenTo(Transcriber transcriber) async {
     final place = FocusManager.instance.primaryFocus!;
-    if (Hands.areFingers(context)) {
+    // A quick tap is over before the page is built for fingers.
+    if (Hands.of(context)?.hasFinger ?? false) {
       // Else the keyboard comes back afterwards, over what was found.
       widget.focusNode.unfocus();
     }
