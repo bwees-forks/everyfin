@@ -1054,10 +1054,11 @@ class Playback {
   /// Where [_goFurtherBack] sent the player last, unless someone wants to be elsewhere by now.
   Duration? get _furtherBack => _backTo != null && _seekTarget == null ? _jump?.to : null;
 
-  /// Where to send a player that has to show [target]. A stream comes in pieces, and players begin with the next piece
+  /// Where to send a player that has to show [target]. A stream comes in pieces, and most players begin with the next piece
   /// instead of the one that [target] is in. Sound can begin anywhere.
   Future<Duration> _findStart(Duration target) async {
-    if (target == Duration.zero || _isSoundAlone || state.value.source?.videoStream == null) {
+    final isSimple = _planner.landsExactly || _isSoundAlone || state.value.source?.videoStream == null;
+    if (target == Duration.zero || isSimple) {
       return target;
     }
 

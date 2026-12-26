@@ -46,7 +46,7 @@ class TvosPlatform implements ClientPlatform {
     final device = TvosDevice(logger);
     final (facts, abilities, store) = await (
       device.describe(),
-      AppleAbilities.ask(logger),
+      AppleAbilities.ask(logger, landsExactly: true),
       KeptStore.open(logger),
     ).wait;
     if (facts.isSimulated) {

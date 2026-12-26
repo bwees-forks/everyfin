@@ -121,6 +121,7 @@ class PlaybackCapabilities {
     this.opensPieceLists = false,
     this.hasQualities = false,
     this.beginsAnywhere = true,
+    this.landsExactly = false,
     this.stopsForSubtitles = false,
     this.piecesAhead,
     this.room,
@@ -180,6 +181,10 @@ class PlaybackCapabilities {
   /// Whether the player begins where it is told to in a video that comes in pieces. If not, it loads the first piece before
   /// it goes there.
   final bool beginsAnywhere;
+
+  /// Whether a jump in a video that comes in pieces ends at the very place. If not, the player may begin with the piece
+  /// after it, so it is sent to the start of the one before.
+  final bool landsExactly;
 
   /// Whether the picture stands still for a moment as the player begins to hand out subtitles of its file.
   final bool stopsForSubtitles;

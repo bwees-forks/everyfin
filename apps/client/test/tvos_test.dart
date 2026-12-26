@@ -178,6 +178,12 @@ void main() {
       ], everyElement(isNull));
     });
 
+    test('has a film begin at the very place where somebody left it', () async {
+      final sut = await load();
+
+      expect(sut.capabilities.landsExactly, isTrue);
+    });
+
     test('keeps the screen on while something plays', () async {
       final sut = await load();
 

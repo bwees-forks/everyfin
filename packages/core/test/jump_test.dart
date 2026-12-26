@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
-import 'playback_test.dart' show FakeSession, TestContext;
+import 'playback_test.dart' show FakeSession, TestContext, testCapabilities;
 
 const _minute = Duration(minutes: 1);
 const _moment = Duration(milliseconds: 500);
@@ -658,15 +658,19 @@ void main() {
   });
 
   group('a jump back in a video that comes in pieces of six seconds', () {
-    (TestContext, FakeRelay) newContext() {
+    (TestContext, FakeRelay) newContext({PlaybackCapabilities capabilities = testCapabilities}) {
       final relay = FakeRelay()
         ..seconds = List.filled(200, 6)
         ..isComplete = true;
-      return (TestContext(isDirect: false, relay: relay), relay);
+      return (TestContext(isDirect: false, relay: relay, capabilities: capabilities), relay);
     }
 
-    Future<(TestContext, FakeRelay)> play({Duration from = Duration.zero, bool isDown = false}) async {
-      final (ctx, relay) = newContext();
+    Future<(TestContext, FakeRelay)> play({
+      Duration from = Duration.zero,
+      bool isDown = false,
+      PlaybackCapabilities capabilities = testCapabilities,
+    }) async {
+      final (ctx, relay) = newContext(capabilities: capabilities);
       relay.isDown = isDown;
       await ctx.sut.start(ctx.item, from: from);
       await ctx.settle();
@@ -779,6 +783,26 @@ void main() {
 
       expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 96']);
       expect(ctx.sut.position.value, const Duration(seconds: 96));
+    });
+
+    test('ends at the very place where the player finds that, and so does what goes on from there', () async {
+      const exact = PlaybackCapabilities(
+        containers: ['mkv'],
+        video: [VideoSupport(codec: 'h264', maxLevel: 51)],
+        audioCodecs: ['aac'],
+        segmentFormat: SegmentFormat.fmp4,
+        segmentVideoCodecs: ['h264'],
+        segmentAudioCodecs: ['aac'],
+        landsExactly: true,
+      );
+      final (ctx, relay) = await play(from: const Duration(seconds: 100), capabilities: exact);
+      expect(ctx.sut.position.value, const Duration(seconds: 100));
+
+      await ctx.sut.seekTo(const Duration(seconds: 50));
+
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 100', 'seek 50']);
+      expect(ctx.sut.position.value, const Duration(seconds: 50));
+      expect(relay.reads, isEmpty);
     });
   });
 

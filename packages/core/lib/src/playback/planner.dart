@@ -167,6 +167,8 @@ class PlaybackPlanner {
 
   bool get beginsAnywhere => _capabilities.beginsAnywhere;
 
+  bool get landsExactly => _capabilities.landsExactly;
+
   bool get stopsForSubtitles => _capabilities.stopsForSubtitles;
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;

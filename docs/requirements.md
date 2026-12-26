@@ -1034,7 +1034,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Comes later over something that is read, however short a time was chosen: ten minutes after the last key in a book, a comic, a page of long text or the page with the number for signing in, five in lyrics. Not never, because people leave a book lying open.
 - Any key ends it and does nothing else. The keys for playing and pausing also do their work when something is playing.
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
-- Does not keep the screensaver of the device itself away. Only a running video does, and on Android TV music and a running slideshow as well (ATV-4).
+- Does not keep the screensaver of the device itself away. Only a running video does, and on Android TV and an Apple TV music and a running slideshow as well (ATV-4).
 - On a computer it only comes in full screen (DSK-9).
 
 **Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Dim it to 30 % and look at a picture and at music in the dark. Choose the black screen and start music: nothing shows, and the first key only brings the page back. Leave it on until the device's own takes over.
@@ -1407,10 +1407,11 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### APT-4: out of sight
 
-- A video pauses when the app goes out of sight, and stands where it was when somebody comes back.
+- A video pauses when the app goes out of sight, and stands at the very picture where it was when somebody comes back. Resuming one that was left yesterday begins there too, not a few seconds before.
+- When tvOS has ended the app in the meantime, the film is the first one under "Continue watching" and goes on from its place.
 - Music goes on. The TV shows what plays, and its remote and the control centre reach it.
 
-**Check:** press Home during a film, wait a minute and come back. Do it during a song, and pause it from the home page of the TV.
+**Check:** pause a film with a clock in its picture, press Home, wait a minute and come back: the clock says the same. Leave the film and resume it: it goes on from there. Press Home during a film, open other apps until ours is no longer among those that are open, and come back: the film is the first one, and resumes at its place. Press Home during a song, and pause it from the home page of the TV.
 
 ### APT-5: what plays
 
