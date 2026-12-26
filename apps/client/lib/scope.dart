@@ -476,7 +476,6 @@ class Session {
     accountId: account.id,
     profile: profile,
     isKnown: () => !(_services.accounts.find(account.id)?.isSignedOut ?? true),
-    isBusy: () => player.hasVideo,
     now: _services.now,
     logger: _services.logger,
   );

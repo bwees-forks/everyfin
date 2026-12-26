@@ -41,7 +41,6 @@ class TitleNames {
     required String accountId,
     required Profile profile,
     required bool Function() isKnown,
-    required bool Function() isBusy,
     required DateTime Function() now,
     required Logger logger,
   }) : _client = client,
@@ -49,7 +48,6 @@ class TitleNames {
        _file = fileOf(accountId),
        _profile = profile,
        _isKnown = isKnown,
-       _isBusy = isBusy,
        _now = now,
        _logger = logger;
 
@@ -61,8 +59,6 @@ class TitleNames {
   /// Whether the person is still on this device. If not, nothing of theirs may come back to it.
   final bool Function() _isKnown;
 
-  /// Whether this has to wait, because a video plays or nobody sees the app.
-  final bool Function() _isBusy;
   final DateTime Function() _now;
   final Logger _logger;
 
@@ -86,6 +82,7 @@ class TitleNames {
   /// Whether very many titles are on their way to the server, as when it reads a new library.
   bool _isFlooded = false;
   void Function()? _stop;
+  late bool Function() _isBusy;
   Timer? _timer;
 
   /// Changes of [_index] one after the other, so that none undoes another.
@@ -102,8 +99,10 @@ class TitleNames {
     null => true,
   };
 
-  /// For as long as this person is here.
-  void start() {
+  /// For as long as this person is here. Whatever is not on the way yet waits while the app [isBusy] with a video, or
+  /// nobody sees it.
+  void start({required bool Function() isBusy}) {
+    _isBusy = isBusy;
     _stop = _profile.user.listen((_) => _onPerson());
     if (_profile.policy != null) {
       _onPerson();
@@ -223,8 +222,8 @@ class TitleNames {
     }
   }
 
-  /// Somebody who is about to search has nothing else going on, so that changes nothing here. Returns whether anybody
-  /// still wants what goes by this [limit].
+  /// Also after somebody was about to search, because they may have gone on to a film since. Returns whether what goes by
+  /// this [limit] still counts.
   Future<bool> _untilFree(String limit) async {
     while (_isBusy() && _stop != null) {
       await Future<void>.delayed(namesPause);

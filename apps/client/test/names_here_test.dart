@@ -1,3 +1,4 @@
+import 'package:client/platform/platform.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,6 +40,21 @@ void main() {
     expect(ctx.session.names.index, isNull);
 
     await ctx.back();
+    await ctx.settle(namesPause);
+    await ctx.settle();
+    expect(ctx.session.names.index, isNotNull);
+    await ctx.finish();
+  });
+
+  testWidgets('wait until somebody sees the app', (tester) async {
+    final ctx = newContext(tester);
+    ctx.platform.whileHidden = WhileHidden.music;
+    await ctx.start();
+    hideApp(tester);
+    await ctx.settle(namesDelay * 2);
+    expect(ctx.session.names.index, isNull);
+
+    showApp(tester);
     await ctx.settle(namesPause);
     await ctx.settle();
     expect(ctx.session.names.index, isNotNull);

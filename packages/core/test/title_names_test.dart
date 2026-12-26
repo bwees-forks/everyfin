@@ -35,7 +35,6 @@ class _Context {
       accountId: accountId,
       profile: profile,
       isKnown: () => isKnown,
-      isBusy: () => isBusy,
       now: () => now,
       logger: logger,
     );
@@ -81,7 +80,7 @@ class _Context {
   Iterable<Map<String, String>> get asked => server.to('/Items').map((request) => request.uri.queryParameters);
 
   Future<void> start() => timers.run(() {
-    sut.start();
+    sut.start(isBusy: () => isBusy);
     return profile.load();
   });
 

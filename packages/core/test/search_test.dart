@@ -68,12 +68,11 @@ Future<({Search sut, FakeServer server, TitleNames names})> _newGuessing(
     accountId: 's1/u1',
     profile: profile,
     isKnown: () => true,
-    isBusy: () => false,
     now: () => _now,
     logger: MemoryLogger(),
   );
   await profile.load();
-  titles.start();
+  titles.start(isBusy: () => false);
   addTearDown(titles.stop);
   final isThere = Completer<void>();
   titles

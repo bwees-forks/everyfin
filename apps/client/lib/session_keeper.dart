@@ -80,7 +80,7 @@ class SessionKeeper {
     _session.commands.start();
     _session.syncPlay.start();
     _session.devices.start();
-    _session.names.start();
+    _session.names.start(isBusy: () => _player.hasVideo || !_isSeen());
     _comeBackToCast();
   }
 
