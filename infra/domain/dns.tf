@@ -9,12 +9,36 @@ locals {
   everyfin_org = one(data.cloudflare_zones.everyfin_org.result[*].id)
 }
 
-# The domain sends no mail, so nobody else may in its name.
+# Fastmail looks after the mail.
+resource "cloudflare_dns_record" "mx" {
+  for_each = { "in1-smtp.messagingengine.com" = 10, "in2-smtp.messagingengine.com" = 20 }
+
+  zone_id  = local.everyfin_org
+  name     = "everyfin.org"
+  type     = "MX"
+  content  = each.key
+  priority = each.value
+  ttl      = 1
+}
+
+resource "cloudflare_dns_record" "dkim" {
+  for_each = toset(["fm1", "fm2", "fm3"])
+
+  zone_id = local.everyfin_org
+  name    = "${each.key}._domainkey.everyfin.org"
+  type    = "CNAME"
+  content = "${each.key}.everyfin.org.dkim.fmhosted.com"
+  proxied = false
+  ttl     = 1
+}
+
+# Nobody but Fastmail may send in the name of the domain. "~all" and not "-all", so that mail that somebody forwards still
+# gets as far as the check of its signature, which is what counts below.
 resource "cloudflare_dns_record" "spf" {
   zone_id = local.everyfin_org
   name    = "everyfin.org"
   type    = "TXT"
-  content = "\"v=spf1 -all\""
+  content = "\"v=spf1 include:spf.messagingengine.com ~all\""
   ttl     = 1
 }
 
