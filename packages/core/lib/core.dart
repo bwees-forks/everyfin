@@ -158,6 +158,7 @@ export 'src/playback/styled/styled_line.dart';
 export 'src/playback/styled/styled_shape.dart';
 export 'src/playback/styled/styled_stage.dart';
 export 'src/playback/styled/styled_subtitles.dart';
+export 'src/playback/subtitle_advice.dart';
 export 'src/playback/subtitle_search.dart';
 export 'src/playback/subtitle_shifts.dart';
 export 'src/playback/subtitles.dart';

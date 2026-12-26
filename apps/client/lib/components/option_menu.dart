@@ -43,9 +43,11 @@ Future<Option<T>?> showOptions<T>(
   Future<List<Option<T>>>? update,
   T? selected,
   double rowHeight = OptionList.defaultRowHeight,
+  WidgetBuilder? foot,
 }) => showPanel(
   context,
   title: title,
+  foot: foot,
   builder: (context) => FutureBuilder(
     future: update,
     initialData: options,

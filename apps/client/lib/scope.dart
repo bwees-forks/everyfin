@@ -574,6 +574,13 @@ class Session {
     null => null,
   };
 
+  late final subtitleAdvice = SubtitleAdvice(
+    client: client,
+    playback: player.playback,
+    profile: profile,
+    logger: _services.logger,
+  );
+
   late final subtitles = SubtitleSearch(
     client: client,
     library: library,

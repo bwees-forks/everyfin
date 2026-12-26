@@ -290,6 +290,38 @@ void main() {
       await ctx.finish();
     });
 
+    for (final isAdministrator in [true, false]) {
+      testWidgets('tell whoever waits for subtitles of the plugin for the server, when they run it: $isAdministrator', (
+        tester,
+      ) async {
+        const words =
+            'With the plugin Subtitle Extract, your server can have subtitles ready before anyone turns them on';
+        final held = Completer<Object?>();
+        final ctx = await play(
+          tester,
+          answers: {'GET /Videos/e1/e1/Subtitles/3/0/Stream.js': held, 'GET /Plugins': const <Object>[]},
+          policy: UserPolicy.of(isAdministrator: isAdministrator, enableVideoPlaybackTranscoding: true),
+        );
+        await open(ctx, 1);
+        expect(find.text(words), findsNothing);
+        await ctx.press([down, select]);
+        await ctx.settle(const Duration(seconds: 6));
+
+        await open(ctx, 1);
+        expect(find.text('Danish'), findsOneWidget);
+        await ctx.shoot('subtitle_advice_$isAdministrator');
+        expect(find.text(words), isAdministrator ? findsOneWidget : findsNothing);
+        await ctx.back();
+        held.complete(newSubtitleLines('Goddag'));
+        await ctx.settle();
+        await ctx.press([select]);
+
+        expect(find.text('Danish'), findsOneWidget);
+        expect(find.text(words), findsNothing);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('keep subtitles beside the menu', (tester) async {
       final ctx = await play(tester);
       await open(ctx, 1);

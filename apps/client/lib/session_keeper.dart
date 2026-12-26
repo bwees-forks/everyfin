@@ -340,7 +340,10 @@ class SessionKeeper {
       _ticker?.cancel();
       _ticker = null;
     } else {
-      _ticker ??= Timer.periodic(playbackTick, (_) => unawaited(_player.tick()));
+      _ticker ??= Timer.periodic(playbackTick, (_) {
+        unawaited(_player.tick());
+        _session.subtitleAdvice.tick();
+      });
     }
 
     if (_hadVideo && !_player.hasVideo) {

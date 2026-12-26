@@ -1462,6 +1462,7 @@
   "subtitles_fetching": "Your server is fetching the subtitles",
   "subtitles_late": "The subtitles were saved, but your server hasn't shown them yet",
   "subtitles_later": "{seconds} s later",
+  "subtitles_plugin": "With the plugin Subtitle Extract, your server can have subtitles ready before anyone turns them on",
   "subtitles_refused": "Your server couldn't fetch these subtitles",
   "suggestions": "Suggestions",
   "suggestions_empty": "Watch a few things first, and suggestions will show up here",

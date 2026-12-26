@@ -1,0 +1,58 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../accounts/profile.dart';
+import '../constants.dart';
+import '../ports.dart';
+import 'playback.dart';
+
+/// Whether to tell somebody of the plugin with which a server gets subtitles out of its videos before anyone waits for
+/// them. That is for those who can install it, when they do wait and the server is known not to have it.
+class SubtitleAdvice {
+  SubtitleAdvice({
+    required JellyfinClient client,
+    required Playback playback,
+    required Profile profile,
+    required Logger logger,
+  }) : _client = client,
+       _playback = playback,
+       _profile = profile,
+       _logger = logger;
+
+  /// Subtitle Extract, by Jellyfin.
+  static const _plugin = 'cd893c24b59e406087b2184070e1bf68';
+
+  final JellyfinClient _client;
+  final Playback _playback;
+  final Profile _profile;
+  final Logger _logger;
+
+  /// Since when somebody waited as the server was last asked, and as it last did not have the plugin.
+  DateTime? _asked;
+  DateTime? _missed;
+
+  bool get isDue => _missed != null && _missed == _playback.subtitleWait.value;
+
+  /// Asks the server once each time that somebody waits.
+  void tick() {
+    final since = _playback.subtitleWait.value;
+    final isWaiting = _playback.subtitlesWaited >= subtitlePatience && !_playback.state.value.isGrowing;
+    if (isWaiting && since != _asked && _profile.isAdministrator) {
+      _asked = since;
+      unawaited(_ask(since));
+    }
+  }
+
+  Future<void> _ask(DateTime? since) async {
+    try {
+      final plugins = await _client.plugin.getPlugins();
+      // One that is turned off is known to whoever did that.
+      if (plugins.every((plugin) => plugin.id != _plugin)) {
+        _missed = since;
+      }
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows which plugins the server has: $error');
+    }
+  }
+}

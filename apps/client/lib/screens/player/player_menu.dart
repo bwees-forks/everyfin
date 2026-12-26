@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
+import '../../components/panel.dart';
 import '../../components/setting_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -212,6 +213,7 @@ class PlayerMenu {
           ),
         if (_canSearch) Option(value: _SubtitleStep.search, label: t('search_subtitles'), icon: AppIcons.search),
       ],
+      foot: _session.subtitleAdvice.isDue ? _buildAdvice : null,
     );
     switch (choice?.value) {
       case final int index:
@@ -227,6 +229,12 @@ class PlayerMenu {
         break;
     }
   }
+
+  Widget _buildAdvice(BuildContext context) => Padding(
+    // A sheet keeps its foot clear of its sides by itself.
+    padding: EdgeInsets.symmetric(horizontal: Panel.isAside(context) ? OptionRow.inset : 8),
+    child: Text(t('subtitles_plugin'), style: TextStyles.small),
+  );
 
   /// What can be shown together with the subtitles that are on.
   List<MediaStream> get _secondSubtitles {
