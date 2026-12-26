@@ -494,6 +494,26 @@ class QueuePlayer {
     return playback.state.value.phase == PlaybackPhase.playing ? pause() : unpause();
   }
 
+  /// What plays here waits for the [work], such as listening to somebody, and goes on after it. Another device does not:
+  /// others may be watching there.
+  Future<T> whileQuiet<T>(Future<T> Function() work) async {
+    if (director != null || playback.state.value.phase != PlaybackPhase.playing) {
+      return work();
+    }
+
+    final item = playback.state.value.item;
+    await playback.pause();
+    try {
+      return await work();
+    } finally {
+      // Unless somebody has ended it, or gone on to something else.
+      final PlaybackState(phase: now, item: open) = playback.state.value;
+      if (now == PlaybackPhase.paused && open?.id == item?.id) {
+        await playback.play();
+      }
+    }
+  }
+
   /// A group cannot be told to go to a place in a broadcast.
   bool get canSeek => playback.canSeek && !(director != null && playback.state.value.isLive);
 

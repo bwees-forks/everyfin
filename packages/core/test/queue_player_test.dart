@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'playback_director_test.dart' show FakeDirector;
 import 'playback_test.dart' show FakePlayer, testCapabilities;
 
 const _length = Duration(minutes: 20);
@@ -139,6 +140,49 @@ void main() {
       ctx.sut.queue.move(ctx.sut.queue.state.value.entries[2].id, 1);
       await pumpEventQueue();
       expect(count(), before + 2);
+    });
+  });
+
+  group('while it is to be quiet', () {
+    late TestContext ctx;
+    PlaybackPhase phase() => ctx.sut.playback.state.value.phase;
+    setUp(() async {
+      ctx = TestContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.playUpTo(const Duration(minutes: 5));
+    });
+
+    test('what plays waits, and goes on after it', () async {
+      final heard = await ctx.sut.whileQuiet(() async => phase());
+
+      expect((heard, phase()), (PlaybackPhase.paused, PlaybackPhase.playing));
+    });
+
+    test('it goes on also when that fails', () async {
+      await expectLater(ctx.sut.whileQuiet<void>(() async => throw const FormatException()), throwsFormatException);
+
+      expect(phase(), PlaybackPhase.playing);
+    });
+
+    test('what was paused before stays paused', () async {
+      await ctx.sut.pause();
+      await ctx.sut.whileQuiet(() async {});
+
+      expect(phase(), PlaybackPhase.paused);
+    });
+
+    test('nothing comes back that somebody has ended meanwhile', () async {
+      await ctx.sut.whileQuiet(ctx.sut.stop);
+
+      expect(phase(), PlaybackPhase.stopped);
+    });
+
+    test('another device does not wait', () async {
+      ctx.sut.director = FakeDirector();
+      final heard = await ctx.sut.whileQuiet(() async => phase());
+
+      expect(heard, PlaybackPhase.playing);
+      ctx.sut.director = null;
     });
   });
 
