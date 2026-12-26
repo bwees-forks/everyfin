@@ -39,6 +39,7 @@ class PlaybackRequest {
     this.areSubtitlesDrawnIn = false,
     this.isSoundAlone = false,
     this.custom,
+    this.isSoundConverted = false,
     this.isFromServer = false,
   });
 
@@ -64,18 +65,33 @@ class PlaybackRequest {
   /// the server makes by itself.
   final CustomQuality? custom;
 
+  /// Whether the sound has to be converted along with the picture of [custom], for a player that has not found it as it is.
+  final bool isSoundConverted;
+
   /// Whether that is wanted from the server although it is on this device as well.
   final bool isFromServer;
+
+  bool get _isPictureCopyAllowed => delivery != Delivery.converted;
+
+  /// Someone who chose a picture has nothing against the sound.
+  bool get _isSoundCopyAllowed => _isPictureCopyAllowed || (custom != null && !isSoundConverted);
 }
 
 /// What a server makes for a [PlaybackPlan]: the address that says all about it, and where it lists the versions of that.
-/// It keeps the picture when it only puts that into other packaging.
+/// It keeps the picture when it only puts that into other packaging. Whether it does so with the sound it does not say, only
+/// whether it may.
 class PlannedConversion {
-  const PlannedConversion({required this.address, required this.versions, required this.isPictureKept});
+  const PlannedConversion({
+    required this.address,
+    required this.versions,
+    required this.isPictureKept,
+    required this.maySoundBeKept,
+  });
 
   final ConversionAddress address;
   final Uri versions;
   final bool isPictureKept;
+  final bool maySoundBeKept;
 }
 
 class PlaybackPlan {
@@ -355,7 +371,7 @@ class PlaybackPlanner {
 
   PlaybackInfoDto _mapBody(PlaybackRequest request) {
     final isOriginal = request.delivery == Delivery.original;
-    final isCopyAllowed = request.delivery != Delivery.converted;
+    final isCopyAllowed = request._isPictureCopyAllowed;
     return PlaybackInfoDto.of(
       deviceProfile: mapDeviceProfile(
         _capabilitiesFor(request),
@@ -377,8 +393,7 @@ class PlaybackPlanner {
       enableDirectStream: isOriginal,
       enableTranscoding: true,
       allowVideoStreamCopy: isCopyAllowed,
-      // Someone who chose a picture has nothing against the sound.
-      allowAudioStreamCopy: isCopyAllowed || request.custom != null,
+      allowAudioStreamCopy: request._isSoundCopyAllowed,
       autoOpenLiveStream: true,
     );
   }
@@ -523,7 +538,7 @@ class PlaybackPlanner {
 
   Future<PlaybackPlan> _read(PlaybackRequest request, PlaybackInfoResponse answer) async {
     final isOriginal = request.delivery == Delivery.original;
-    final isCopyAllowed = request.delivery != Delivery.converted;
+    final isCopyAllowed = request._isPictureCopyAllowed;
     final source = answer.mediaSources.firstOrNull;
     if (source == null) {
       throw NoPlayableStream(answer.errorCode);
@@ -565,7 +580,7 @@ class PlaybackPlanner {
       // While tuning in, the server ignores that copying was ruled out, and would send the same stream again.
       if (source.liveStreamId != null && !isCopyAllowed) ...{
         'allowVideoStreamCopy': false,
-        if (request.custom == null) 'allowAudioStreamCopy': false,
+        if (!request._isSoundCopyAllowed) 'allowAudioStreamCopy': false,
       },
       if ((source.isInfiniteStream ?? false) && _mustBeFmp4(isPictureKept ? null : request.custom?.codec, source))
         'SegmentContainer': SegmentFormat.fmp4.container,
@@ -575,7 +590,12 @@ class PlaybackPlanner {
       method: PlayMethod.transcode,
       playSessionId: answer.playSessionId,
       source: source,
-      conversion: PlannedConversion(address: address, versions: uri, isPictureKept: isPictureKept),
+      conversion: PlannedConversion(
+        address: address,
+        versions: uri,
+        isPictureKept: isPictureKept,
+        maySoundBeKept: request._isSoundCopyAllowed,
+      ),
     );
   }
 

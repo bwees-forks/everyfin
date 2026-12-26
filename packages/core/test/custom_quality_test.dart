@@ -67,6 +67,7 @@ class _TestContext {
     required CustomQuality? custom,
     Delivery delivery = Delivery.converted,
     int maxBitrate = 120000000,
+    bool isSoundConverted = false,
   }) async {
     server.answers['POST /Items/film/PlaybackInfo'] = {
       'MediaSources': [
@@ -83,6 +84,7 @@ class _TestContext {
         maxBitrate: maxBitrate,
         delivery: delivery,
         custom: custom,
+        isSoundConverted: isSoundConverted,
       ),
     );
     return (asked: server.requests.last.body! as Map<String, Object?>, address: plan.uri.queryParameters);
@@ -307,6 +309,17 @@ void main() {
         expect(address, containsPair('SegmentContainer', 'ts'));
         expect(address, containsPair('allowVideoStreamCopy', 'false'));
         expect(address, isNot(contains('allowAudioStreamCopy')));
+      });
+
+      test('comes with other sound where the player has not found what is there', () async {
+        final (:asked, :address) = await _TestContext().plan(
+          _file(isChannel: true),
+          custom: const CustomQuality(codec: 'hevc'),
+          isSoundConverted: true,
+        );
+
+        expect(asked, containsPair('AllowAudioStreamCopy', false));
+        expect(address, containsPair('allowAudioStreamCopy', 'false'));
       });
 
       test('comes in fMP4 for a player that finds HEVC only there', () async {

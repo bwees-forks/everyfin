@@ -126,6 +126,36 @@ void main() {
     expect(ctx.player.hasSound, isTrue);
   });
 
+  test('has the sound of a channel in a quality of one\'s own converted when the player finds none', () async {
+    final ctx = newContext(
+      playbackInfo: const {
+        'MediaSources': [
+          {
+            'Id': 'live1',
+            'LiveStreamId': 'tuner1',
+            'IsInfiniteStream': true,
+            'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
+            'MediaStreams': [
+              {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 1080},
+              {'Type': 'Audio', 'Index': 1, 'Codec': 'eac3'},
+            ],
+          },
+        ],
+      },
+    );
+    ctx.player.onOpen = (_) {
+      if (ctx.player.hasSound!) {
+        throw const PlayerException('There is no sound', isRefusal: true);
+      }
+    };
+
+    await ctx.sut.start(_channel, custom: const CustomQuality(lines: 720));
+
+    expect(ctx.phase, PlaybackPhase.playing);
+    expect(ctx.server.to('/LiveStreams/Close'), hasLength(1), reason: 'that one is given back');
+    expect(ctx.bodies('/Items/item1/PlaybackInfo').map((body) => body['AllowAudioStreamCopy']), [true, false]);
+  });
+
   test('shows a channel at the normal speed, whatever was chosen for the video before', () async {
     final ctx = newContext();
     await ctx.sut.setSpeed(1.5);

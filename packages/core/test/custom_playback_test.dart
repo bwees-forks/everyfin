@@ -93,6 +93,64 @@ void main() {
     expect(ctx.player.current.isConverted, isTrue);
   });
 
+  group('when the player finds none of the sound, which the server only hands on', () {
+    late _TestContext ctx;
+    List<Object?> listAskedOf(String field) => [
+      for (final body in ctx.bodies('/Items/item1/PlaybackInfo')) body[field],
+    ];
+
+    setUp(() {
+      ctx = _TestContext();
+      ctx.player.onOpen = (_) {
+        if (ctx.player.hasSound!) {
+          throw const PlayerException('There is no sound', isRefusal: true);
+        }
+      };
+    });
+
+    test('has that converted too, and keeps the picture', () async {
+      await ctx.start();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(listAskedOf('AllowAudioStreamCopy'), [true, false]);
+      expect(listAskedOf('AllowVideoStreamCopy'), [false, false]);
+      expect(ctx.codecs, 'hevc,h264');
+      expect(ctx.player.current.uri.queryParameters, containsPair('MaxWidth', '1280'));
+      expect(ctx.notices, isEmpty, reason: 'the picture is what was wanted');
+    });
+
+    test('knows that the next time', () async {
+      await ctx.start();
+
+      await ctx.start();
+
+      expect(listAskedOf('AllowAudioStreamCopy'), [true, false, false]);
+    });
+
+    test('plays the file when the picture was the reason after all', () async {
+      ctx.player.onOpen = (session) {
+        if (session.isConverted) {
+          throw const PlayerException('No picture', isRefusal: true);
+        }
+      };
+
+      await ctx.start();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(listAskedOf('AllowAudioStreamCopy'), [true, false, true]);
+      expect(ctx.notices, [PlaybackNotice.deliveryChanged]);
+    });
+
+    test('has it converted also where the file has all that was wanted and only the server helps', () async {
+      await ctx.start(custom: const CustomQuality(codec: 'h264', lines: 1080));
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.hasSound, isFalse);
+      expect(listAskedOf('AllowAudioStreamCopy').last, isFalse);
+    });
+  });
+
   group('when nothing comes of it', () {
     test('plays the file after a player that refused it, and says so', () async {
       final ctx = _TestContext();

@@ -350,6 +350,9 @@ class Playback {
 
   /// Versions the server could not convert, so that nobody waits for that again.
   final _keptPale = <String?>{};
+
+  /// The videos whose sound the server converts along with the picture that someone put together.
+  final _unheard = <String?>{};
   Duration _openedAt = Duration.zero;
   DateTime? _startedAt;
   Duration? _seekTarget;
@@ -2333,6 +2336,7 @@ class Playback {
     delivery: delivery,
     isForced: isForced,
     custom: custom,
+    isSoundConverted: _unheard.contains(wanted.source!.id),
     isFromServer: isFromServer,
   );
 
@@ -2490,10 +2494,11 @@ class Playback {
       _next?.list == list ? _next!.write(from: from) : list.write(from: from);
 
   /// Whether a player that finds no sound has left it out. Until the server has looked at a channel it only supposes that
-  /// there is some, and names no codec. In what it converts itself there is nothing more to be found.
-  bool _hasSound(PlaybackPlan plan) => plan.method == PlayMethod.directPlay
-      ? plan.source.audioStreams.any((stream) => !(stream.isExternal ?? false))
-      : _delivery != Delivery.converted && plan.source.audioStreams.any((stream) => stream.codec != null);
+  /// there is some, and names no codec. In sound that it has to convert there is nothing more to be found.
+  bool _hasSound(PlaybackPlan plan) => switch (plan.conversion) {
+    null => plan.source.audioStreams.any((stream) => !(stream.isExternal ?? false)),
+    final conversion => conversion.maySoundBeKept && plan.source.audioStreams.any((stream) => stream.codec != null),
+  };
 
   ExpectedPicture? _expectPicture(MediaSourceInfo source) {
     final video = source.videoStream;
@@ -2664,6 +2669,10 @@ class Playback {
       return _open();
     }
 
+    if (_watched < provenAfter && isRefusal && _convertSound()) {
+      return _open();
+    }
+
     if (_watched < provenAfter && _giveUpCustom()) {
       return _open(notice: PlaybackNotice.deliveryChanged);
     }
@@ -2683,6 +2692,13 @@ class Playback {
     }
     await _open();
   }
+
+  /// A player does not say whether it refused the picture or the sound, and only the sound came as it is. Returns false when
+  /// it did not, and when that is no help.
+  bool _convertSound() =>
+      _delivery == Delivery.converted &&
+      (_plan?.conversion?.maySoundBeKept ?? false) &&
+      _unheard.add(state.value.source?.id);
 
   /// Any picture is better than none. Returns false when nobody put together what does not come.
   bool _giveUpCustom() {
