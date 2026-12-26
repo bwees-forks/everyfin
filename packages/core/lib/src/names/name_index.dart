@@ -380,8 +380,7 @@ class _Wish {
 
   /// Which signs it can begin with. Most words are passed over by that.
   List<bool> get beginnings => [
-    for (var sign = 0; sign < 0x100; sign++)
-      sign == _signs.first || NameIndex._keyOf[sign] == _keys.first || _keys.first == Plain.zero,
+    for (var sign = 0; sign < 0x100; sign++) sign == _signs.first || NameIndex._keyOf[sign] == _keys.first,
   ];
 
   static bool _isBetween(int sign) => sign == Plain.space || sign == Plain.articleEnd;
@@ -398,7 +397,7 @@ class _Wish {
       if (sign == _signs[typed] || keyOf[sign] == key) {
         at++;
         typed++;
-      } else if (key == Plain.zero && _isZeroSpace(text, at, isLast: typed == count - 1)) {
+      } else if (typed > 0 && key == Plain.zero && _isZeroSpace(text, at, isLast: typed == count - 1)) {
         typed++;
       } else if (_isBetween(sign)) {
         at++;
@@ -409,7 +408,7 @@ class _Wish {
     return isWordOver && text[at] > Plain.space ? -1 : at;
   }
 
-  /// Zero is also the space of a telephone. Before a name goes on with a real one it is that.
+  /// Zero is also the space of a telephone, but not before the first word. Before a name goes on with a real one it is that.
   static bool _isZeroSpace(Uint8List text, int at, {required bool isLast}) {
     final sign = text[at];
     return sign <= Plain.nameEnd ? isLast : (_isBetween(sign) ? text[at + 1] != Plain.zero : _isBetween(text[at - 1]));

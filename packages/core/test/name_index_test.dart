@@ -79,6 +79,13 @@ void main() {
       expect(find(sut, keysOf('480')), ['It', 'It Follows', 'Hit It']);
     });
 
+    test('takes a zero before anything else for nothing but itself', () {
+      final sut = newIndex(['Dark City', '007', 'Harbour 0']);
+      expect(find(sut, keysOf('0')), ['007', 'Harbour 0']);
+      expect(find(sut, keysOf('007')), ['007']);
+      expect(find(sut, keysOf('02')), isEmpty);
+    });
+
     test('begins with what is called just that, and ends with what has it further on', () {
       final sut = newIndex(['The Last Ark', 'Arkham', 'Lost Ark', 'The Arkansas Story', 'Ark']);
       expect(find(sut, 'ark'), ['Ark', 'Arkham', 'The Arkansas Story', 'The Last Ark', 'Lost Ark']);
