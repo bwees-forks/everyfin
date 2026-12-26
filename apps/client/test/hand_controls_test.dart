@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/hand_button.dart';
 import 'package:client/components/load_view.dart';
@@ -19,6 +21,7 @@ import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'episodes.dart';
 import 'fingers.dart';
@@ -46,8 +49,9 @@ void main() {
     Size? window,
     EdgeInsets edges = EdgeInsets.zero,
     double textScale = 1,
+    Map<String, Object?>? answers,
   }) async {
-    final ctx = TestContext(tester, newSeriesAnswers());
+    final ctx = TestContext(tester, answers ?? newSeriesAnswers());
     await ctx.start(phone: phone, window: window, edges: edges, textScale: textScale);
     await ctx.play(newEpisode(1));
     expect(find.byType(PlayerScreen), findsOneWidget);
@@ -208,6 +212,32 @@ void main() {
       await ctx.settle();
       expect(menu, findsNothing, reason: 'a tap beside it closes it');
       expect(phase(ctx), PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('no row moves under the finger when the advice about waiting for subtitles goes', (tester) async {
+      final held = Completer<Object?>();
+      final ctx = await watch(
+        tester,
+        answers: {
+          ...newSeriesAnswers(policy: UserPolicy.of(isAdministrator: true)),
+          'GET /Videos/e1/e1/Subtitles/3/0/Stream.js': held,
+          'GET /Plugins': const <Object>[],
+        },
+      );
+      await tap(ctx, find.widgetWithText(ButtonTile, 'Subtitles'));
+      await ctx.choose('Danish');
+      await ctx.settle(_calm);
+      await tap(ctx, find.widgetWithText(ButtonTile, 'Subtitles'));
+      final advice = find.textContaining('With the plugin').hitTestable();
+      final row = tester.getRect(find.text('Danish').last);
+      expect(advice, findsOneWidget);
+
+      held.complete(newSubtitleLines('Goddag'));
+      await ctx.settle();
+
+      expect(advice, findsNothing);
+      expect(tester.getRect(find.text('Danish').last), row);
       await ctx.finish();
     });
 

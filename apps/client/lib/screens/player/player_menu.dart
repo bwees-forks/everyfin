@@ -230,10 +230,20 @@ class PlayerMenu {
     }
   }
 
-  Widget _buildAdvice(BuildContext context) => Padding(
-    // A sheet keeps its foot clear of its sides by itself.
-    padding: EdgeInsets.symmetric(horizontal: Panel.isAside(context) ? OptionRow.inset : 8),
-    child: Text(t('subtitles_plugin'), style: TextStyles.small),
+  /// Gone once the subtitles are there. Its room stays, so that no row moves under a finger.
+  Widget _buildAdvice(BuildContext context) => Observe(
+    _playback.subtitleWait,
+    builder: (context, _) => Visibility(
+      visible: _session.subtitleAdvice.isDue,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: Padding(
+        // A sheet keeps its foot clear of its sides by itself.
+        padding: EdgeInsets.symmetric(horizontal: Panel.isAside(context) ? OptionRow.inset : 8),
+        child: Text(t('subtitles_plugin'), style: TextStyles.small),
+      ),
+    ),
   );
 
   /// What can be shown together with the subtitles that are on.

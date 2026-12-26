@@ -310,12 +310,15 @@ void main() {
         await open(ctx, 1);
         expect(find.text('Danish'), findsOneWidget);
         await ctx.shoot('subtitle_advice_$isAdministrator');
-        expect(find.text(words), isAdministrator ? findsOneWidget : findsNothing);
-        await ctx.back();
+        expect(find.text(words).hitTestable(), isAdministrator ? findsOneWidget : findsNothing);
+
         held.complete(newSubtitleLines('Goddag'));
         await ctx.settle();
-        await ctx.press([select]);
+        expect(find.text('Danish'), findsOneWidget);
+        expect(find.text(words).hitTestable(), findsNothing);
 
+        await ctx.back();
+        await ctx.press([select]);
         expect(find.text('Danish'), findsOneWidget);
         expect(find.text(words), findsNothing);
         await ctx.finish();
