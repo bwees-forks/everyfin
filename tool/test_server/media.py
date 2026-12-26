@@ -56,7 +56,7 @@ PHOTO_ALBUMS = {"Harbour Walk": 8, "Harbour Walk/Boats": 5, "Mountain Week/Day O
 PHOTO_SIZES = [(4000, 3000), (3000, 4000), (1920, 1080), (1080, 1920), (6000, 2000), (2400, 2400)]
 GRADIENT = "gradients=c0=0x203050:c1=0xE0B080:c2=0x7A3B5E:c3=0x2F8F83"  # Colours left out would differ on every run.
 PATTERNS = [GRADIENT + ":nb_colors=4:type=spiral:size={}:seed={}", "zoneplate=size={}:kx2=20:ky2=30:kxy={}", GRADIENT + ":nb_colors=4:type=radial:size={}:seed={}",
-            "mandelbrot=size={}:start_scale=0.4:start_x=-0.745:start_y=0.1{}", GRADIENT + ":nb_colors=3:type=square:size={}:seed={}", "colorspectrum=size={}:type=black:rate={}+1"]
+            "mandelbrot=size={}:start_scale=0.4:start_x=-0.745:start_y=0.1{}", GRADIENT + ":nb_colors=3:type=circular:size={}:seed={}", "colorspectrum=size={}:type=black:rate={}+1"]
 
 CLIP_SECONDS, SHORT_SECONDS, LONG_PART_SECONDS, LONG_PARTS = 180, 60, 300, 18
 # Jellyfin has no media segments without a plugin, not even for ones added to its database. These episode chapters are named
