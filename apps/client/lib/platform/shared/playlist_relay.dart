@@ -12,9 +12,10 @@ typedef _Answer = Future<void> Function(HttpResponse response, RelayAnswer answe
 
 /// What a player reads here.
 class RelayAnswer {
-  RelayAnswer(this._name, this._end);
+  RelayAnswer(this._name, this._response, this._end);
 
   final String _name;
+  final HttpResponse _response;
   final _watch = Stopwatch()..start();
   int _bytes = 0;
 
@@ -154,6 +155,10 @@ class LoopbackRelay implements PlaylistRelay {
   void hangUp() {
     if (!_end.isCompleted) {
       _end.complete();
+      for (final answer in answers) {
+        // A player that hangs may keep its line and read nothing. What is still on that would never go.
+        answer._response.deadline = hangUpLimit;
+      }
     }
     _forget();
   }
@@ -190,7 +195,7 @@ class LoopbackRelay implements PlaylistRelay {
 
   Future<void> _answer(HttpRequest request) async {
     final HttpRequest(:response, uri: Uri(:path)) = request;
-    final answer = RelayAnswer(path.endsWith('.m3u8') ? 'list' : 'piece', _end);
+    final answer = RelayAnswer(path.endsWith('.m3u8') ? 'list' : 'piece', response, _end);
     final write = answer._isOver ? null : _offered[path] ?? _pieces[path]?.write;
     answers.add(answer);
     try {

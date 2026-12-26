@@ -137,6 +137,9 @@ const signDuration = Duration(seconds: 2);
 /// looks at the same video share this.
 const videoAgent = 'Everyfin';
 
+/// How long a player may go on reading here what it was told to stop reading. After that its line is cut.
+const hangUpLimit = Duration(seconds: 1);
+
 /// How long the TV of LG may take over anything that its player is asked for, and until it has let go of a video. After that the
 /// app goes on without the answer.
 const filmCallLimit = Duration(seconds: 10);

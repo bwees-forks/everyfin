@@ -189,6 +189,20 @@ void main() {
       expect(await sut.readFrom(base.resolve('/whole.m3u8'), 6), isNull);
     });
 
+    /// More than a line on this device takes along by itself.
+    const beyondLine = 24 << 20;
+
+    /// As a player does that hangs: it asks, and keeps its line.
+    Future<void> readNothing(Uri uri) async {
+      final player = await Socket.connect(uri.host, uri.port);
+      final stuck = player.listen(null)..pause();
+      addTearDown(() {
+        stuck.cancel();
+        player.destroy();
+      });
+      player.write('GET ${uri.path} HTTP/1.1\r\nHost: tv\r\n\r\n');
+    }
+
     test('learns the size of a piece from its first byte', () async {
       final pieces = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => pieces.close(force: true));
@@ -381,30 +395,25 @@ void main() {
       test(
         'takes no room any more once the film is left, although a player that hangs keeps its line and reads nothing',
         () async {
-          // More than a line on this device takes along by itself.
-          const size = 24 << 20;
           answer = (response) async {
-            response.contentLength = size;
+            response.contentLength = beyondLine;
             await response.addStream(Stream.fromIterable([for (var part = 0; part < 24; part++) Uint8List(1 << 20)]));
           };
           final relay = LoopbackRelay();
           final sut = await relay.fetch(piece);
           final before = heldForVideo['pieces'] ?? 0;
-          final player = await Socket.connect(sut.address.host, sut.address.port);
-          final stuck = player.listen(null)..pause();
-          addTearDown(() {
-            stuck.cancel();
-            player.destroy();
-          });
-          player.write('GET ${sut.address.path} HTTP/1.1\r\nHost: tv\r\n\r\n');
+          await readNothing(sut.address);
           await sut.whole;
-          expect(heldForVideo['pieces'], before + size);
+          expect(heldForVideo['pieces'], before + beyondLine);
+          expect(relay.answers, hasLength(1));
 
           relay.hangUp();
           sut.drop();
           await Future<void>.delayed(const Duration(milliseconds: 50));
 
           expect(heldForVideo['pieces'], before);
+          await Future<void>.delayed(hangUpLimit);
+          expect(relay.answers, isEmpty, reason: 'its line is cut');
         },
       );
 
@@ -488,6 +497,20 @@ void main() {
       expect((await asking.timeout(const Duration(seconds: 5))).statusCode, HttpStatus.notFound);
       expect((await get(uri).timeout(const Duration(seconds: 5))).statusCode, HttpStatus.notFound);
       expect(await utf8.decodeStream(await get(await sut.offer(() async => 'the next'))), 'the next');
+    });
+
+    test('keeps no line on which a player that hangs does not read its list', () async {
+      final sut = LoopbackRelay();
+      await readNothing(await sut.offer(() async => '#' * beyondLine));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(sut.answers, hasLength(1));
+
+      sut.hangUp();
+      final next = await sut.offer(() async => 'the next');
+      await Future<void>.delayed(hangUpLimit + const Duration(milliseconds: 100));
+
+      expect(sut.answers, isEmpty);
+      expect(await utf8.decodeStream(await get(next)), 'the next');
     });
 
     test('keeps no list of a film that is over', () async {

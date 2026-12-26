@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:client/constants.dart';
 import 'package:client/platform/shared/playlist_relay.dart';
@@ -7,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_videohole/video_player_platform_interface.dart' show ClosedStep, ClosingStep;
 
 String _nothing() => '';
+
+class _Response extends Fake implements HttpResponse {}
 
 void main() {
   late List<String> log;
@@ -149,7 +152,7 @@ void main() {
 
       await sut.follow('prepare', Future.value(const Duration(milliseconds: 20)));
       await sut.follow('getPosition', Future.value(const Duration(milliseconds: 20)));
-      relay.onAnswered!(RelayAnswer('piece', Completer()));
+      relay.onAnswered!(RelayAnswer('piece', _Response(), Completer()));
       await Future<void>.delayed(pulse * 2);
       final watch = Stopwatch()..start();
       while (watch.elapsed < longPulse * 2) {}
