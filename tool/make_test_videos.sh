@@ -51,6 +51,14 @@ make -f lavfi -i color=white:size=320x240:rate=25:duration=2 "${x264[@]}" "white
 make -f lavfi -i "$(tone 440 2)" song.flac
 make -f lavfi -i "$(picture 12)" -f lavfi -i "$(tone 440 12)" "${x264[@]}" -g 25 -c:a aac \
   -f hls -hls_time 1 -hls_list_size 0 -hls_playlist_type event -hls_segment_filename 'live%d.ts' live.m3u8
+# As a server sends a channel whose sound is another by now than when it looked. AAC comes in the pieces that are there.
+make -i live.m3u8 -c:v copy -c:a eac3 -f hls -hls_time 1 -hls_list_size 0 -hls_playlist_type event \
+  -hls_segment_filename 'eac3%d.ts' eac3.m3u8
+say() {
+  printf '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,CODECS="avc1.42c00d,%s",RESOLUTION=320x180\n%s.m3u8\n' "$1" "$2"
+}
+say ec-3 live >aac-called-eac3.m3u8
+say mp4a.40.2 eac3 >eac3-called-aac.m3u8
 # A name for the picture that no decoder goes by.
 sed 's#V_MPEG4/ISO/AVC#V_MPEG4/ISO/???#; s#avc1#????#g' "film.$kind" >"unknown.$kind"
 head -c 100000 /dev/urandom >"noise.$kind"

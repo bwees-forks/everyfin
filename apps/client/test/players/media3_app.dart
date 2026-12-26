@@ -1,3 +1,4 @@
+import 'package:client/platform/android/android_capabilities.dart';
 import 'package:client/platform/android/android_player.dart';
 import 'package:client/platform/shared/video_hole.dart';
 import 'package:core/core.dart';
@@ -17,7 +18,11 @@ Future<void> main() async {
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
-  describePlayer(() async => sut, videos: videos, handsOutSubtitles: true);
+  final abilities = await AndroidAbilities.ask(MemoryLogger());
+
+  // An emulator has no decoder for it, and many devices have none either.
+  final decodesEac3 = abilities.capabilities.audioCodecs.contains('eac3');
+  describePlayer(() async => sut, videos: videos, decodesEac3: decodesEac3, handsOutSubtitles: true);
 
   group('Media3', () {
     late VideoServer server;

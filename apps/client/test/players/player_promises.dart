@@ -12,8 +12,8 @@ import 'video_server.dart';
 /// `tool/make_test_videos.sh`, in files of the [kind] that it was told to make.
 ///
 /// Some players leave something to the device: whether it says what the screen shows of an ordinary film ([knowsSdr]) and
-/// of one in HDR ([knowsHdr]), and whether it counts what comes from the device itself ([countsOwn]). Not all of them hand
-/// out the subtitles in a file ([handsOutSubtitles]).
+/// of one in HDR ([knowsHdr]), whether it counts what comes from the device itself ([countsOwn]), and whether it decodes
+/// E-AC-3 ([decodesEac3]). Not all of them hand out the subtitles in a file ([handsOutSubtitles]).
 void describePlayer(
   Future<VideoPlayer> Function() create, {
   required Directory videos,
@@ -21,6 +21,7 @@ void describePlayer(
   bool knowsSdr = true,
   bool knowsHdr = true,
   bool countsOwn = true,
+  bool decodesEac3 = true,
   bool handsOutSubtitles = false,
 }) {
   /// How far apart two pictures are, and what is lost by asking.
@@ -217,6 +218,25 @@ void describePlayer(
       expect(await play('film.$kind'), (codec: 'aac', channels: 1, sampleRate: 48000));
       expect(await play('hdr.$kind'), isNull);
     });
+
+    for (final (list, codec, isDecoded) in [
+      ('aac-called-eac3', 'aac', true),
+      ('eac3-called-aac', 'eac3', decodesEac3),
+    ]) {
+      test('goes by the sound in the pieces and not by what their list calls it, as in $list', () async {
+        if (!isDecoded) {
+          return expectLater(open('$list.m3u8'), fails(isRefusal: true));
+        }
+
+        final session = await open('$list.m3u8');
+        await session.play();
+
+        PlayedSound? sound;
+        await waitUntil(() async => (sound = await session.getPlayedSound()) != null);
+
+        expect(sound!.codec, codec);
+      });
+    }
 
     test('says once that it is over', () async {
       final session = await open('short.$kind');
