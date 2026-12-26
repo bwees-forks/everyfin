@@ -171,16 +171,12 @@ class Search {
         logger: _logger,
         // For whoever wants to know what is in the library.
         all: ItemQuery(term: withDigits(typed), kinds: {for (final title in titles) title.kind}.toList()),
-        known: _nameKnown(titles),
+        // Where something may be kept from somebody, only what the server says this time. It does not tell them of a title
+        // that they may no longer see.
+        known: _names.isGuarded ? null : [for (final title in titles) _cards[title.id] ?? title.toItem()],
         load: () => _fillIn(titles),
       ),
     );
-  }
-
-  /// Where something may be kept from somebody, only what the server has shown them.
-  List<BaseItemDto>? _nameKnown(List<NamedTitle> titles) {
-    final isProven = titles.every((title) => _cards.containsKey(title.id));
-    return isProven || !_names!.isGuarded ? [for (final title in titles) _cards[title.id] ?? title.toItem()] : null;
   }
 
   Future<List<BaseItemDto>> _fillIn(List<NamedTitle> titles) async {

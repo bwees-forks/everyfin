@@ -166,6 +166,19 @@ void main() {
       await guess.shelf.ensure();
       expect((_namesOf(guess.shelf).single, guess.reading), ('Hereafter', 'he'));
     });
+
+    test('names to them nothing that was theirs a moment ago, until the server says so again', () async {
+      final gone = <int>{};
+      final ctx = await _newGuessing(['Heat', 'Heat Wave'], policy: {'MaxParentalRating': 6}, gone: gone);
+      await ctx.sut.guess('he')!.shelf.ensure();
+      gone.add(0);
+
+      final guess = ctx.sut.guess('hea')!;
+      expect((guess.shelf.items.value, guess.words.isEmpty), (null, true));
+
+      await guess.shelf.ensure();
+      expect(_namesOf(guess.shelf), ['Heat Wave']);
+    });
   });
 
   group('understand', () {
