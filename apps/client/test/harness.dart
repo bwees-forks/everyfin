@@ -155,6 +155,7 @@ class FakeSession implements PlayerSession {
   Arrival arrival = const Arrival();
   ShownRange? shown;
   PictureWork? work;
+  PlayedSound? sound;
   bool canSetSpeed = true;
   bool canClose = true;
 
@@ -212,6 +213,9 @@ class FakeSession implements PlayerSession {
 
   @override
   Future<PictureWork?> getPictureWork() async => work;
+
+  @override
+  Future<PlayedSound?> getPlayedSound() async => sound;
 
   @override
   Future<Arrival> getArrival() async => arrival;

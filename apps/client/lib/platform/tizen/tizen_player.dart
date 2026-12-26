@@ -259,6 +259,10 @@ class TizenPlayerSession implements PlayerSession {
   @override
   Future<PictureWork?> getPictureWork() async => null;
 
+  /// Its tracks have no name for the kind of sound that they are.
+  @override
+  Future<PlayedSound?> getPlayedSound() async => null;
+
   /// The player says nothing about this, but the TV counts what comes in, and knows what waits in its connections.
   @override
   Future<Arrival> getArrival() async {

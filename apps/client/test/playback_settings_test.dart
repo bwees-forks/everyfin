@@ -210,6 +210,23 @@ void main() {
           ('Decoded by', 'The graphics chip  ·  3\u00a0dropped  ·  c2.maker.hevc.decoder  ·  picture on try 2'),
         ],
       );
+      for (final (sound, words) in const [
+        ((codec: 'aac', channels: 2, sampleRate: 48000), 'AAC  ·  Stereo  ·  48\u00a0kHz'),
+        ((codec: 'eac3', channels: 6, sampleRate: 44100), 'EAC3  ·  5.1  ·  44.1\u00a0kHz'),
+        ((codec: null, channels: 1, sampleRate: null), 'Mono'),
+      ]) {
+        expect(describePlayback(const PlaybackState(), null, null, sound: sound), [('You hear', words)]);
+      }
+      const sound = (codec: 'aac', channels: 2, sampleRate: 48000);
+      expect(
+        describePlayback(const PlaybackState(), const TranscodingInfo({'AudioCodec': 'eac3'}), null, sound: sound).last,
+        ('Sent as', 'AAC'),
+        reason: 'the server goes by what it once saw',
+      );
+      expect(
+        describePlayback(const PlaybackState(), null, null, sound: sound, hasSoundOutput: false).map((row) => row.$1),
+        ['Audio'],
+      );
       final [(label, words)] = describePlayback(const PlaybackState(), null, null, hasSoundOutput: false);
       expect(label, 'Audio');
       expect(words, startsWith('No speakers or headphones found'));

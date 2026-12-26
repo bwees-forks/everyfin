@@ -206,6 +206,18 @@ void describePlayer(
       expect(await session.selectAudio((_) => null), isFalse);
     });
 
+    test('says which sound comes out, and nothing where there is none', () async {
+      Future<PlayedSound?> play(String name) async {
+        final session = await open(name);
+        await session.play();
+        await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 500));
+        return session.getPlayedSound();
+      }
+
+      expect(await play('film.$kind'), (codec: 'aac', channels: 1, sampleRate: 48000));
+      expect(await play('hdr.$kind'), isNull);
+    });
+
     test('says once that it is over', () async {
       final session = await open('short.$kind');
       final events = <PlayerEvent>[];
@@ -296,7 +308,12 @@ void describePlayer(
 
     test('never fails where someone only wants to know how it goes, also once it is closed', () async {
       final session = await open('film.$kind');
-      List<Future<Object?>> ask() => [session.getShownRange(), session.getPictureWork(), session.getArrival()];
+      List<Future<Object?>> ask() => [
+        session.getShownRange(),
+        session.getPictureWork(),
+        session.getPlayedSound(),
+        session.getArrival(),
+      ];
 
       final before = ask();
       await session.close();

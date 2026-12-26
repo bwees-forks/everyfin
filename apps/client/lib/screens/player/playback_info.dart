@@ -64,6 +64,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   TranscodingInfo? _conversion;
   ShownRange? _shown;
   PictureWork? _work;
+  PlayedSound? _sound;
   int? _measuredBitrate;
   bool _isAsking = false;
 
@@ -92,10 +93,11 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     final stats = widget.playback.liveStats;
     final asked = stats.view;
     final isAsMade = widget.playback.state.value.method == PlayMethod.directPlay;
-    final (conversion, shown, work) = await (
+    final (conversion, shown, work, sound) = await (
       isAsMade ? Future<TranscodingInfo?>.value() : _extras.getConversion(),
       widget.playback.getShownRange(),
       widget.playback.getPictureWork(),
+      widget.playback.getPlayedSound(),
     ).wait;
     _isAsking = false;
     if (mounted) {
@@ -104,6 +106,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
         _conversion = conversion;
         _shown = shown;
         _work = work;
+        _sound = sound;
       });
     }
   }
@@ -130,6 +133,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
         _shown,
         hasSoundOutput: platform.hasSoundOutput?.value ?? true,
         work: _work,
+        sound: _sound,
         measuredBitrate: _measuredBitrate,
         percentConverted: widget.playback.liveStats.conversion.percent,
         isFromHere: widget.playback.isFromHere,
@@ -218,6 +222,7 @@ List<(String label, String value)> describePlayback(
   ShownRange? shown, {
   bool hasSoundOutput = true,
   PictureWork? work,
+  PlayedSound? sound,
   int? measuredBitrate,
   double? percentConverted,
   bool isFromHere = false,
@@ -291,6 +296,16 @@ List<(String label, String value)> describePlayback(
         if (!hasSoundOutput) t('no_sound_output'),
       ],
     ),
+    (
+      t('info_heard'),
+      [
+        if (hasSoundOutput && sound != null) ...[
+          if (sound.codec case final String codec) formatCodec(codec),
+          if (sound.channels case final int channels) formatChannels(channels),
+          if (sound.sampleRate case final int rate) '${formatShort(rate / 1000)} kHz',
+        ],
+      ],
+    ),
     (t('subtitles'), [state.subtitleStream?.displayTitle]),
     if (conversion != null)
       (
@@ -298,7 +313,7 @@ List<(String label, String value)> describePlayback(
         [
           if (conversion.videoCodec case final String codec) formatCodec(codec),
           _describeSize(conversion.width, conversion.height),
-          if (conversion.audioCodec case final String codec) formatCodec(codec),
+          if (sound?.codec ?? conversion.audioCodec case final String codec) formatCodec(codec),
           if (measuredBitrate ?? conversion.bitrate case final int bitrate) formatBitrate(bitrate),
         ],
       ),

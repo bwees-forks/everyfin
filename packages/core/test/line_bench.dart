@@ -559,6 +559,9 @@ class _Session implements PlayerSession {
 
   @override
   Future<PictureWork?> getPictureWork() async => null;
+
+  @override
+  Future<PlayedSound?> getPlayedSound() async => null;
 }
 
 class _Player implements VideoPlayer {

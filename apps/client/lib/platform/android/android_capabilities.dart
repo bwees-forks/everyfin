@@ -56,6 +56,14 @@ const _soundNames = {
   'audio/vorbis': ['vorbis'],
 };
 
+/// What the server calls the sound that Media3 plays. It has names of its own for what adds to another kind.
+final androidSoundNames = {
+  for (final MapEntry(key: name, value: codecs) in _soundNames.entries) name: codecs.first,
+  'audio/eac3-joc': 'eac3',
+  'audio/vnd.dts.hd': 'dts',
+  'audio/raw': 'pcm',
+};
+
 /// Media3 hands these to the device as they are.
 const _plainSound = ['pcm_s16le', 'pcm_s24le', 'pcm_s32le', 'pcm_f32le'];
 

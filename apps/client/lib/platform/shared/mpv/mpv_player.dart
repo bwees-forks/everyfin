@@ -391,6 +391,20 @@ class MpvSession implements PlayerSession {
     return (decoder: decoder, name: null, dropped: dropped, screenRate: null, tries: null);
   }
 
+  /// Until mpv has decoded some, it does not know what comes out.
+  @override
+  Future<PlayedSound?> getPlayedSound() async {
+    final [codec, decoded] = await ['current-tracks/audio/codec', 'audio-params'].map(_ask).wait;
+    return switch (jsonDecode(decoded ?? 'null')) {
+      {'samplerate': final int sampleRate, 'channel-count': final int channels} => (
+        codec: codec,
+        channels: channels,
+        sampleRate: sampleRate,
+      ),
+      _ => null,
+    };
+  }
+
   @override
   Future<Arrival> getArrival() async {
     final buffered = _readDuration(await _ask('demuxer-cache-duration'));

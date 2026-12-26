@@ -306,6 +306,23 @@ void main() {
       expect((arrival.received, arrival.buffered), (null, null));
       expect(await session.getShownRange(), isNull);
       expect(await session.getPictureWork(), isNull);
+      expect(await session.getPlayedSound(), isNull);
+    });
+
+    for (final (name, codec) in [('audio/mp4a-latm', 'aac'), ('audio/eac3-joc', 'eac3'), ('audio/iamf', 'iamf')]) {
+      test('calls $name what the server calls it', () async {
+        media3.answers['describe'] = () => {
+          'sound': {'codec': name, 'channels': 2, 'sampleRate': null},
+        };
+
+        expect(await (await open()).getPlayedSound(), (codec: codec, channels: 2, sampleRate: null));
+      });
+    }
+
+    test('has no sound to tell of while none comes out', () async {
+      media3.answers['describe'] = () => {'hasPicture': true, 'sound': null};
+
+      expect(await (await open()).getPlayedSound(), isNull);
     });
 
     test('knows what makes the pictures, and how well', () async {

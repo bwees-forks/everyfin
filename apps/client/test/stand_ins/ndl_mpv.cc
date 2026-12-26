@@ -96,13 +96,23 @@ void SayError(int place, int code) {
 void Describe(Film& film) {
   const int count = atoi(film.Read("track-list/count").c_str());
   int sounds = 0;
+  std::string kinds;
   for (int track = 0; track < count; track++) {
-    sounds += film.Read(("track-list/" + std::to_string(track) + "/type").c_str()) == "audio";
+    const auto read = [&](const char* fact) {
+      return film.Read(("track-list/" + std::to_string(track) + "/" + fact).c_str());
+    };
+    if (read("type") != "audio") {
+      continue;
+    }
+
+    kinds += std::string(sounds++ ? "," : "") + "{\"codec\":\"" + read("codec") + "\",\"channels\":" +
+             read("demux-channel-count") + ",\"sampleRate\":" + std::to_string(atoi(read("demux-samplerate").c_str()) / 1000.0) +
+             "}";
   }
   const bool has_picture = !film.Read("video-params/w").empty();
   Say(film.place, "sourceInfo",
       "\"programInfo\":[{\"duration\":" + std::to_string(film.length) +
-          ",\"numAudioTracks\":" + std::to_string(sounds) + ",\"numVideoTracks\":" + (has_picture ? "1" : "0") + "}]");
+          ",\"numAudioTracks\":" + std::to_string(sounds) + ",\"audioTrackInfo\":[" + kinds + "],\"numVideoTracks\":" + (has_picture ? "1" : "0") + "}]");
   if (has_picture) {
     Say(film.place, "videoInfo",
         "\"width\":" + film.Read("video-params/w") + ",\"height\":" + film.Read("video-params/h"));

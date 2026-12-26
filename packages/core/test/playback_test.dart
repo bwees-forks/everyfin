@@ -141,6 +141,9 @@ class FakeSession implements PlayerSession {
   Future<PictureWork?> getPictureWork() async => null;
 
   @override
+  Future<PlayedSound?> getPlayedSound() async => null;
+
+  @override
   Future<Arrival> getArrival() async => arrival;
 
   @override

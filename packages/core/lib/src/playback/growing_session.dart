@@ -377,6 +377,9 @@ class GrowingSession implements PlayerSession {
   @override
   Future<PictureWork?> getPictureWork() async => _inner?.getPictureWork();
 
+  @override
+  Future<PlayedSound?> getPlayedSound() async => _inner?.getPlayedSound();
+
   /// What is still being made comes in one quality.
   @override
   Future<void> setBitrate(int bitrate) async {}

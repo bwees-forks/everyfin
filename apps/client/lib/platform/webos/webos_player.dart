@@ -184,6 +184,7 @@ class WebosPlayerSession implements PlayerSession {
   int _waits = 0;
   Duration? _buffered;
   FilmContents? _contents;
+  int _sound = 0;
   Size? _size;
   VideoRangeType? _hdr;
 
@@ -397,6 +398,9 @@ class WebosPlayerSession implements PlayerSession {
   Future<PictureWork?> getPictureWork() async => null;
 
   @override
+  Future<PlayedSound?> getPlayedSound() async => _isClosed ? null : _contents?.kinds.elementAtOrNull(_sound);
+
+  @override
   Future<Arrival> getArrival() async {
     if (_isClosed) {
       return const Arrival();
@@ -463,6 +467,8 @@ class WebosPlayerSession implements PlayerSession {
       case final FilmContents contents:
         _contents = contents;
         _refuseWhatLacks(contents);
+      case FilmSound(:final place):
+        _sound = place;
       case FilmPicture(:final size, :final hdr):
         _size = size;
         _hdr = hdr;

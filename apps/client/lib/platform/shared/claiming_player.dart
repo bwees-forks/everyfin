@@ -203,6 +203,9 @@ class _ClaimingSession implements PlayerSession {
   Future<PictureWork?> getPictureWork() => _session.getPictureWork();
 
   @override
+  Future<PlayedSound?> getPlayedSound() => _session.getPlayedSound();
+
+  @override
   Future<Arrival> getArrival() => _session.getArrival();
 
   @override

@@ -5,7 +5,18 @@ import 'video_hole.dart';
 
 /// Apple's player, AVPlayer, reached through `Videos.swift`.
 class ApplePlayer extends SystemPlayer {
-  ApplePlayer(super.logger) : super(name: 'AVPlayer');
+  ApplePlayer(super.logger) : super(name: 'AVPlayer', soundNames: _soundNames);
+
+  /// Of those that Apple writes in another way than servers.
+  static const _soundNames = {
+    'aach': 'aac',
+    'aacp': 'aac',
+    'ac-3': 'ac3',
+    'ec-3': 'eac3',
+    'ec+3': 'eac3',
+    '.mp3': 'mp3',
+    'lpcm': 'pcm',
+  };
 
   /// The screen stays as it is for every video, but a song that nobody opens has to go.
   @override

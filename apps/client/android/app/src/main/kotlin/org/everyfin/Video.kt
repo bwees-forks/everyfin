@@ -401,10 +401,26 @@ class Video(
             C.COLOR_TRANSFER_HLG -> "hlg"
             else -> null
         },
+        "sound" to describeSound(),
         "received" to received.bytes,
         "busy" to received.busyMs,
         "buffered" to player.totalBufferedDuration,
     )
+
+    /** Of what has come out by now, whoever decoded it. */
+    private fun describeSound(): Map<String, Any?>? {
+        val format = player.audioFormat ?: return null
+        val pieces = player.audioDecoderCounters?.apply { ensureUpdated() }?.renderedOutputBufferCount ?: 0
+        if (pieces == 0) {
+            return null
+        }
+
+        return mapOf(
+            "codec" to format.sampleMimeType,
+            "channels" to format.channelCount.takeIf { it > 0 },
+            "sampleRate" to format.sampleRate.takeIf { it > 0 },
+        )
+    }
 
     fun close() {
         clock.removeCallbacksAndMessages(null)

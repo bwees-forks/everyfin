@@ -15,7 +15,7 @@ import 'video_hole.dart';
 /// The player that a system has for all its apps, reached over a channel. The other end keeps the videos in turn, by
 /// numbers, so the next one can be asked for while the last one still closes.
 abstract class SystemPlayer implements VideoPlayer {
-  SystemPlayer(this._logger, {required this.name, this.handsOutSubtitles = false}) {
+  SystemPlayer(this._logger, {required this.name, required this.soundNames, this.handsOutSubtitles = false}) {
     channel.setMethodCallHandler((call) async => _onCall(call));
     _shape.addListener(placePicture);
     _pictureSize.addListener(placePicture);
@@ -28,6 +28,9 @@ abstract class SystemPlayer implements VideoPlayer {
 
   /// What its makers call it.
   final String name;
+
+  /// The server's names for sound, by those of the system.
+  final Map<String, String> soundNames;
 
   /// See [PlayerSession.readSubtitles].
   final bool handsOutSubtitles;
@@ -259,6 +262,16 @@ class SystemPlayerSession implements PlayerSession {
       dropped: facts['dropped'] as int?,
       screenRate: facts['screenRate'] as double?,
       tries: facts['tries'] as int?,
+    ),
+    _ => null,
+  };
+
+  @override
+  Future<PlayedSound?> getPlayedSound() async => switch (await _describe()) {
+    {'sound': {'codec': final String codec} && final sound} => (
+      codec: _player.soundNames[codec] ?? codec.split('/').last,
+      channels: sound['channels'] as int?,
+      sampleRate: sound['sampleRate'] as int?,
     ),
     _ => null,
   };

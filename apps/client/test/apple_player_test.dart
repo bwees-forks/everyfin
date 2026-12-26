@@ -40,6 +40,20 @@ void main() {
     expect(answered, asked.difference(const {'setBitrate', 'listSubtitles'}));
   });
 
+  for (final (name, codec) in [('aac', 'aac'), ('ec-3', 'eac3'), ('.mp3', 'mp3')]) {
+    test('calls sound that is $name for Apple what the server calls it', () async {
+      messenger.setMockMethodCallHandler(
+        _channel,
+        (call) async => {
+          'sound': {'codec': name, 'channels': 6, 'sampleRate': 48000},
+        },
+      );
+      final session = await sut.open(Uri.parse('http://server/a.mp4'));
+
+      expect(await session.getPlayedSound(), (codec: codec, channels: 6, sampleRate: 48000));
+    });
+  }
+
   test('names the next song as it will be opened, and takes that back', () async {
     final address = Uri.parse('http://server/Audio/s2/stream.flac?static=true');
 

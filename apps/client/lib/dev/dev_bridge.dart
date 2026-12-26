@@ -297,16 +297,22 @@ class DevBridge {
     return _describePlace();
   }
 
-  /// What the screen shows of a video, and who decodes it.
+  /// What the screen shows of a video, who decodes it, and what is heard.
   Future<Map<String, Object?>> _describePicture() async {
     final playback = SessionScope.of(_front).player.playback;
-    final (shown, work) = await (playback.getShownRange(), playback.getPictureWork()).wait;
+    final (shown, work, sound) = await (
+      playback.getShownRange(),
+      playback.getPictureWork(),
+      playback.getPlayedSound(),
+    ).wait;
     return {
       'range': shown?.range.value,
       'isConverted': shown?.isConverted,
       'decoder': work?.decoder.name,
       'dropped': work?.dropped,
       'tries': work?.tries,
+      'sound': sound?.codec,
+      'channels': sound?.channels,
       ..._describePlace(),
     };
   }

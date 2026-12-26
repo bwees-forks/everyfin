@@ -131,6 +131,9 @@ abstract class AnewSession implements PlayerSession {
   @override
   Future<PictureWork?> getPictureWork() async => _inner?.getPictureWork();
 
+  @override
+  Future<PlayedSound?> getPlayedSound() async => _inner?.getPlayedSound();
+
   /// It comes in one quality, and is asked for anew for another.
   @override
   Future<void> setBitrate(int bitrate) async {}

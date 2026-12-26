@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:core/core.dart' show PlayedSound;
 import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 
 import 'player_services.dart';
@@ -44,11 +45,21 @@ class FilmTime extends FilmEvent {
 
 /// What is in it.
 class FilmContents extends FilmEvent {
-  const FilmContents({required this.duration, required this.pictures, required this.sounds});
+  const FilmContents({required this.duration, required this.pictures, required this.sounds, this.kinds = const []});
 
   final Duration duration;
   final int pictures;
   final int sounds;
+
+  /// Of the sound, in the order of the film. There may be fewer than [sounds], where the TV does not say.
+  final List<PlayedSound> kinds;
+}
+
+/// Which sound of the film plays now, by its place there.
+class FilmSound extends FilmEvent {
+  const FilmSound(this.place);
+
+  final int place;
 }
 
 class FilmPicture extends FilmEvent {
@@ -159,6 +170,7 @@ FilmEvent? readFilmEvent(String json) {
     {'currentTime': {'currentTime': final num position} || final num position} => FilmTime(_milliseconds(position)),
     {'bufferRange': {'remainingTime': final num ahead}} => FilmBuffer(ahead < 0 ? null : _milliseconds(ahead)),
     {'sourceInfo': {'programInfo': [final Map<String, Object?> program, ...]}} => _readContents(program),
+    {'audioInfo': {'track': final num place}} => FilmSound(place.toInt()),
     {'videoInfo': {'width': final num width, 'height': final num height} && final Map<String, Object?> about}
         when width > 0 && height > 0 =>
       FilmPicture(Size(width.toDouble(), height.toDouble()), hdr: findHdr(about['hdrType']?.toString())),
@@ -185,7 +197,28 @@ FilmContents? _readContents(Map<String, Object?> program) {
     duration: Duration(milliseconds: duration),
     pictures: pictures,
     sounds: sounds,
+    kinds: [
+      if (program['audioTrackInfo'] case final List<Object?> tracks)
+        for (final track in tracks)
+          if (track is Map<String, Object?>) _readSound(track),
+    ],
   );
 }
+
+/// The TV counts the rate in thousands.
+PlayedSound _readSound(Map<String, Object?> track) => (
+  codec: switch (track['codec']) {
+    final String codec => codec.toLowerCase(),
+    _ => null,
+  },
+  channels: switch (track['channels']) {
+    final num channels => channels.toInt(),
+    _ => null,
+  },
+  sampleRate: switch (track['sampleRate']) {
+    final num rate => (rate * 1000).round(),
+    _ => null,
+  },
+);
 
 Duration _milliseconds(num value) => Duration(milliseconds: value.toInt());

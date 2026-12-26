@@ -292,6 +292,7 @@ final class Video {
       "isDolbyVision": picture?.isDolbyVision == true,
       "colours": picture?.colours,
       "dropped": events.map(\.numberOfDroppedVideoFrames).filter { $0 > 0 }.reduce(0, +),
+      "sound": findTracks(.audio).first(where: \.isEnabled)?.assetTrack?.describeSound(),
       "received": received,
       "busy": busy,
       "buffered": end.map { Int(($0 - item.currentTime()).seconds * 1000) } ?? 0,
@@ -436,6 +437,22 @@ final class Video {
       }
       tell("ended", [:])
     }
+  }
+}
+
+extension AVAssetTrack {
+  /// Nil for what cannot be decoded.
+  fileprivate func describeSound() -> [String: Any]? {
+    guard isDecodable, let format = formatDescriptions.first.map({ $0 as! CMAudioFormatDescription }),
+      let sound = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee
+    else { return nil }
+
+    let letters = stride(from: 24, through: 0, by: -8).map { Character(UnicodeScalar(UInt8(sound.mFormatID >> $0 & 255))) }
+    return [
+      "codec": String(letters).trimmingCharacters(in: .whitespaces),
+      "channels": Int(sound.mChannelsPerFrame),
+      "sampleRate": Int(sound.mSampleRate),
+    ]
   }
 }
 

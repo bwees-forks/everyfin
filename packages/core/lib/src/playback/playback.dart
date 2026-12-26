@@ -2010,6 +2010,9 @@ class Playback {
   /// Null when nothing plays, or the device does not say.
   Future<PictureWork?> getPictureWork() async => _session?.getPictureWork();
 
+  /// Null when nothing plays, or the device does not say.
+  Future<PlayedSound?> getPlayedSound() async => _session?.getPlayedSound();
+
   /// A device that does not say what it shows is taken to show HDR as HDR, for as long as it gets the picture of the file.
   Future<void> _followRange(PlayerSession session) async {
     if (_isSoundAlone || !ShownRanges.isHdr(state.value.source)) {

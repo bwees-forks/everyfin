@@ -3,10 +3,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../picture_area.dart';
 import '../shared/system_player.dart';
+import 'android_capabilities.dart';
 
 /// The player of Google for Android, Media3, reached through `Videos.kt`.
 class AndroidPlayer extends SystemPlayer {
-  AndroidPlayer(super.logger) : super(name: 'Media3', handsOutSubtitles: true);
+  AndroidPlayer(super.logger) : super(name: 'Media3', soundNames: androidSoundNames, handsOutSubtitles: true);
 
   @override
   void rest() => SystemPlayer.channel.invokeMethod<void>('rest').ignore();

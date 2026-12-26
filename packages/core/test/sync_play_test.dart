@@ -161,6 +161,9 @@ class _ClockSession implements PlayerSession {
   Future<PictureWork?> getPictureWork() async => null;
 
   @override
+  Future<PlayedSound?> getPlayedSound() async => null;
+
+  @override
   Future<Arrival> getArrival() async => const Arrival();
 
   @override

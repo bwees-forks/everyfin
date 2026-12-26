@@ -53,6 +53,10 @@ enum PictureDecoder { graphicsChip, processor }
 /// often the player began until the first of them came. Null for what the device does not say.
 typedef PictureWork = ({PictureDecoder decoder, String? name, int? dropped, double? screenRate, int? tries});
 
+/// The sound that comes out of a video. The server looks at a channel once and keeps what it saw, so this can be another
+/// than it says. The [codec] goes by the name that servers have for it. Null for what the device does not say.
+typedef PlayedSound = ({String? codec, int? channels, int? sampleRate});
+
 class PlayerException implements Exception {
   const PlayerException(this.reason, {this.isRefusal = false});
 
@@ -105,7 +109,7 @@ class Arrival {
 }
 
 /// Plays one stream. Closing it at any time makes calls still waiting on it fail, but for [getShownRange],
-/// [getPictureWork], [getArrival] and [listSubtitles]: those never fail, and may have nothing to tell.
+/// [getPictureWork], [getPlayedSound], [getArrival] and [listSubtitles]: those never fail, and may have nothing to tell.
 abstract interface class PlayerSession {
   Stream<PlayerEvent> get events;
 
@@ -143,6 +147,9 @@ abstract interface class PlayerSession {
 
   /// Null when the device does not say, or when there is no picture.
   Future<PictureWork?> getPictureWork();
+
+  /// Null when the device does not say, or when there is no sound.
+  Future<PlayedSound?> getPlayedSound();
 
   Future<Arrival> getArrival();
 

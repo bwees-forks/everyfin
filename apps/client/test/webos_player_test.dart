@@ -773,6 +773,60 @@ void main() {
       expect(await session.getShownRange(), (range: VideoRangeType.hlg, isConverted: false));
     });
 
+    test('and says which sound plays, also after another one was chosen', () async {
+      final session = await open();
+      expect(await session.getPlayedSound(), isNull, reason: 'the TV has not said');
+      films
+        ..say({
+          'sourceInfo': {
+            'programInfo': [
+              {
+                'duration': 600000,
+                'numAudioTracks': 2,
+                'audioTrackInfo': [
+                  {'codec': 'AAC', 'channels': 2, 'sampleRate': 44.0999985, 'trackId': 2},
+                  {'codec': 'eac3', 'channels': 6, 'trackId': 3},
+                ],
+              },
+            ],
+          },
+        })
+        ..say({
+          'audioInfo': {'track': 0, 'dualMono': false},
+        });
+      expect(await session.getPlayedSound(), (codec: 'aac', channels: 2, sampleRate: 44100));
+
+      films.say({
+        'audioInfo': {'track': 1, 'dualMono': false},
+      });
+
+      expect(await session.getPlayedSound(), (codec: 'eac3', channels: 6, sampleRate: null));
+      await session.close();
+      expect(await session.getPlayedSound(), isNull);
+    });
+
+    test('and still knows how many there are where a TV describes them in another way', () async {
+      final session = await open();
+
+      films.say({
+        'sourceInfo': {
+          'programInfo': [
+            {
+              'duration': 600000,
+              'numAudioTracks': 3,
+              'audioTrackInfo': [
+                {'codec': 86018, 'channels': '2', 'sampleRate': '48'},
+              ],
+            },
+          ],
+        },
+      });
+
+      expect(await session.selectAudio((count) => count - 1), isTrue);
+      expect(films.asked.last.value, 2);
+      expect(await session.getPlayedSound(), (codec: null, channels: null, sampleRate: null));
+    });
+
     testWidgets('and asks what the screen shows no more often than that can change', (tester) async {
       final session = await open();
       await [session.getShownRange(), session.getShownRange()].wait;

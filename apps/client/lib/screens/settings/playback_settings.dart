@@ -191,12 +191,7 @@ class PlaybackSettings extends StatelessWidget {
         device.maxAudioChannels,
         label: t('audio_channels'),
         choices: const [null, 1, 2, 6, 8],
-        describe: (channels) => switch (channels) {
-          null => t('as_the_file'),
-          1 => t('mono'),
-          2 => t('stereo'),
-          final int channels => '${channels - 1}.1',
-        },
+        describe: (channels) => channels == null ? t('as_the_file') : formatChannels(channels),
       ),
       SettingRow.flag(device.areChannelsForAll, label: t('audio_channels_for_all')),
       codecRow(device.convertedVideoCodec, capabilities.segmentVideoCodecs, label: t('converted_video')),
