@@ -28,6 +28,9 @@ class PreviewSheetsState extends State<PreviewSheets> {
   final _packed = <Uri, Future<Uint8List>>{};
   ({Uri uri, ui.Image image})? _last;
 
+  /// Ends with the unpacking that was asked for last.
+  Future<void> _turn = Future.value();
+
   /// The sheet when it is still unpacked. Whoever gets one gives it back.
   ui.Image? find(Uri uri) => switch (_last) {
     (uri: final here, :final image) when here == uri => image.clone(),
@@ -37,10 +40,13 @@ class PreviewSheetsState extends State<PreviewSheets> {
   /// Unpacked at most [width] wide, or null when it [isWanted] no more by then. Whoever gets one gives it back.
   Future<ui.Image?> load(Uri uri, {required int width, required bool Function() isWanted}) async {
     final bytes = await fetch(uri);
-    if (!isWanted()) {
-      return null;
-    }
+    // One after the other, or a mark that goes to and fro has several unpacked at once, and the same one more than once.
+    final turn = _turn.then<ui.Image?>((_) => isWanted() ? find(uri) ?? _unpack(uri, bytes, width, isWanted) : null);
+    _turn = turn.then<void>((_) {}, onError: (_) {});
+    return turn;
+  }
 
+  Future<ui.Image?> _unpack(Uri uri, Uint8List bytes, int width, bool Function() isWanted) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     final codec = await PaintingBinding.instance.instantiateImageCodecWithSize(
       buffer,

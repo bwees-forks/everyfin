@@ -232,5 +232,25 @@ void main() {
       expect(times, 0);
       await ctx.finish();
     });
+
+    testWidgets('a sheet is unpacked once, however often the mark came back to it while it was on its way', (
+      tester,
+    ) async {
+      final ctx = await play(tester);
+      final late = pictures.hold = Completer();
+      count();
+      for (final key in [right, right, right, right, left, right, left, left, left]) {
+        await move(ctx, key);
+      }
+      expect(find.text('1:50'), findsWidgets, reason: 'on the first sheet');
+      expect(sheets(), ['0.jpg', '1.jpg']);
+
+      late.complete();
+      await ctx.settlePictures();
+
+      expect(times, 1);
+      expect(drawn(tester), isNotNull);
+      await ctx.finish();
+    });
   });
 }
