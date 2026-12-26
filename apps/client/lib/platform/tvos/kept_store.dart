@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 /// The settings and sign-ins on an Apple TV, where no file of an app is safe, see `Kept.swift`. They are kept as a whole.
 class KeptStore implements KeyValueStore {
-  KeptStore._(this._logger, this._values);
+  KeptStore._(this._values);
 
   static const _channel = MethodChannel('client/kept');
 
@@ -11,10 +11,8 @@ class KeptStore implements KeyValueStore {
   /// take more than a byte.
   static const _most = 400 << 10;
 
-  static Future<KeptStore> open(Logger logger) async =>
-      KeptStore._(logger, (await _channel.invokeMapMethod<String, String>('recall'))!);
+  static Future<KeptStore> open() async => KeptStore._((await _channel.invokeMapMethod<String, String>('recall'))!);
 
-  final Logger _logger;
   final Map<String, String> _values;
   Future<void> _lastWrite = Future.value();
 
@@ -22,13 +20,14 @@ class KeptStore implements KeyValueStore {
   String? read(String key) => _values[key];
 
   @override
-  Future<void> write(String key, String? value) {
+  Future<void> write(String key, String? value) async {
     if (value == null) {
       _values.remove(key);
     } else {
+      _requireRoom(key, value);
       _values[key] = value;
     }
-    return _save();
+    await _save();
   }
 
   @override
@@ -40,12 +39,14 @@ class KeptStore implements KeyValueStore {
   @override
   Future<void> flush() => _lastWrite.onError((_, _) {});
 
-  Future<void> _save() async {
-    final length = _values.entries.fold(0, (sum, entry) => sum + entry.key.length + entry.value.length);
+  /// What is too long never gets in, or nothing else could be kept from then on.
+  void _requireRoom(String key, String value) {
+    final others = _values.entries.where((entry) => entry.key != key);
+    final length = others.fold(key.length + value.length, (sum, entry) => sum + entry.key.length + entry.value.length);
     if (length > _most) {
-      return _logger.error('The settings have become too long to keep: $length');
+      throw PlatformException(code: 'full', message: 'No room to keep $key: $length');
     }
-
-    await (_lastWrite = _channel.invokeMethod<void>('keep', _values));
   }
+
+  Future<void> _save() => _lastWrite = _channel.invokeMethod<void>('keep', _values);
 }

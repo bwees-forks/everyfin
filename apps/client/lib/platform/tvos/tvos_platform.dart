@@ -47,7 +47,7 @@ class TvosPlatform implements ClientPlatform {
     final (facts, abilities, store) = await (
       device.describe(),
       AppleAbilities.ask(logger, landsExactly: true),
-      KeptStore.open(logger),
+      KeptStore.open(),
     ).wait;
     if (facts.isSimulated) {
       _ignoreSecondHighlight();

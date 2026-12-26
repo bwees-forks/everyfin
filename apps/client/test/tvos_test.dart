@@ -60,10 +60,8 @@ void main() {
 
   group('KeptStore', () {
     late Map<Object?, Object?> kept;
-    late MemoryLogger logger;
     setUp(() {
       kept = {'a/1': 'one'};
-      logger = MemoryLogger();
       messenger.setMockMethodCallHandler(_kept, (call) async {
         if (call.method == 'keep') {
           kept = call.arguments as Map<Object?, Object?>;
@@ -74,23 +72,23 @@ void main() {
     tearDown(() => messenger.setMockMethodCallHandler(_kept, null));
 
     test('has what was kept before', () async {
-      final sut = await KeptStore.open(logger);
+      final sut = await KeptStore.open();
 
       expect([sut.read('a/1'), sut.read('a/2')], ['one', null]);
     });
 
     test('keeps the last of several quick writes, and forgets', () async {
-      final sut = await KeptStore.open(logger);
+      final sut = await KeptStore.open();
       await Future.wait([sut.write('b', '1'), sut.write('b', '2'), sut.write('c', '3'), sut.write('c', null)]);
       expect(kept, {'a/1': 'one', 'b': '2'});
 
       await sut.removeAll('a/');
       expect(kept, {'b': '2'});
-      expect((await KeptStore.open(logger)).read('b'), '2');
+      expect((await KeptStore.open()).read('b'), '2');
     });
 
     test('is through with everything once it is flushed, also when something could not be kept', () async {
-      final sut = await KeptStore.open(logger);
+      final sut = await KeptStore.open();
       messenger.setMockMethodCallHandler(_kept, (_) async => throw PlatformException(code: 'failed'));
       final failed = expectLater(sut.write('b', '1'), throwsA(isA<PlatformException>()));
 
@@ -99,13 +97,22 @@ void main() {
       await failed;
     });
 
-    test('keeps what it had when tvOS would end the app for more', () async {
-      final sut = await KeptStore.open(logger);
+    test('refuses only what tvOS would end the app for, and keeps what comes after', () async {
+      final sut = await KeptStore.open();
+      await sut.write('b', 'x' * (300 << 10));
 
-      await sut.write('b', 'x' * (500 << 10));
+      for (final (key, length) in [('b', 500 << 10), ('c', 200 << 10)]) {
+        await expectLater(sut.write(key, 'y' * length), throwsA(isA<PlatformException>()), reason: key);
+      }
+      expect((sut.read('b')!.length, sut.read('c')), (300 << 10, null));
 
-      expect(kept, {'a/1': 'one'});
-      expect(logger.errors.single, contains('too long'));
+      await sut.write('b', 'x' * (350 << 10));
+      await sut.write('d', 'little');
+      final again = await KeptStore.open();
+      expect(
+        [again.read('a/1'), again.read('b')!.length, again.read('c'), again.read('d')],
+        ['one', 350 << 10, null, 'little'],
+      );
     });
   });
 
