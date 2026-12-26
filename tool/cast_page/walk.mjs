@@ -283,6 +283,19 @@ for (const file of CAST_SERVERS.split(':')) {
         assert.deepEqual([header, parts.filter((number) => number === first).length], [-1, 1], `${parts}`);
       });
 
+      test('asks for less of a film when the server cannot make so much', async () => {
+        const wishes = () => ctx.door.asked.filter(({ url }) => /PlaybackInfo/.test(url)).map(({ body }) => JSON.parse(body));
+        const made = { Width: 3840, IsVideoDirect: false, HardwareAccelerationType: 'none', Framerate: 0 };
+        ctx.door.answers.set('/Sessions', [{ Id: 'other' }, { Id: 'this', TranscodingInfo: made }]);
+        ctx.door.delay = (path) => (/\/hls1\//.test(path) && wishes().length < 2 ? 60000 : 0);
+        ctx.play([ctx.find('The Glass Harbour')], { at: 120, tracks: { subtitle: 3 } });
+        await ctx.state(({ phase }) => phase === 'playing');
+        await ctx.moves(120);
+        const LESS = 1e7;
+        assert.deepEqual(wishes().map(({ MaxStreamingBitrate: most }) => most), [contract.app.LOAD.customData.limit, LESS]);
+        assert.deepEqual(wishes().map(({ SubtitleStreamIndex: words }) => words), [3, 3]);
+      });
+
       test('says that the server takes its time', async () => {
         let answer;
         ctx.door.answers.set('/PlaybackInfo', new Promise((done) => (answer = done)));

@@ -13,6 +13,10 @@ const LINE = 'urn:x-cast:org.everyfin.cast';
 const VERSION = 2;
 /** In bits per second, when nobody has said how much a title may have. */
 const MOST = 1e8;
+/** A server that cannot make 4K in time often manages the 1080p that it makes of so little. */
+const LESS = 1e7;
+/** The first piece in 4K is there 3 to 6 seconds after its first picture, so a server without that one by now is slow. */
+const STRUGGLES = 8000;
 const REPORTS = 10000;
 const TELLS = 5000;
 /** So many seconds before the end the server hears of the next title, and may begin with what it has to do for it. */
@@ -165,9 +169,22 @@ async function open(at, { from = 0, tracks, like, without, isQuiet, isPaused = f
     if (isQuiet) show();
     begin(opened);
     player.load(opened, { at: from, isPaused, sign: server.sign });
+    setTimeout(() => mine === turn && ease(() => open(at, Object.assign({}, wish, { isPaused, isQuiet: true }))), STRUGGLES);
   } catch (problem) {
     if (mine === turn) onTrouble(problem, () => open(at, Object.assign({}, wish, { isPaused, isQuiet: true })));
   }
+}
+
+/** Asks for less, and [again] for the film, where the server makes 4K with its processor and has not one picture of it yet. */
+async function ease(again) {
+  if (hasMoved || limit <= LESS) return;
+  const mine = turn;
+  const all = await server.ask(`/Sessions?deviceId=${server.id}`).catch(() => []);
+  const { TranscodingInfo: made } = all.find((session) => session.TranscodingInfo) || {};
+  if (mine !== turn || hasMoved || !made) return;
+  if (made.IsVideoDirect || made.HardwareAccelerationType !== 'none' || made.Width <= 1920 || made.Framerate !== 0) return;
+  limit = LESS;
+  again();
 }
 
 /** [opened] is what is on from now on, whether it moves already or not. */
