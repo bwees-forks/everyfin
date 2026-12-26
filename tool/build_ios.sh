@@ -6,6 +6,7 @@
 # stays in one folder: MAC_FOLDER, or else everyfin-build in the home of whoever signs in.
 # "simulator" as the first argument builds for a simulated device instead, which is what tool/device/ios.sh installs.
 # DEV_BRIDGE and APP_SUFFIX are the same as for tool/build_macos.sh. Such a build makes no sound and stops nobody else's.
+# FOR_SHOPS=yes makes what goes to Apple's shop, which does not look for new versions.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 folder=$root/apps/client/build/ios
@@ -17,11 +18,11 @@ if [[ -n ${MAC:-} ]]; then
   ssh "$MAC" "mkdir -p $(printf %q "$there")/{ios,home,tmp}"
   rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs,tool,.gitignore} "$MAC:$there/ios/"
   # Every tool writes into this folder only, and leaves the rest of the Mac to whoever uses it.
-  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "$number" "$@")" <<'THERE'
+  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "${FOR_SHOPS:-}" "$number" "$@")" <<'THERE'
 cd "$1" && there=$PWD
 export HOME=$there/home CFFIXED_USER_HOME=$there/home TMPDIR=$there/tmp PUB_CACHE=$there/pub-cache OFFICIAL_FLUTTER_ROOT=$there/flutter
-export DEV_BRIDGE=$2 APP_SUFFIX=$3 BUILD_NUMBER=$4
-shift 4
+export DEV_BRIDGE=$2 APP_SUFFIX=$3 FOR_SHOPS=$4 BUILD_NUMBER=$5
+shift 5
 nice ios/tool/setup.sh ios && nice ios/tool/build_ios.sh "$@"
 THERE
   rm -rf "$folder"
@@ -46,6 +47,7 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   export FLUTTER_XCODE_SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEVELOPMENT
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
+[[ ${FOR_SHOPS:-} != yes ]] || set -- --dart-define=FOR_SHOPS=yes "$@"
 flutter=("$flutter" --no-version-check)
 copy=$root/.toolchain/ios
 copy_code "$copy"
@@ -79,6 +81,7 @@ if grep -rlF "$root" "$app"; then
   echo "The files above name the Mac that they were built on"
   exit 1
 fi
+check_for_shops "$app"
 # It has what it always had, and asks for nothing new. What it asks for and what it does out of sight count as well.
 list_content() {
   (cd "$folder/Payload" && find . -type f | sed 's|^\./||')

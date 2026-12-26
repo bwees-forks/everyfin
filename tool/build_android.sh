@@ -9,6 +9,8 @@
 # and keyPassword. Without it the file is signed with a key that is made here and is good for trying only.
 # CAR_SCREEN=yes makes a file for people who install it by hand: Android Auto has the pages of the app on the screen of a car as
 # well then, while that is parked. It says that it is a game, so it is nothing for everybody, and offers no new versions. See docs/car.md.
+# FOR_SHOPS=yes makes what goes to a shop. It cannot look for new versions or install them, because the shop does that, and Google's
+# takes no app that can. Every other script here that builds the app for a system with a shop takes this too.
 # CHECKSUMS=new writes down anew what Gradle may fetch, with checksums. That is needed once another version of Flutter, Gradle
 # or a plugin is used, and has to be looked through and committed.
 set -euo pipefail
@@ -17,6 +19,15 @@ suffix=${APP_SUFFIX:-}
 if [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${suffix:-dev}
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
+fi
+name=everyfin${suffix:+-$suffix}
+if [[ ${CAR_SCREEN:-} == yes ]]; then
+  name+=-car
+fi
+if [[ ${FOR_SHOPS:-} == yes ]]; then
+  [[ ${CAR_SCREEN:-} != yes ]] || { echo "No shop takes the file for the screen of a car, because it says that it is a game"; exit 1; }
+  name+=-shops
+  set -- --dart-define=FOR_SHOPS=yes "$@"
 fi
 # Copies for trying go over each other in any order, so all of them have the same.
 number=1000
@@ -33,7 +44,7 @@ fi
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$copy:/everyfin" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" -v "$home:/home/builder" \
   -e HOME=/home/builder -e GRADLE_USER_HOME=/home/builder/gradle -e ANDROID_USER_HOME=/home/builder/android \
-  -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e APP_SUFFIX="$suffix" -e GRADLE_OPTS -e CHECKSUMS -e CAR_SCREEN \
+  -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e APP_SUFFIX="$suffix" -e GRADLE_OPTS -e CHECKSUMS -e CAR_SCREEN -e FOR_SHOPS \
   "${keys[@]}" -w /everyfin/apps/client "$android_image" bash -euc '
     flutter=$1; shift
     "$flutter" pub get --enforce-lockfile
@@ -55,11 +66,12 @@ docker run --rm --user "$(id -u):$(id -g)" \
 if [[ ${CHECKSUMS:-} == new ]]; then
   cp "$copy/apps/client/android/gradle/verification-metadata.xml" "$root/apps/client/android/gradle/"
 fi
-name=everyfin${suffix:+-$suffix}
-if [[ ${CAR_SCREEN:-} == yes ]]; then
-  name+=-car
-fi
+built=$copy/apps/client/build/app/outputs/flutter-apk/app-release.apk
+opened=$copy/apps/client/build/opened
+rm -rf "$opened"
+unzip -q "$built" -d "$opened"
+check_for_shops "$opened"
 package=$root/apps/client/build/android/$name.apk
 mkdir -p "$(dirname "$package")"
-cp "$copy/apps/client/build/app/outputs/flutter-apk/app-release.apk" "$package"
+cp "$built" "$package"
 ls -l "$package"

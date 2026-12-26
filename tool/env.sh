@@ -55,6 +55,15 @@ build_number() {
   echo $(((changed - 1767225600) / 60))
 }
 
+# Ends the build when what it made for shops still looks for new versions somewhere in the folder $1. See `isForShops` in Dart.
+check_for_shops() {
+  [ "${FOR_SHOPS:-}" = yes ] || return 0
+  ! grep -rlF latest/download/newest.json "$1" || {
+    echo "The files above look for new versions by themselves, which no copy for a shop may do"
+    exit 1
+  }
+}
+
 # Brings the code of the app, as it is right now, into a folder of its own. Every Flutter leaves notes beside the code
 # about the packages it found, and two of them in one place take each other's.
 copy_code() {

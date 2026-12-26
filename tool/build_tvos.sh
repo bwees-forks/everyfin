@@ -2,7 +2,7 @@
 # Builds the app for the Apple TV, on a Mac with Xcode, after tool/setup.sh tvos there. It lands in apps/client/build/tvos
 # as everyfin-<version>-tvos.ipa, without a signature: whoever puts it on a device signs it. Extra arguments go to the build.
 # "simulator" as the first argument builds for a simulated one instead, which is what "tool/device/ios.sh tv install" puts there.
-# MAC, MAC_FOLDER, DEV_BRIDGE and APP_SUFFIX are the same as for tool/build_ios.sh.
+# MAC, MAC_FOLDER, DEV_BRIDGE, APP_SUFFIX and FOR_SHOPS are the same as for tool/build_ios.sh.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 folder=$root/apps/client/build/tvos
@@ -14,12 +14,12 @@ if [[ -n ${MAC:-} ]]; then
   ssh "$MAC" "mkdir -p $(printf %q "$there")/{tvos,home,tmp}"
   rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs,tool,.gitignore} "$MAC:$there/tvos/"
   # Every tool writes into this folder only, and leaves the rest of the Mac to whoever uses it.
-  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "$number" "$@")" <<'THERE'
+  ssh "$MAC" /bin/bash -s -- "$(printf '%q ' "$there" "${DEV_BRIDGE:-}" "${APP_SUFFIX:-}" "${FOR_SHOPS:-}" "$number" "$@")" <<'THERE'
 cd "$1" && there=$PWD
 export HOME=$there/home CFFIXED_USER_HOME=$there/home TMPDIR=$there/tmp PUB_CACHE=$there/pub-cache
 export OFFICIAL_FLUTTER_ROOT=$there/flutter FLUTTER_TVOS_ROOT=$there/flutter-tvos
-export DEV_BRIDGE=$2 APP_SUFFIX=$3 BUILD_NUMBER=$4
-shift 4
+export DEV_BRIDGE=$2 APP_SUFFIX=$3 FOR_SHOPS=$4 BUILD_NUMBER=$5
+shift 5
 nice tvos/tool/setup.sh tvos && nice tvos/tool/build_tvos.sh "$@"
 THERE
   rm -rf "$folder"
@@ -50,6 +50,7 @@ SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEVELOPMENT
 END
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
+[[ ${FOR_SHOPS:-} != yes ]] || set -- --dart-define=FOR_SHOPS=yes "$@"
 # It would sign its engine with a certificate of whoever uses this Mac.
 export TVOS_ENGINE_SKIP_SIGNING=1
 flutter_tvos=("$flutter_tvos" --no-version-check)
@@ -85,6 +86,7 @@ if (($(grep -rhoaF "$root" "$app" | wc -l) != $(grep -rhoaF "$made" "$app" | wc 
   echo "Something in $app names the Mac that it was built on"
   exit 1
 fi
+check_for_shops "$app"
 # As with an iPhone, it has what it always had.
 list_content() {
   (cd "$folder/Payload" && find . -type f | sed 's|^\./||')

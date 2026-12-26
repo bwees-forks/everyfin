@@ -3,6 +3,7 @@
 # apps/client/build/webos. tool/setup.sh webos brings what this needs.
 # DEV_BRIDGE=http://<pc>:8787 builds the development version: a separate app beside the real one, with settings of its own,
 # that reports to tool/device/bridge.py and writes into a log on the TV. APP_SUFFIX=rig names another one, also without that.
+# FOR_SHOPS=yes makes what goes to a shop, which does not look for new versions.
 # WINDOW_LOG=yes has that log hold all that the app and the window system of the TV say to each other.
 # WITHOUT_PERMISSIONS=yes leaves out the list of what the app may ask the TV. With one, a TV with webOS 26 holds the app to it, and
 # without it that TV says what it would answer to anybody.
@@ -42,6 +43,7 @@ elif [[ ${WITHOUT_PERMISSIONS:-} == yes ]]; then
   echo "WITHOUT_PERMISSIONS is only for development builds."
   exit 1
 fi
+[[ ${FOR_SHOPS:-} != yes ]] || set -- --dart-define=FOR_SHOPS=yes "$@"
 [ -z "${WINDOW_SIZE:-}" ] || sed -i -E "s/(\"resolution\": \")[^\"]+/\1$WINDOW_SIZE/" "$copy/apps/client/webos/meta/appinfo.json"
 docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-8g}" --cpus "${BUILD_CPUS:-6}" \
   -v "$copy:/everyfin" -v "$FLUTTER_WEBOS_ROOT:$FLUTTER_WEBOS_ROOT" -v "$WEBOS_NDK_ROOT:/webos-ndk:ro" -v "$PUB_CACHE:$PUB_CACHE" \

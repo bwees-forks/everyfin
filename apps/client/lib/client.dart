@@ -87,7 +87,8 @@ Services _newServices(ClientPlatform platform, ClientLogger logger, HttpClient h
     requestsTransport: IoTransport(),
     socketConnector: const IoSocketConnector(),
     files: HttpFileReader(),
-    releases: kReleaseMode && devBridgeUrl.isEmpty ? GithubReleases() : null,
+    // Asked first, or else the compiler keeps all of it in a copy for shops as well.
+    releases: !isForShops && kReleaseMode && devBridgeUrl.isEmpty ? GithubReleases() : null,
     castReach: platform.castSearch == null
         ? null
         : (

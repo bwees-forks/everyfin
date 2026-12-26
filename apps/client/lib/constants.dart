@@ -7,6 +7,10 @@ const releasesPage = 'https://$sourceAddress/releases';
 /// which removes the bridge from the app.
 const devBridgeUrl = String.fromEnvironment('DEV_BRIDGE');
 
+/// Whether this copy is for a shop, as `FOR_SHOPS=yes` makes it with every script in `tool` that builds the app. A shop brings
+/// new versions itself, and some take no app that looks for them on its own.
+const isForShops = String.fromEnvironment('FOR_SHOPS') == 'yes';
+
 /// How long a device may take to say what it is and to read its settings. After that something is wrong.
 const startLimit = Duration(seconds: 30);
 

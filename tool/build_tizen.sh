@@ -3,6 +3,7 @@
 # DEV_BRIDGE=http://<pc>:8787 builds the development version: a separate app beside the real one,
 # with settings of its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another
 # one, for tests that must not disturb a person using the first.
+# FOR_SHOPS=yes makes what goes to a shop, which does not look for new versions.
 # PLACE is the folder the code seems to be in while it is built, because its name ends up in the package.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -17,6 +18,7 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   sed -E "s/(package|appid)=\"([^\"]+)\"/\1=\"\2.$suffix\"/; s/<label>(.*)<\/label>/<label>\1 ($suffix)<\/label>/" "$manifest" >"$used"
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
+[[ ${FOR_SHOPS:-} != yes ]] || set -- --dart-define=FOR_SHOPS=yes "$@"
 # What was compiled earlier has the names of the folders of that time inside.
 earlier=$FLUTTER_TIZEN_ROOT/embedding/csharp/Tizen.Flutter.Embedding/obj
 mkdir -p "$earlier"

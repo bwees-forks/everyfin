@@ -88,7 +88,7 @@ class Services {
   final ApiSocketConnector socketConnector;
   final FileReader files;
 
-  /// Null in a copy for development, which nobody replaces with a release.
+  /// Null in a copy for development, which nobody replaces with a release, and in one for a shop, which does that itself.
   final ReleasePage? releases;
 
   /// Null where nothing plays on Chromecasts from here, as on a TV.

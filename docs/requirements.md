@@ -1361,7 +1361,7 @@ It is at `https://everyfin.org/cast/`, and used from the day on that the app kno
 ### ATV-3: what belongs to the device
 
 - Sign-ins and settings are never copied: not to the cloud, and not when somebody moves to a new device. No other app can read them.
-- The app may use the network, see what kind it is, and install its own new versions (VER-2). It asks for nothing else. On a Fire TV it may also hear from Alexa (DEV-5), which nobody is asked about.
+- The app may use the network, see what kind it is, and install its own new versions (VER-2), the last not in a version from a shop. It asks for nothing else. On a Fire TV it may also hear from Alexa (DEV-5), which nobody is asked about.
 - What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
@@ -2377,8 +2377,9 @@ What someone has taken along to where the server cannot be reached.
 - Where the device takes the app only from a computer or a shop, as an iPhone and the TVs of Samsung and LG do, nothing comes up. A line beside the version in the settings says which one is out.
 - "About Everyfin" says which version runs, when the client last looked and what it found, and has "Look for a new version now".
 - A version for development never asks, and neither does one that a shop has installed.
+- What goes to a shop is a version of its own (`FOR_SHOPS=yes`, the same for every system). The shop brings new versions, so nothing in it can look for them or install them, "About Everyfin" says nothing about them, and on Android it does not ask for the right to install.
 
-**Check:** put up a page with a newer version, and open the client five times within an hour: it asks for the file once. Press Later, and open it again: it is quiet. Play a film for a day: nothing is asked and nothing comes up. Do the same without internet. Read what goes over the line: there is nothing of the device, the person or the server in it.
+**Check:** put up a page with a newer version, and open the client five times within an hour: it asks for the file once. Press Later, and open it again: it is quiet. Play a film for a day: nothing is asked and nothing comes up. Do the same without internet. Read what goes over the line: there is nothing of the device, the person or the server in it. Put a version for shops on an Android phone: under "Install unknown apps" in its settings the app is not there, and "About Everyfin" has no line about new versions.
 
 ### VER-2: installing one on Android
 

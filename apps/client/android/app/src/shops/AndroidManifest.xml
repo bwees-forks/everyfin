@@ -1,0 +1,10 @@
+<!-- Only in what FOR_SHOPS=yes tool/build_android.sh makes. A shop brings new versions itself, and Google's takes no app that may
+     install others and uses that for itself. So all that Installer.kt needs is taken out here. The app never asks it for anything
+     then, see `isForShops` in Dart. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove"/>
+    <application>
+        <receiver android:name=".InstallReceiver" tools:node="remove"/>
+    </application>
+</manifest>

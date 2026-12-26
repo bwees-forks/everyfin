@@ -135,6 +135,23 @@ void main() {
     expect(read('kotlin/org/everyfin/Installer.kt'), contains('!isForCarScreen()'), reason: 'an update would lose it');
   });
 
+  test('cannot install new versions of itself in the file for shops, which take none that can', () {
+    final shops = File('android/app/src/shops/AndroidManifest.xml').readAsStringSync();
+    expect(findAll('<uses-permission android:name="([^"]+)" tools:node="remove"/>', shops), [
+      'android.permission.REQUEST_INSTALL_PACKAGES',
+      'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+    ]);
+    expect(findAll('<receiver android:name="([^"]+)" tools:node="remove"/>', shops), ['.InstallReceiver']);
+    // Whatever it takes away has to be there under that name, or it would take away nothing.
+    for (final name in findAll('android:name="([^"]+)"', shops)) {
+      expect(manifest, contains('android:name="$name"'));
+    }
+
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(gradle, contains('wish("FOR_SHOPS") == "yes"'));
+    expect(gradle, matches(r'if \(isForShops\) \{\s+sourceSets[^\n]+src/shops/AndroidManifest[.]xml'));
+  });
+
   test('opens the address of a title, from a browser too', () {
     final Uri(:scheme, :host) = Uri.parse('${const TitleAddress(serverId: 's1', itemId: 'm1')}');
     final filter = findAll(
