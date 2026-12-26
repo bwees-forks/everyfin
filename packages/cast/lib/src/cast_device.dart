@@ -28,6 +28,24 @@ class CastDevice {
     return running;
   }
 
+  /// Whether it would show [page]. One that is not out for everybody is there only for the devices that were named for it.
+  /// Changes nothing on the device.
+  Future<bool> knows(String page) async {
+    final answer = await line.ask(
+      deviceNamespace,
+      to: castDevice,
+      question: {
+        'type': 'GET_APP_AVAILABILITY',
+        'appId': [page],
+      },
+      limit: knownLimit,
+    );
+    return switch (answer) {
+      {'availability': final Json pages} => pages[page] == 'APP_AVAILABLE',
+      _ => false,
+    };
+  }
+
   /// Puts [page] on the device, in place of what was there.
   Future<CastPage> launch(String page) async {
     // It often answers before the page is up, and tells that later.

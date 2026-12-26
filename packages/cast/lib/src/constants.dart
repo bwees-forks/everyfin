@@ -14,6 +14,9 @@ const pulsesInVain = 2;
 const openLimit = Duration(seconds: 5);
 const answerLimit = Duration(seconds: 10);
 
+/// Whether it knows a page a device says at once, or after a word with Google. Somebody waits for what comes after that.
+const knownLimit = Duration(seconds: 2);
+
 /// A device may have to wake up first, and gets every page from the internet.
 const launchLimit = Duration(seconds: 20);
 

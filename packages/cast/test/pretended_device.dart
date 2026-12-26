@@ -48,7 +48,7 @@ class PretendedDevice {
   /// Without a network. Only [connect] leads to it, and its time is that of the test.
   PretendedDevice({Map<String, PretendedPage Function()> pages = const {}}) : this._(null, pages, _usualPatience);
 
-  PretendedDevice._(this._server, this._pages, this._patience) {
+  PretendedDevice._(this._server, this.pages, this._patience) {
     _server?.listen((socket) {
       unawaited(socket.done.then<void>((_) {}, onError: (_) {}));
       _Sender(this, socket, add: socket.add, hangUp: socket.destroy);
@@ -71,7 +71,9 @@ class PretendedDevice {
   }
 
   final SecureServerSocket? _server;
-  final Map<String, PretendedPage Function()> _pages;
+
+  /// Those that it knows.
+  final Map<String, PretendedPage Function()> pages;
   final Duration _patience;
   final _senders = <_Sender>[];
   int _started = 0;
@@ -196,7 +198,7 @@ class PretendedDevice {
   void _launch(String id) {
     _running?.page.end();
     final session = 'session-${++_started}';
-    final page = _pages[id]!();
+    final page = pages[id]!();
     page.say = (namespace, words, {to}) {
       for (final sender in _senders) {
         if (sender.greeted.contains(session) && (to == null || to == sender.name)) {
@@ -321,8 +323,15 @@ class _Sender {
     switch (words) {
       case {'type': 'GET_STATUS'}:
         answerStatus(_device._status);
+      case {'type': 'GET_APP_AVAILABILITY', 'appId': final List<Object?> ids}:
+        answer({
+          'responseType': 'GET_APP_AVAILABILITY',
+          'availability': {
+            for (final id in ids) '$id': _device.pages.containsKey(id) ? 'APP_AVAILABLE' : 'APP_UNAVAILABLE',
+          },
+        });
       case {'type': 'LAUNCH', 'appId': final String id}:
-        if (!_device._pages.containsKey(id)) {
+        if (!_device.pages.containsKey(id)) {
           return refuse('LAUNCH_ERROR', 'NOT_FOUND');
         }
         if (_device._isResting) {

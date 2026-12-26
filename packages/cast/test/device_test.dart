@@ -53,6 +53,25 @@ void main() {
     expect(status.isStandby, isFalse);
   });
 
+  group('knows', () {
+    test('says which pages the device would show, and changes nothing', () async {
+      expect((await sut.knows('COUNTER'), await sut.knows('STRANGE')), (true, false));
+      expect(device.page, isNull);
+    });
+
+    test('is a no from a device that does not take the question', () async {
+      device.refuses = (words) => words['type'] == 'GET_APP_AVAILABILITY';
+
+      expect(await sut.knows('COUNTER'), isFalse);
+    });
+
+    test('does not wait long for an answer', () async {
+      device.isStuck = true;
+
+      await expectLater(sut.knows('COUNTER').timeout(const Duration(seconds: 4)), throwsA(isA<CastUnanswered>()));
+    });
+  });
+
   group('launch', () {
     test('waits until the page is there, and speaks with it', () async {
       final page = await sut.launch('COUNTER');
