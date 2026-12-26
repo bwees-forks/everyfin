@@ -93,7 +93,7 @@ class _PlaceBarState extends State<PlaceBar> {
         onHold: (spot) => setState(() => _target = _placeAt(spot)),
         onDrop: _choose,
         onCancel: _letGo,
-        onPoint: (isPointed) => setState(() => _isPointed = isPointed),
+        onPoint: (isPointed) => mounted ? setState(() => _isPointed = isPointed) : null,
         child: SizedBox(
           height: _height,
           child: Stack(

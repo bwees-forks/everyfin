@@ -484,7 +484,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  void _onPoint(bool isPointed) => setState(() => _isLinePointed = isPointed);
+  void _onPoint(bool isPointed) => mounted ? setState(() => _isLinePointed = isPointed) : null;
 
   void _onScrub(Duration? target) {
     final isScrubbing = target != null;
@@ -612,7 +612,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _hideControls() {
     _hasControls = false;
     _isChoiceNew = false;
-    _isLinePointed = false;
     _isOfferChosen = false;
     _hands?.hideMouse();
     _refresh();

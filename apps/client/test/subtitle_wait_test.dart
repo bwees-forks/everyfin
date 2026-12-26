@@ -26,6 +26,9 @@ const _tablet = Size(1180, 820);
 const _window = Size(1280, 800);
 const _narrowWindow = Size(700, 800);
 
+/// Has its timeline as high up as [_narrowWindow].
+const _lowWindow = Size(1280, 625);
+
 /// Every form that the controls have, with the notch of a phone at one of its sides.
 const _screens = <({String name, Size? window, Size? phone, EdgeInsets edges, double textScale})>[
   (name: 'a TV', window: null, phone: null, edges: EdgeInsets.zero, textScale: 1),
@@ -374,6 +377,33 @@ void main() {
       expect(_isSeen(tester, line), isTrue);
       await ctx.finish();
     });
+
+    for (final (name, from, to, places) in [
+      ('gets narrow', _lowWindow, _narrowWindow, (away: 640.0, there: 300.0)),
+      ('gets wide', _narrowWindow, _lowWindow, (away: 100.0, there: 300.0)),
+    ]) {
+      testWidgets('and no longer than the mouse has the timeline of a window that $name', (tester) async {
+        final (ctx, _) = await watch(tester, window: from);
+        final mouse = TestMouse(ctx);
+        await ctx.session.player.pause();
+        turnOn(ctx);
+        await ctx.settle(subtitlePatience);
+
+        for (final (place, isThere) in [(places.away, false), (places.there, true)]) {
+          await mouse.moveTo(Offset(place, tester.getCenter(find.byType(TimelineTrack)).dy));
+          expect(_isSeen(tester, line), isFalse);
+
+          tester.view.physicalSize = to;
+          await ctx.settle();
+
+          expect(tester.getRect(find.byType(TimelineTrack)).contains(mouse.place), isThere);
+          expect(_isSeen(tester, line), !isThere);
+          tester.view.physicalSize = from;
+          await ctx.settle();
+        }
+        await ctx.finish();
+      });
+    }
 
     testWidgets('and under a finger', (tester) async {
       final (ctx, _) = await watch(tester, phone: _lying);

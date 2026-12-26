@@ -35,7 +35,7 @@ class LineMouse extends StatefulWidget {
   final VoidCallback onDrop;
   final VoidCallback onCancel;
 
-  /// Whether something of its own is above the line now, or no longer.
+  /// Whether something of its own is above the line now, or no longer. A line that goes away says so right after that.
   final ValueChanged<bool>? onPoint;
 
   /// The line, from side to side.
@@ -57,6 +57,7 @@ class _LineMouseState extends State<LineMouse> {
   /// The one that is down.
   int? _held;
   bool _isOver = false;
+  bool _isPointed = false;
 
   @override
   void didChangeDependencies() {
@@ -70,6 +71,11 @@ class _LineMouseState extends State<LineMouse> {
   @override
   void dispose() {
     _stop?.call();
+    if (_isPointed) {
+      final onPoint = widget.onPoint;
+      // Not while the page is being built, and before the mouse comes to a line that takes the place of this one.
+      WidgetsBinding.instance.addPostFrameCallback((_) => onPoint?.call(false));
+    }
     if (_held != null) {
       // The mouse still tells of what it does with the button that went down here.
       _held = null;
@@ -91,7 +97,8 @@ class _LineMouseState extends State<LineMouse> {
   void _point(LineSpot? spot) {
     final isShown = spot != null;
     _spot.value = spot ?? _spot.value;
-    if (isShown != _hint.isShowing) {
+    if (isShown != _isPointed) {
+      _isPointed = isShown;
       isShown ? _hint.show() : _hint.hide();
       widget.onPoint?.call(isShown);
     }
