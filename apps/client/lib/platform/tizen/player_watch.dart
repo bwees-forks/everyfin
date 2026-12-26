@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
+
+import 'package:video_player_videohole/video_player_platform_interface.dart' show ClosedStep;
 
 import '../../constants.dart';
 import '../shared/playlist_relay.dart';
+import 'onlooker.dart';
 
 /// Writes down what the player of a TV takes long over, and what else was going on then.
 class PlayerWatch {
@@ -11,12 +13,14 @@ class PlayerWatch {
     required void Function(String line) log,
     required LoopbackRelay relay,
     required int Function() countEvents,
+    String Function() describeHeld = _nothing,
     this.isThorough = false,
     Future<String> Function(String path) read = _readFile,
     DateTime Function() now = DateTime.now,
   }) : _log = log,
        _relay = relay,
        _countEvents = countEvents,
+       _describeHeld = describeHeld,
        _read = read,
        _now = now {
     if (isThorough) {
@@ -30,11 +34,20 @@ class PlayerWatch {
   /// What is always written down, because nobody knows which TVs want it.
   static const _rare = 'create on the thread that draws';
 
+  /// A place in the video that the player is still on its way to. How long that takes is in the log already.
+  static const _jump = 'jump';
+
+  /// When a thorough one looks again after a player has gone: some of its memory comes back late.
+  static const _lookAgain = [Duration(seconds: 1), Duration(seconds: 5)];
+
   final void Function(String line) _log;
   final LoopbackRelay _relay;
 
   /// What the player has said by itself until now.
   final int Function() _countEvents;
+
+  /// What the app has in memory for pages and players.
+  final String Function() _describeHeld;
   final Future<String> Function(String path) _read;
   final DateTime Function() _now;
 
@@ -43,14 +56,23 @@ class PlayerWatch {
 
   /// What the player was asked and has not answered yet.
   final _calls = <({String name, DateTime since})>[];
-  late final _pulses = [Pulse(_log), Pulse.apart(_log)];
+  late final _pulse = Pulse(_log, onBeat: () => onlooker?.beat());
   Timer? _rest;
+
+  /// Only a thorough one has it, once it is there.
+  Onlooker? onlooker;
 
   /// The player was asked [name], and [time] is what it takes over that.
   Future<void> follow(String name, Future<Duration> time) async {
     final call = (name: name, since: _now());
     _calls.add(call);
     _keepAwake();
+    if (name == _jump) {
+      await time;
+      _calls.remove(call);
+      return;
+    }
+
     final patience = Timer.periodic(longCall, (timer) {
       // After one second, two, four and so on.
       if (timer.tick & (timer.tick - 1) == 0) {
@@ -68,6 +90,29 @@ class PlayerWatch {
     }
   }
 
+  /// A player goes, by these [steps].
+  Future<void> followClosing(Future<List<ClosedStep>> steps) async {
+    if (isThorough) {
+      onlooker?.look();
+      unawaited(_tell('A player goes'));
+    }
+    final done = await steps;
+    for (final (:step, :code, time: _) in done) {
+      if (code != 0) {
+        _log('The TV answered $code when it was told to ${step.name} its player');
+      }
+    }
+    if (!isThorough) {
+      return;
+    }
+
+    final taken = [for (final (:step, :time, code: _) in done) '${step.name} ${time.inMilliseconds} ms'];
+    await _tell('The player is gone (${taken.join(', ')})');
+    for (final wait in _lookAgain) {
+      Timer(wait, () => unawaited(_tell('A player was gone ${showSeconds(wait)} ago')));
+    }
+  }
+
   /// Nobody asks a player anything while it is paused, or gone.
   void _keepAwake() {
     if (!isThorough) {
@@ -76,16 +121,13 @@ class PlayerWatch {
 
     _rest?.cancel();
     _rest = Timer(pulseRest, rest);
-    for (final pulse in _pulses) {
-      pulse.start();
-    }
+    _pulse.start();
   }
 
   void rest() {
     _rest?.cancel();
-    for (final pulse in _pulses) {
-      pulse.stop();
-    }
+    _pulse.stop();
+    onlooker?.rest();
   }
 
   Future<void> _tell(String what) async {
@@ -93,15 +135,20 @@ class PlayerWatch {
     final calls = [for (final (:name, :since) in _calls) '$name for ${showSeconds(now.difference(since))}'];
     final answers = [for (final answer in _relay.answers) '$answer'];
     final events = _countEvents();
+    final held = _describeHeld();
     final [memory, app, load] = await Future.wait(
       const ['/proc/meminfo', '/proc/self/status', '/proc/loadavg'].map(_read),
     );
-    _log(
-      '$what, at ${now.toIso8601String().substring(11, 23)}. Open: ${_list(calls)}. The app answers: ${_list(answers)}. '
-      'Free: ${_find('MemAvailable', memory)}, taken: ${_find('VmRSS', app)}, swapped: ${_find('VmSwap', app)}. '
-      'Busy: ${load.split(' ').first}. Events: $events',
-    );
+    final line =
+        '$what, at ${now.toIso8601String().substring(11, 23)}. Open: ${_list(calls)}. The app answers: ${_list(answers)}. '
+        '${held.isEmpty ? '' : 'It holds: $held. '}'
+        'Free: ${_find('MemAvailable', memory)}, taken: ${_find('VmRSS', app)}, swapped: ${_find('VmSwap', app)}. '
+        'Busy: ${load.split(' ').first}. Events: $events';
+    onlooker?.lines.send(line);
+    _log(line);
   }
+
+  static String _nothing() => '';
 
   static String _list(List<String> what) => what.isEmpty ? 'nothing' : what.join(', ');
 
@@ -117,58 +164,33 @@ class PlayerWatch {
   }
 }
 
-/// Says when a thread did not get to do anything for a while: the one that draws, or one that does nothing else. Where only
-/// the first stands still, something keeps it waiting. Where both do, the TV has no time for the app.
+/// Says when the thread that draws did not get to do anything for a while. See [Onlooker] for the others: where they stand
+/// still as well, the TV has no time for the app.
 class Pulse {
-  Pulse(this._log) : _isApart = false;
-  Pulse.apart(this._log) : _isApart = true;
+  Pulse(this._log, {required void Function() onBeat}) : _onBeat = onBeat;
 
   final void Function(String line) _log;
-  final bool _isApart;
+  final void Function() _onBeat;
   Timer? _timer;
-  ReceivePort? _port;
-  Isolate? _isolate;
 
   void start() {
-    if (_isApart) {
-      if (_port == null) {
-        unawaited(_startApart(_port = ReceivePort()));
-      }
+    if (_timer != null) {
       return;
     }
 
-    _timer ??= _beat((gap) => _log('The app stood still for ${gap.inMilliseconds} ms'));
-  }
-
-  Future<void> _startApart(ReceivePort port) async {
-    port.listen((gap) => _log('Another thread of the app stood still for $gap ms'));
-    final isolate = await Isolate.spawn(_beatApart, port.sendPort);
-    if (_port == port) {
-      _isolate = isolate;
-    } else {
-      isolate.kill();
-    }
+    final watch = Stopwatch()..start();
+    _timer = Timer.periodic(pulse, (_) {
+      final gap = watch.elapsed;
+      watch.reset();
+      _onBeat();
+      if (gap > longPulse) {
+        _log('The app stood still for ${gap.inMilliseconds} ms');
+      }
+    });
   }
 
   void stop() {
     _timer?.cancel();
     _timer = null;
-    _isolate?.kill();
-    _isolate = null;
-    _port?.close();
-    _port = null;
-  }
-
-  static void _beatApart(SendPort port) => _beat((gap) => port.send(gap.inMilliseconds));
-
-  static Timer _beat(void Function(Duration gap) onGap) {
-    final watch = Stopwatch()..start();
-    return Timer.periodic(pulse, (_) {
-      final gap = watch.elapsed;
-      watch.reset();
-      if (gap > longPulse) {
-        onGap(gap);
-      }
-    });
   }
 }

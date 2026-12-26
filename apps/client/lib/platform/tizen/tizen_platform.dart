@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:video_player_videohole/video_player_platform_interface.dart' show PlayerLine, VideoPlayerTizen;
 
 import '../../constants.dart';
+import '../../dev/held.dart';
 import '../platform.dart';
 import '../shared/disk_files.dart';
 import '../shared/disk_pictures.dart';
@@ -15,6 +16,8 @@ import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/video_hole.dart';
+import 'memory_signs.dart';
+import 'onlooker.dart';
 import 'player_watch.dart';
 import 'tizen_capabilities.dart';
 import 'tizen_links.dart';
@@ -32,8 +35,10 @@ class TizenPlatform implements ClientPlatform {
     required this.otherApps,
     required String directory,
     required HttpClient http,
+    Onlooker? onlooker,
   }) : _directory = directory,
-       _http = http;
+       _http = http,
+       _onlooker = onlooker;
 
   /// What only the TV's package holds, by its name, and the file with its licence.
   static const licences = {
@@ -50,15 +55,18 @@ class TizenPlatform implements ClientPlatform {
       log: logger.debug,
       relay: relay,
       countEvents: () => VideoPlayerTizen.eventCount,
+      describeHeld: _describeHeld,
       isThorough: devBridgeUrl.isNotEmpty,
     );
     PlayerLine.onCall = (name, time) => unawaited(watch.follow(name, time));
+    VideoPlayerTizen.onClosing = (steps) => unawaited(watch.followClosing(steps));
     final facts = await _device.describe();
     final directory = facts['dataDirectory'] as String?;
     if (directory == null) {
       throw StateError('The TV did not name a data directory: $facts');
     }
 
+    final onlooker = devBridgeUrl.isEmpty ? null : watch.onlooker = await _lookOn(logger, directory);
     final store = await FileStore.open(Directory(directory));
     final software = facts['software'] as String? ?? '';
     final model = facts['model'] as String? ?? '';
@@ -82,9 +90,36 @@ class TizenPlatform implements ClientPlatform {
       otherApps: TvApps(logger),
       directory: directory,
       http: http,
+      onlooker: onlooker,
     );
   }
 
+  static String _describeHeld() {
+    final cache = PaintingBinding.instance.imageCache;
+    return [
+      'pictures ${cache.currentSizeBytes ~/ 1000} kB (${cache.liveImageCount} shown, ${cache.pendingImageCount} to come)',
+      for (final MapEntry(key: what, value: bytes) in heldForVideo.entries) '$what ${bytes ~/ 1000} kB',
+    ].join(', ');
+  }
+
+  /// For builds for development.
+  static Future<Onlooker> _lookOn(Logger logger, String directory) async {
+    final onlooker = await Onlooker.begin(
+      note: File('$directory/last_time'),
+      bridge: Uri.parse(devBridgeUrl),
+      onLeftOpen: (last) =>
+          logger.debug('The app did not end in the ordinary way last time. What was noted last:\n  $last'),
+    );
+    VideoPlayerTizen.onStep = onlooker.lines;
+    AppLifecycleListener(onHide: onlooker.leave, onShow: onlooker.comeBack);
+    MemorySigns((line) {
+      logger.debug(line);
+      onlooker.lines.send(line);
+    });
+    return onlooker;
+  }
+
+  final Onlooker? _onlooker;
   final String _directory;
   final HttpClient _http;
 
@@ -243,7 +278,10 @@ class TizenPlatform implements ClientPlatform {
   BackAtStart get backAtStart => BackAtStart.asks;
 
   @override
-  Future<void> exit() => SystemNavigator.pop();
+  Future<void> exit() async {
+    await _onlooker?.leave();
+    await SystemNavigator.pop();
+  }
 
   /// Only a computer puts this app on a TV.
   @override

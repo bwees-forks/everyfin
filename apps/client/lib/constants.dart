@@ -23,6 +23,9 @@ const pulse = Duration(milliseconds: 100);
 const longPulse = Duration(milliseconds: 300);
 const pulseRest = Duration(seconds: 10);
 
+/// For how long such a build looks closely at the memory of the device once a player begins to close.
+const lookTime = Duration(seconds: 7);
+
 const focusDuration = Duration(milliseconds: 130);
 const scrollDuration = Duration(milliseconds: 220);
 const routeDuration = Duration(milliseconds: 180);

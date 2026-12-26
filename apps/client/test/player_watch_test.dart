@@ -4,12 +4,15 @@ import 'package:client/constants.dart';
 import 'package:client/platform/shared/playlist_relay.dart';
 import 'package:client/platform/tizen/player_watch.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:video_player_videohole/video_player_platform_interface.dart' show ClosedStep, ClosingStep;
+
+String _nothing() => '';
 
 void main() {
   late List<String> log;
   late Completer<Duration> answer;
 
-  PlayerWatch newSut(WidgetTester tester, {bool isThorough = false}) {
+  PlayerWatch newSut(WidgetTester tester, {bool isThorough = false, String Function() describeHeld = _nothing}) {
     log = [];
     answer = Completer();
     const files = {
@@ -21,6 +24,7 @@ void main() {
       log: log.add,
       relay: LoopbackRelay(),
       countEvents: () => 7,
+      describeHeld: describeHeld,
       isThorough: isThorough,
       read: (path) async => files[path]!,
       now: tester.binding.clock.now,
@@ -84,6 +88,56 @@ void main() {
     expect(log.last, 'The player took 9000 ms over dispose');
     other.complete(slowCall);
     await tester.pump();
+  });
+
+  testWidgets('a thorough one says what was open and held as a player goes, how it went, and what is free later', (
+    tester,
+  ) async {
+    var held = 'pictures 30000 kB';
+    final sut = newSut(tester, isThorough: true, describeHeld: () => held);
+    final steps = Completer<List<ClosedStep>>();
+
+    unawaited(sut.follow('jump', answer.future));
+    await tester.pump(const Duration(seconds: 1));
+    unawaited(sut.followClosing(steps.future));
+    answer.complete(const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(log.single, startsWith('A player goes, at '));
+    expect(
+      log.single,
+      endsWith(
+        'Open: jump for 1.0 s. The app answers: nothing. It holds: pictures 30000 kB. Free: 212000 kB, '
+        'taken: 180000 kB, swapped: 40 kB. Busy: 3.21. Events: 7',
+      ),
+    );
+    log.clear();
+    held = 'pictures 2000 kB';
+    steps.complete([
+      (step: ClosingStep.stop, time: const Duration(milliseconds: 200), code: 0),
+      (step: ClosingStep.destroy, time: const Duration(milliseconds: 100), code: 0),
+    ]);
+    await tester.pump();
+    expect(log.single, startsWith('The player is gone (stop 200 ms, destroy 100 ms), at '));
+    expect(log.single, contains('Open: nothing. The app answers: nothing. It holds: pictures 2000 kB. '));
+    log.clear();
+    await tester.pump(const Duration(seconds: 5));
+    expect(log, [startsWith('A player was gone 1.0 s ago, at '), startsWith('A player was gone 5.0 s ago, at ')]);
+    sut.rest();
+  });
+
+  testWidgets('says when a TV did not do what a closing player was told', (tester) async {
+    final sut = newSut(tester);
+
+    await sut.followClosing(
+      Future.value([
+        (step: ClosingStep.stop, time: const Duration(seconds: 5), code: -110),
+        (step: ClosingStep.destroy, time: Duration.zero, code: 0),
+      ]),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(log, ['The TV answered -110 when it was told to stop its player']);
   });
 
   test(
