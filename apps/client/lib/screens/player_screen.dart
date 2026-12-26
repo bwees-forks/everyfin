@@ -40,6 +40,7 @@ import 'player/hand_controls.dart';
 import 'player/offer_view.dart';
 import 'player/playback_info.dart';
 import 'player/player_menu.dart';
+import 'player/preview_sheets.dart';
 import 'player/screen_hold.dart';
 import 'player/seek_bubble.dart';
 import 'player/small_picture.dart';
@@ -353,8 +354,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final id = _findWatchedId();
     if (id != _watchedId) {
       _watchedId = id;
-      // A place in the last one is none in this.
+      // A place in the last one is none in this, nor are its pictures.
       _scrubber.cancel();
+      PreviewSheets.of(context).clear();
       _closeMenus();
     }
     _refresh();

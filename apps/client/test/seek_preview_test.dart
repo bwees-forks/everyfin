@@ -8,6 +8,7 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
@@ -36,6 +37,9 @@ const _film = <String, Object?>{
   ],
 };
 
+/// What comes after it by itself. It has no such pictures.
+final _next = {..._film, 'Id': 'day', 'Name': 'Day drive'}..remove('Trickplay');
+
 void main() {
   const right = LogicalKeyboardKey.arrowRight;
   const left = LogicalKeyboardKey.arrowLeft;
@@ -44,7 +48,9 @@ void main() {
   Future<TestContext> play(WidgetTester tester) async {
     expect(_length.inTicks, _film['RunTimeTicks']);
     final ctx = TestContext(tester, {
-      'POST /Items/night/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': _film['MediaSources']},
+      for (final id in ['night', 'day'])
+        'POST /Items/$id/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': _film['MediaSources']},
+      'GET /Items/day': _next,
     });
     pictures = ctx.servePictures();
     await ctx.start();
@@ -250,6 +256,40 @@ void main() {
 
       expect(times, 1);
       expect(drawn(tester), isNotNull);
+      await ctx.finish();
+    });
+
+    testWidgets('nothing is left once the next one follows', (tester) async {
+      final ctx = await play(tester);
+      ctx.session.player.queue.add([BaseItemDto(_next)]);
+      count();
+      await move(ctx, right);
+      expect(unpacked(), hasLength(1));
+
+      await ctx.press([LogicalKeyboardKey.mediaTrackNext]);
+      await ctx.settle();
+
+      expect(ctx.session.player.playback.state.value.item?.id, 'day');
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(unpacked(), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('a sheet that comes as the next one follows does not stay', (tester) async {
+      final ctx = await play(tester);
+      ctx.session.player.queue.add([BaseItemDto(_next)]);
+      final late = pictures.hold = Completer();
+      count();
+      await move(ctx, right);
+
+      // Its place is on screen until the next frame.
+      unawaited(ctx.session.player.next());
+      late.complete();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      expect(find.byType(SeekPreviewImage), findsOneWidget);
+      await ctx.settle();
+
+      expect(unpacked(), isEmpty);
       await ctx.finish();
     });
   });

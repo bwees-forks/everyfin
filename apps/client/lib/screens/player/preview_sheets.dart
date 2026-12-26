@@ -30,6 +30,7 @@ class PreviewSheetsState extends State<PreviewSheets> {
 
   /// Ends with the unpacking that was asked for last.
   Future<void> _turn = Future.value();
+  int _clears = 0;
 
   /// The sheet when it is still unpacked. Whoever gets one gives it back.
   ui.Image? find(Uri uri) => switch (_last) {
@@ -39,11 +40,22 @@ class PreviewSheetsState extends State<PreviewSheets> {
 
   /// Unpacked at most [width] wide, or null when it [isWanted] no more by then. Whoever gets one gives it back.
   Future<ui.Image?> load(Uri uri, {required int width, required bool Function() isWanted}) async {
+    final clears = _clears;
+    bool isStillWanted() => isWanted() && clears == _clears;
     final bytes = await fetch(uri);
     // One after the other, or a mark that goes to and fro has several unpacked at once, and the same one more than once.
-    final turn = _turn.then<ui.Image?>((_) => isWanted() ? find(uri) ?? _unpack(uri, bytes, width, isWanted) : null);
+    final turn = _turn.then<ui.Image?>(
+      (_) => isStillWanted() ? find(uri) ?? _unpack(uri, bytes, width, isStillWanted) : null,
+    );
     _turn = turn.then<void>((_) {}, onError: (_) {});
     return turn;
+  }
+
+  /// For when another title is on, which has none of these.
+  void clear() {
+    _clears++;
+    _packed.clear();
+    _keep(null);
   }
 
   Future<ui.Image?> _unpack(Uri uri, Uint8List bytes, int width, bool Function() isWanted) async {
