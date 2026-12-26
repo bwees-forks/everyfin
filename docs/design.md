@@ -85,6 +85,49 @@ A TV gets our own keyboard on the screen, and a desk Flutter's own text field wi
 | Android | The same as on a Mac. Not tried yet |
 | iPhone, iPad | The same as on a Mac. Not tried yet. iOS only knows which password belongs to an app that is tied to a website, so whoever uses it will have to look for theirs |
 
+### Finding a title by number keys or by voice
+
+With 3,400 titles and one number key for each letter, the wanted one is among the first six after three presses for half of them, and after five for nine of ten. Arrows need 15 to 20 presses for the same letters. That was worked out from the names of well known films and series before anything was built.
+
+**The names are on the device** (`TitleNames`), because Jellyfin cannot be asked for "a letter out of def, then one out of abc", and an answer for every press would come too late in any case.
+
+- **They are one piece of memory that is also the file** (`NameIndex`): all names one after the other as plain letters, then the IDs, the kinds, the libraries and the names as they are written. Reading it is finding out where words begin. Objects for 20,000 titles would take several times the 1.5 MB, and the time to make them.
+- **One press goes through all words once.** There is no tree and no second index to keep up to date, because there is no need: see the times below. What a word can go on with is noted on the way, and makes the other keys faint.
+- **They come while nobody waits**: half a minute after the start, 500 at a time, 50 of them between two frames, and not while a video plays or the app is out of sight. Opening the search brings that forward, once the page is there. After that the app asks what is new (`minDateLastSaved`), and for all of them once a day, because a server does not say what is gone. A server that reads a whole new library says so every few seconds, and is left alone until ten minutes later.
+- **Only what people know by name is in there**: films, series, collections, playlists, artists, albums, music videos, books and channels. Episodes and songs are too many, and people were left out because there are more of them than of all the rest. The server finds them, and its rows come below.
+- **The order is that of the server**, the most played first, so nothing about it has to be kept. Series go by when somebody last watched them, because a server does not count for those.
+
+**What somebody may not see** is the server's to say, and this device only remembers. Everything that decides about it is written into the file (`_describeLimit`). When the server says something else about the person, no name counts until all have come again. That still leaves a moment in which a title has just been given a rating. So for whoever has a limit, a guess shows nothing until the server has sent the cards of these very titles to them, and no key is faint.
+
+**A number key is a sign of its own** (`numberKey`), out of the part of Unicode that is for private use. So letters and number keys can stand in one text, a "1" from a keyboard stays a one, and everything that handles text goes on as it did. Only `GuessedInput.read` and the question to the server turn them into what they most likely mean.
+
+**Listening** is a port (`VoiceInput`), null where a system lets no app do it. What was heard goes through the names too (`HeardNames`): as many wrong letters as a quarter of the name, four at most, and "eleven", "11" and "XI" are the same. The names are not given to whoever listens to help it along, because they would tell Google or Apple what somebody has.
+
+| | Who turns it into text | Where it goes |
+| --- | --- | --- |
+| Android | The app that people have chosen for it, mostly Google's, through `SpeechRecognizer`. Its name is on the page. There may be none, and then there is no microphone | It "is likely to stream audio to remote servers" ([Android](https://developer.android.com/reference/android/speech/SpeechRecognizer)), and an app cannot find out whether it does |
+| Fire TV | Nobody. Amazon's microphone button starts what the system has, and that [cannot be overridden](https://developer.amazon.com/docs/fire-tv/managing-audio-focus.html) | |
+| iPhone, iPad, Mac | Apple's `SFSpeechRecognizer` | Nowhere where the device can do it for its language, which the app then insists on. Otherwise [to Apple](https://developer.apple.com/documentation/speech/sfspeechrecognizer) |
+| Apple TV | The keyboard of tvOS. Apps have no `SFSpeechRecognizer` there | |
+| Windows | Nobody. Its recogniser only works for apps that come [as a package with an identity](https://learn.microsoft.com/en-us/windows/apps/develop/input/speech-recognition), and ours is a folder of files. Windows can type what somebody says into any field itself, with the Windows key and H | |
+| Linux | Nobody. No system has something that all of them share | |
+| LG | Nobody. Speech reaches an app only [through LG's own keyboard](https://forum.webostv.developer.lge.com/t/how-to-access-microphone-input-and-voice-recognition-on-webos-tv/28117), and we have ours | |
+| Samsung | Nobody. No public page says that an app may, and Samsung's own pages about voice are for apps made of web pages. Whether a TV has `http://tizen.org/feature/speech.recognition` has not been asked yet | |
+
+- On Android the microphone belongs to that other app, and Android asks for our permission all the same. A car gets none: nobody is to look for a film by voice while they drive.
+- On Apple's systems nobody but the app says when somebody has finished: 1.4 s after the last word, or 6 s without one. The sound is taken for that time only (`.record`), and given back, so that music of other apps goes on.
+- What plays here waits (`QueuePlayer.whileQuiet`), or the film would be heard instead of the person.
+
+**What it costs**, on this PC as a finished program. A TV of 2021 was not measured. It is many times slower, and even with ten times as much, everything fits between two frames:
+
+| | 3,400 titles | 20,000 titles |
+| --- | --- | --- |
+| One press | 0.1 ms | 0.5 ms |
+| Taking them in, in portions of 50 | 16 ms, 0.25 ms for each portion | 100 ms, the same |
+| Reading the file, beside the thread that draws | 0.3 ms | 4 ms |
+| Memory, and the same on the disk | 250 KB | 1.5 MB |
+| A name that was heard wrong, beside that thread too | 5 ms | 29 ms |
+
 ### A mouse, and the keys of a computer
 
 A list is one stop for the remote, and moves a highlight of its own (`RemoteArea`). The mouse moves the same one, so there is never a second.

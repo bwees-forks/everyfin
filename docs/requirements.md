@@ -57,6 +57,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Over a video it changes the channel. In the guide and the list it moves to that channel, also from the buttons above them.
 - Without an answer from the server the box goes by the numbers it had. If it has none, it says that the server cannot be reached.
 - Not every remote has digits. A button in the guide and over the video opens the same box with keys on the screen.
+- In the search the number keys are letters instead, and it looks like that (FND-1).
 - For fingers there is a sheet with large digits, see PHN-22.
 
 **Check:** with channels 1, 10, 10.1 and 10.2, reach each of them from all three places. Type a number that does not exist, such as 777 where there is a 7 and a 70: the channel stays. Cancel halfway. Reach one of them with the arrows and OK alone.
@@ -833,6 +834,49 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 
 **Check:** open a film in each kind, one with Dolby Vision and HDR10+ in one file, and one in ordinary colours. Choose another version of a film that has two. Compare the line in About with the specifications of the device.
 
+## Finding a title quickly
+
+### FND-1: the number keys as letters in the search
+
+On every TV whose remote has number keys.
+
+- In the search each number key stands for the letters that a telephone has on it, from 2 for a, b and c to 9 for w, x, y and z. One press for each letter is enough, so 3 2 7 5 finds "Dark". A digit counts as itself as well: 1 9 1 7 finds "1917", and 8 6 4 5 3 "8 Mile".
+- What fits is there with every press, before the server is asked. First comes what is called just that, then what begins with it, then what has it in a later word. Where titles fit equally well, those that this person is in the middle of come first, and then the most played. Articles, spaces, accents and other signs need not be typed. 0 is a space too.
+- The line says in letters what the keys most likely mean, and the words that they can mean as well are beside each other below it, to be chosen.
+- Back takes the last one away while somebody types like that. OK goes to what was found. Letters from the keys on the screen and digits can be mixed, and digits go on typing while the highlight is on what was found.
+- A moment later the server adds below what this device does not know by name, such as episodes, songs and what descriptions say. What is there already stays where it is. What fits to no name, or is in another alphabet, is left to the server.
+- **Which of the two digits are:** in the search the keys on the screen turn into nine with the letters on each at the first press, and letters appear in the line above. In live TV it is a box with a number, a channel and its logo (LTV-1). A digit in the search never leads to a channel, and one in live TV never types a letter.
+- The names come by themselves, half a minute after the start, and wait for as long as a video plays or the app is out of sight. Whoever opens the search earlier has them earlier. The start, the pages and a video are as quick as without them.
+- A title that arrives can be found a minute later, and one that is gone from the server goes from here too.
+- The names are those of one person on one server, in a file of their own, which goes when they sign out. When what they may see changes, all names go until the server has sent new ones. Somebody with an age limit, or with libraries that they may not see, gets no name on the screen that the server has not just confirmed for them.
+
+**Check:** on a TV with number keys, open the search right after the start and type 3 2 7 5, or the digits of a title that is there. Take one away with Back. Choose another word above the keys, and go on with letters. Type the number of a channel in the search, then the same in the guide: titles here, the channel there. Add a film on the server and find it. Give somebody an age limit while the app is open and type the digits of a film that they may no longer see: nothing has its name, not for a moment. Sign them out and look for their file. Do it in a library of 20,000 titles, and start a video while the names still come.
+
+### FND-2: the same with nine keys on the screen
+
+For remotes without number keys, such as those of Apple TV and LG, and for whoever likes that better.
+
+- A key below the letters turns them into nine large ones with their letters on them, and back. It opens as whoever used the search last had it. Two steps lead from the middle to any key.
+- On an Apple TV the nine keys are there from the beginning, below the line. The line opens the keyboard of tvOS, where one can also speak (APT-3).
+- Keys that lead to no title are faint, with letters as well as with nine keys. They still type, because the server may know more. For somebody with an age limit none is faint: that would tell them that there is something.
+- The rest is as with the keys of a remote (FND-1).
+
+**Check:** with the arrows and OK alone, find a film with a long name with the letters and then with the nine keys, and count the presses. Leave the search and come back: the keys are the ones that were used last. Type two letters that begin nothing: the ones after them are faint.
+
+### FND-3: the search by voice
+
+On phones, tablets and TVs with Android, on an iPhone, an iPad and a Mac.
+
+- A microphone stands beside the line across the room, and in the field on a phone or at a desk. It is only there where the system lets an app listen and has somebody who turns speech into text. So there is none on Fire TV, whose own microphone button Amazon keeps for itself, on Samsung and LG TVs, on Linux and on Windows. On an Apple TV the keyboard of tvOS listens.
+- The device listens only after a press on it, and shows that for as long as it does. It stops by itself after the last word, on "Done", on Back, and when the app goes out of sight.
+- The page says who turns it into text, and whether it stays on the device or goes to somebody. That is there before the first word.
+- The system is asked for the microphone at the first press and never before. After a no everything is as it was. When the system no longer asks, the page says so and leads to its settings, and it listens as soon as somebody comes back with a yes.
+- What plays pauses for that and goes on afterwards. Another device that plays does not.
+- What was said stands in the line, and the highlight goes to what it found. A name that was heard a little wrong finds its title: "paper satelites" finds "Paper Satellites".
+- When nobody said anything or it could not be turned into text, the page says which of the two it was and listens again on OK.
+
+**Check:** press the microphone for the first time and say no: the search works as before. Press it again, say yes and then the name of a film. Say one that is easily written in another way. Say nothing. Do it without internet. Press Home while it listens: the sign of the system for the microphone goes out. Do it while a song plays: the song waits and goes on. Look at a device without anybody who understands speech: there is no microphone.
+
 ## Finding what is not there
 
 With Seerr, which whoever runs the server sets up beside it, people ask for films and series that the library does not have. Clients call it "Discover" and "Requests"; the name Seerr appears only where it is connected.
@@ -1280,7 +1324,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
-**Check:** `adb shell bmgr backupnow org.everyfin` says that a backup is not allowed. In the settings of the TV the app has no permissions.
+**Check:** `adb shell bmgr backupnow org.everyfin` says that a backup is not allowed. In the settings of the TV the app has no permissions, until somebody searches by voice (FND-3).
 
 ### ATV-4: the screen
 
@@ -1401,7 +1445,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### APT-3: typing
 
-- An address, a name, a password and what is searched for are typed on the keyboard of tvOS. So somebody can also say it to the remote, type it on their iPhone, or take a password from there.
+- An address, a name, a password and what is searched for are typed on the keyboard of tvOS. So somebody can also say it to the remote, type it on their iPhone, or take a password from there. The search has nine keys below that line as well (FND-2).
 - Back closes that keyboard and nothing else, and what was there stays as it was.
 - When there is more than one thing to type, the keyboard comes again for the next one.
 - The page to sign in has the QR code and the number beside the people, for whoever would rather not type.
@@ -1745,7 +1789,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Whoever comes back finds the app as they left it, at once, whatever had opened it, and also when Android has taken its page in the meantime. When it has ended the whole app, that is as on a TV (ATV-1). After somebody has swiped it away it starts from the beginning.
 - Nothing about the device starts it anew: turning, folding, half of the screen, a keyboard, another language, larger texts, day and night.
 - A video never makes the screen flicker by changing its rate. Everything else moves as smoothly as the screen can.
-- It asks for no permission until somebody wants what needs one: the camera (PHN-33), and the line that shows how far a download is (OFF-3).
+- It asks for no permission until somebody wants what needs one: the camera (PHN-33), the microphone (FND-3), and the line that shows how far a download is (OFF-3).
 
 **Check:** start the app from the home screen, with the phone set to light and to dark. Pull at the left edge on the first page, hold, and go back again; then let go further in. Install a new version, press "Open" there, go to a library and back, leave with Back on the first page, and come back: nothing starts anew. Open a film, leave with a swipe up, and come back. In the developer settings switch on "Don't keep activities" and do that again. Turn the phone during a film, and put the app beside another one. Swipe it away and start it.
 
