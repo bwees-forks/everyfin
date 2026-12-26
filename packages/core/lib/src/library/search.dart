@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../background.dart';
 import '../constants.dart';
 import '../downloads/here_groups.dart';
 import '../downloads/person_downloads.dart';
@@ -196,7 +197,22 @@ class Search {
   }
 
   /// What somebody most likely said, out of all that was [heard].
-  String understand(List<String> heard) => _index?.understand(heard) ?? heard.first;
+  Future<String> understand(List<String> heard) async {
+    final index = _index;
+    final text = index == null ? null : await runHeavy(index.size, () => index.understand(heard));
+    return text != null && (heard.contains(text) || await _mayName(text)) ? text : heard.first;
+  }
+
+  /// Whether the [name] of a title may be on the screen, for somebody who did not say it themselves.
+  Future<bool> _mayName(String name) async {
+    if (!_names!.isGuarded) {
+      return true;
+    }
+
+    final guess = this.guess(name);
+    await guess?.shelf.ensure();
+    return guess?.reading != null;
+  }
 
   /// Nothing else has channels, and Jellyfin 10.11 finds none of them inside of Live TV.
   String? get _parentId => library?.collectionType == CollectionType.livetv ? null : library?.id;

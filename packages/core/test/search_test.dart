@@ -124,12 +124,16 @@ void main() {
     });
 
     test('drops what the server no longer has, for good', () async {
-      final ctx = await _newGuessing(['Heat', 'Hereafter'], gone: {0});
+      final gone = <int>{};
+      final ctx = await _newGuessing(['Heat', 'Hereafter'], gone: gone);
+      gone.add(0);
 
       final guess = ctx.sut.guess('he')!;
+      expect(_namesOf(guess.shelf), ['Heat', 'Hereafter']);
       await guess.shelf.ensure();
 
       expect(_namesOf(guess.shelf), ['Hereafter']);
+      await pumpEventQueue();
       expect(ctx.sut.guess('heat'), isNull);
     });
 
@@ -153,13 +157,52 @@ void main() {
     });
 
     test('names nothing to somebody with an age limit before the server has', () async {
-      final ctx = await _newGuessing(['Heat', 'Hereafter'], policy: {'MaxParentalRating': 6}, gone: {0});
+      final gone = <int>{};
+      final ctx = await _newGuessing(['Heat', 'Hereafter'], policy: {'MaxParentalRating': 6}, gone: gone);
+      gone.add(0);
 
       final guess = ctx.sut.guess(keysOf('43'))!;
       expect((guess.shelf.items.value, guess.reading, guess.words.isEmpty, guess.next), (null, null, true, null));
 
       await guess.shelf.ensure();
       expect((_namesOf(guess.shelf).single, guess.reading), ('Hereafter', 'he'));
+    });
+  });
+
+  group('understand', () {
+    test('takes the name that comes closest', () async {
+      final ctx = await _newGuessing(['Paper Satellites']);
+
+      expect(await ctx.sut.understand(['paper satelites']), 'paper satellites');
+      expect(ctx.server.requests, isEmpty);
+    });
+
+    test('does that beside the interface where there are many names', () async {
+      final ctx = await _newGuessing([
+        for (var number = 0; number < 499; number++) 'Paper Number $number and its Sequel',
+      ]);
+
+      expect(await ctx.sut.understand(['papper number 7 and its sequel']), 'paper number 7 and its sequel');
+    });
+
+    test('takes the first when no name comes close, or there are none', () async {
+      final ctx = await _newGuessing(['Heat']);
+
+      expect(await ctx.sut.understand(['quicksilver', 'quick silver']), 'quicksilver');
+      expect(await ctx.sut.understand(['het']), 'het');
+    });
+
+    test('names no title to somebody with an age limit that the server keeps from them', () async {
+      final gone = <int>{};
+      final ctx = await _newGuessing(
+        ['Paper Satellites', 'Harbour Lights'],
+        policy: {'MaxParentalRating': 6},
+        gone: gone,
+      );
+      gone.add(0);
+
+      expect(await ctx.sut.understand(['paper satelites']), 'paper satelites');
+      expect(await ctx.sut.understand(['harbor lights']), 'harbour lights');
     });
   });
 

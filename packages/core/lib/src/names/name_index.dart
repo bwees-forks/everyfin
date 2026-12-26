@@ -161,6 +161,9 @@ class NameIndex {
 
   int get length => _places.lengthInBytes ~/ _intSize;
 
+  /// In bytes.
+  int get size => _text.length + _titles.length;
+
   /// The digit that is on the same key as each letter, and that of each digit itself.
   static final _keyOf = _spreadKeys();
 

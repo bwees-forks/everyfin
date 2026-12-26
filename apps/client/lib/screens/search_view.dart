@@ -297,9 +297,14 @@ class _SearchViewState extends State<SearchView> {
       widget.focusNode.unfocus();
     }
     final heard = await _session.player.whileQuiet(() => listenTo(context, _voice!, by: transcriber));
-    if (heard != null && mounted) {
-      _text.text = _search.understand(heard);
-      _onChanged(_term);
+    if (heard == null) {
+      return;
+    }
+
+    final term = await _search.understand(heard);
+    if (mounted) {
+      _text.text = term;
+      _onChanged(term);
       await _findNow(from: place);
     }
   }
