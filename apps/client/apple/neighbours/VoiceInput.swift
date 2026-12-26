@@ -15,12 +15,16 @@ final class VoiceInput {
   private let channel: FlutterMethodChannel
   private var hearing: Hearing?
 
+  /// Who the page has named, and whether it has said that nothing leaves the device. That can change while the app is open.
+  private var named: (transcriber: SFSpeechRecognizer, stays: Bool)?
+
   init(_ messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "client/voice", binaryMessenger: messenger)
     channel.setMethodCallHandler { [unowned self] call, result in
       switch call.method {
       case "find":
-        result(findTranscriber().map { ["way": $0.supportsOnDeviceRecognition ? "stays" : "sent", "name": "Apple"] })
+        named = findTranscriber().map { ($0, $0.supportsOnDeviceRecognition) }
+        result(named.map { ["way": $0.stays ? "stays" : "sent", "name": "Apple"] })
       case "ask":
         ask(result)
       case "openSettings":
@@ -73,12 +77,14 @@ final class VoiceInput {
 
   private func listen(_ result: @escaping FlutterResult) {
     hearing?.stop()
-    guard let transcriber = findTranscriber() else {
+    // The system would send it to Apple where the device can no longer do it, whatever is asked for.
+    guard let named, !named.stays || named.transcriber.supportsOnDeviceRecognition else {
       return result(FlutterError(code: "voice", message: "Nobody here can do that", details: nil))
     }
 
     let hearing = Hearing(
-      transcriber, onText: { [weak self] in self?.channel.invokeMethod("text", arguments: $0) },
+      named.transcriber, stays: named.stays,
+      onText: { [weak self] in self?.channel.invokeMethod("text", arguments: $0) },
       onEnd: { [weak self] hearing, end in
         if self?.hearing === hearing {
           self?.hearing = nil
@@ -123,7 +129,7 @@ private final class Hearing {
   private static let queue = DispatchQueue(label: "voice", qos: .userInitiated)
 
   init(
-    _ transcriber: SFSpeechRecognizer, onText: @escaping (String) -> Void,
+    _ transcriber: SFSpeechRecognizer, stays: Bool, onText: @escaping (String) -> Void,
     onEnd: @escaping (Hearing, Result<[String], Error>) -> Void
   ) {
     self.transcriber = transcriber
@@ -131,7 +137,7 @@ private final class Hearing {
     self.onEnd = onEnd
     request.shouldReportPartialResults = true
     request.taskHint = .search
-    request.requiresOnDeviceRecognition = transcriber.supportsOnDeviceRecognition
+    request.requiresOnDeviceRecognition = stays
   }
 
   func begin() {

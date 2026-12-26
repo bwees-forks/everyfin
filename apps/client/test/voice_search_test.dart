@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/desk_field.dart';
 import 'package:client/components/text_input.dart';
 import 'package:client/icons.dart';
@@ -13,6 +15,17 @@ import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
 
 const _names = ['Dark City', 'Fargo', 'Hereafter'];
+
+/// Takes its time to say who listens.
+class _SlowVoiceInput extends FakeVoiceInput {
+  Completer<void>? held;
+
+  @override
+  Future<Transcriber?> find() async {
+    await held?.future;
+    return super.find();
+  }
+}
 
 /// Finding a title by saying it.
 void main() {
@@ -89,6 +102,57 @@ void main() {
     expect(find.text('Listening…'), findsNothing);
     expect((line(tester), highlighted(tester)), ('fargo', 'Fargo'));
     expect(terms(ctx).toSet(), {'fargo'});
+    await ctx.finish();
+  });
+
+  testWidgets('it says who listens now, and not who did when the page opened', (tester) async {
+    final voice = FakeVoiceInput();
+    final ctx = await open(tester, voice: voice);
+    voice.transcriber = const Transcriber(VoiceWay.handedOn, name: 'Other voices');
+    await ctx.press([up, select]);
+    expect((voice.isOn, find.textContaining('Other voices turns what you say').evaluate().length), (true, 1));
+
+    // Somebody chooses once more while they allow it in the settings.
+    voice.answer = AccessAnswer.never;
+    voice.understand(const []);
+    await ctx.settle();
+    await ctx.press([select, select]);
+    voice
+      ..answer = AccessAnswer.yes
+      ..transcriber = const Transcriber(VoiceWay.sent, name: 'Cloud');
+    hideApp(tester);
+    showApp(tester);
+    await ctx.settle();
+    expect((voice.isOn, find.textContaining('sent to Cloud').evaluate().length), (true, 1));
+    await ctx.back();
+    await ctx.finish();
+  });
+
+  testWidgets('nobody listens when who did is gone', (tester) async {
+    final voice = FakeVoiceInput();
+    final ctx = await open(tester, voice: voice);
+    voice.transcriber = null;
+    await ctx.press([up, select]);
+    expect((voice.isOn, voice.questions), (false, 0));
+    expect(find.text("That didn't work"), findsOneWidget);
+
+    voice.transcriber = const Transcriber(VoiceWay.stays);
+    await ctx.press([select]);
+    expect(voice.isOn, isTrue);
+    await ctx.back();
+    await ctx.finish();
+  });
+
+  testWidgets('who has left before anybody was found is asked nothing', (tester) async {
+    final voice = _SlowVoiceInput();
+    final ctx = await open(tester, voice: voice);
+    voice.held = Completer();
+    await ctx.press([up, select]);
+    await ctx.back();
+    voice.held!.complete();
+    await ctx.settle();
+
+    expect((voice.questions, voice.isOn), (0, false));
     await ctx.finish();
   });
 

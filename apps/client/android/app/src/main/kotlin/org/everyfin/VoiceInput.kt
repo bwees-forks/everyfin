@@ -38,14 +38,18 @@ class VoiceInput(private val app: Context, private val front: Front, messenger: 
     private val access = Access(app, front, Manifest.permission.RECORD_AUDIO, QUESTION)
     private var recogniser: SpeechRecognizer? = null
 
+    /** The page has said that this one listens. So nobody else does, whoever people have chosen since. */
+    private var named: ServiceInfo? = null
+
     /** Who waits for what is said. */
     private var asker: MethodChannel.Result? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "find" -> result.success(
-                find()?.let { mapOf("way" to "handedOn", "name" to nameOf(it)) },
-            )
+            "find" -> {
+                named = find()
+                result.success(named?.let { mapOf("way" to "handedOn", "name" to nameOf(it)) })
+            }
             "ask" -> access.ask(result)
             "openSettings" -> {
                 access.openSettings()
@@ -88,7 +92,7 @@ class VoiceInput(private val app: Context, private val front: Front, messenger: 
 
     private fun listen(result: MethodChannel.Result) {
         close()
-        val service = find() ?: return result.error("voice", "Nobody here can do that", null)
+        val service = named ?: return result.error("voice", "Nobody here can do that", null)
         asker = result
         recogniser = SpeechRecognizer.createSpeechRecognizer(app, service.component).also {
             it.setRecognitionListener(this)

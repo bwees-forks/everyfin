@@ -14,7 +14,7 @@ import 'question.dart';
 import 'sight_listener.dart';
 
 /// Has the device listen to somebody, over whatever is on screen. Returns all that they can have said, the most likely
-/// first, and null when they left or do not want to be heard. [by] is who turns it into text.
+/// first, and null when they left or do not want to be heard. [by] is who turned it into text the last time anybody asked.
 Future<List<String>?> listenTo(BuildContext context, VoiceInput voice, {required Transcriber by}) =>
     showOver(context, (_) => _VoicePanel(voice: voice, by: by));
 
@@ -45,6 +45,7 @@ class _VoicePanelState extends State<_VoicePanel> {
   late final SightListener _app;
   late final AppLifecycleListener _return;
   _Stage _stage = _Stage.asking;
+  late Transcriber _by = widget.by;
 
   /// What was understood so far.
   String _text = '';
@@ -96,6 +97,13 @@ class _VoicePanelState extends State<_VoicePanel> {
     _text = '';
     _isAway = false;
     _show(_Stage.asking);
+    // People can choose somebody else in the settings of the device while the app is open.
+    final by = await widget.voice.find();
+    if (by == null || _isLeft) {
+      return _show(_Stage.broken);
+    }
+
+    setState(() => _by = by);
     switch (await widget.voice.ask()) {
       case AccessAnswer.yes:
         await _listen();
@@ -140,7 +148,7 @@ class _VoicePanelState extends State<_VoicePanel> {
   String get _detail => switch (_stage) {
     _Stage.broken => t('voice_broken_detail'),
     _Stage.barred => t('voice_barred_detail'),
-    _ => switch (widget.by) {
+    _ => switch (_by) {
       Transcriber(way: VoiceWay.stays) => t('voice_stays'),
       Transcriber(way: VoiceWay.sent, :final name) => t('voice_sent', {'name': name}),
       Transcriber(way: VoiceWay.handedOn, :final name) => t('voice_handed_on', {'name': name}),

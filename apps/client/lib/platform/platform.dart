@@ -235,8 +235,9 @@ abstract interface class VoiceInput {
   /// Where people can allow it later.
   Future<void> openSettings();
 
-  /// Listens until somebody has said something, or nothing for a while. Then it returns all that this can have been, the
-  /// most likely first, and nothing when nobody knows. [onText] gets what is understood so far. Throws a [VoiceFailure].
+  /// Has the one that [find] named last listen, and nobody else, until somebody has said something, or nothing for a while.
+  /// Then it returns all that this can have been, the most likely first, and nothing when nobody knows. [onText] gets what
+  /// is understood so far. Throws a [VoiceFailure].
   Future<List<String>> listen({required void Function(String text) onText});
 
   /// That was all somebody has to say.
