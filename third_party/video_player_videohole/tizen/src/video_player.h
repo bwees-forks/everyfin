@@ -28,6 +28,9 @@ void UnregisterDartPort();
 
 void PostEventToDart(int64_t player_id, const std::string &event_json);
 
+// In this order. ClosingStep in native_players.dart has the same.
+enum class ClosingStep { kSilence, kStop, kUnprepare, kDestroy };
+
 class VideoPlayer {
  public:
   using SeekCompletedCallback = std::function<void()>;
@@ -47,6 +50,7 @@ class VideoPlayer {
                          bool reuse_existing_id = false) = 0;
   virtual int Prepare() = 0;
   virtual void Retire() = 0;
+  virtual int Close(ClosingStep step) = 0;
   virtual void Dispose() = 0;
 
   virtual void SetDisplayRoi(int32_t x, int32_t y, int32_t width,

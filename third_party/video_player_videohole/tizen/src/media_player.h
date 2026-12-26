@@ -29,6 +29,7 @@ class MediaPlayer : public VideoPlayer {
                  bool reuse_existing_id = false) override;
   int Prepare() override;
   void Retire() override;
+  int Close(ClosingStep step) override;
   void Dispose() override;
 
   void SetDisplayRoi(int32_t x, int32_t y, int32_t width,
@@ -75,6 +76,8 @@ class MediaPlayer : public VideoPlayer {
                                  int data_length, void *user_data);
 
   player_h player_ = nullptr;
+  // What it was when it was told to stop.
+  player_state_e closing_state_ = PLAYER_STATE_NONE;
   std::unique_ptr<DrmManager> drm_manager_;
   std::atomic<bool> is_buffering_{false};
   SeekCompletedCallback on_seek_completed_;

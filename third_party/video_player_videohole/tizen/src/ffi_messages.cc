@@ -267,7 +267,7 @@ int ffi_retire(int64_t player_id) {
   return 0;
 }
 
-int ffi_dispose(int64_t player_id) {
+int ffi_close(int64_t player_id, int step) {
   using namespace video_player_videohole_tizen;
   std::shared_ptr<VideoPlayer> player;
 
@@ -280,8 +280,7 @@ int ffi_dispose(int64_t player_id) {
     player = iter->second;
   }
 
-  player->Dispose();
-  return 0;
+  return player->Close(static_cast<ClosingStep>(step));
 }
 
 int ffi_release(int64_t player_id) {

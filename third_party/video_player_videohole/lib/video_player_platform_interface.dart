@@ -12,7 +12,7 @@ import 'src/tracks.dart';
 import 'src/video_player_tizen.dart';
 
 export 'src/ffi_messages.dart' show CreateMessage;
-export 'src/native_players.dart' show NativePlayers;
+export 'src/native_players.dart' show ClosedStep, ClosingStep, NativePlayers;
 export 'src/player_line.dart' show PlayerLine;
 export 'src/video_player_tizen.dart' show VideoPlayerTizen;
 

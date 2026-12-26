@@ -29,10 +29,11 @@ extern "C" {
 FLUTTER_PLUGIN_EXPORT int ffi_initialize();
 FLUTTER_PLUGIN_EXPORT int64_t ffi_create(const char* create_message_json);
 FLUTTER_PLUGIN_EXPORT int ffi_prepare(int64_t player_id);
-// Closing a player takes a third of a second. Only the first and the last step
-// belong to the thread that draws, ffi_dispose may run on any other.
+// Closing a player takes a third of a second. Only ffi_retire and ffi_release
+// belong to the thread that draws, ffi_close may run on any other. It takes one
+// ClosingStep after the other, and returns what the TV answers.
 FLUTTER_PLUGIN_EXPORT int ffi_retire(int64_t player_id);
-FLUTTER_PLUGIN_EXPORT int ffi_dispose(int64_t player_id);
+FLUTTER_PLUGIN_EXPORT int ffi_close(int64_t player_id, int step);
 FLUTTER_PLUGIN_EXPORT int ffi_release(int64_t player_id);
 FLUTTER_PLUGIN_EXPORT int ffi_play(int64_t player_id);
 FLUTTER_PLUGIN_EXPORT int ffi_pause(int64_t player_id);

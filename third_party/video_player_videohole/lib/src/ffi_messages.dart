@@ -167,6 +167,8 @@ typedef _FFIPrepareDart = int Function(int);
 
 typedef _FFIDisposeNative = ffi.Int32 Function(ffi.Int64);
 typedef _FFIDisposeDart = int Function(int);
+typedef _FFICloseNative = ffi.Int32 Function(ffi.Int64, ffi.Int32);
+typedef _FFICloseDart = int Function(int, int);
 
 typedef _FFIPlayNative = ffi.Int32 Function(ffi.Int64);
 typedef _FFIPlayDart = int Function(int);
@@ -262,7 +264,7 @@ class VideoPlayerFFIBindings {
   late int Function(int) _ffiPrepare;
 
   late int Function(int) _ffiRetire;
-  late int Function(int) _ffiDispose;
+  late int Function(int, int) _ffiClose;
   late int Function(int) _ffiRelease;
   late int Function(int) _ffiPlay;
   late int Function(int) _ffiPause;
@@ -317,9 +319,9 @@ class VideoPlayerFFIBindings {
           .lookup<ffi.NativeFunction<_FFIDisposeNative>>('ffi_retire')
           .asFunction<_FFIDisposeDart>();
 
-      _ffiDispose = _lib!
-          .lookup<ffi.NativeFunction<_FFIDisposeNative>>('ffi_dispose')
-          .asFunction<_FFIDisposeDart>();
+      _ffiClose = _lib!
+          .lookup<ffi.NativeFunction<_FFICloseNative>>('ffi_close')
+          .asFunction<_FFICloseDart>();
 
       _ffiRelease = _lib!
           .lookup<ffi.NativeFunction<_FFIDisposeNative>>('ffi_release')
@@ -478,17 +480,17 @@ class VideoPlayerVideoholeFFIApi {
     return bindings._ffiRetire(playerId);
   }
 
-  /// Stops and disposes the retired player identified by [playerId]. This takes a third of a second, or much longer when
-  /// the player is still busy.
-  int dispose(int playerId) {
+  /// Takes one step in closing the retired player identified by [playerId], and returns what the TV answers: 0 for yes. All
+  /// of them take a third of a second, or much longer when the player is still busy.
+  int close(int playerId, int step) {
     final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
     if (!bindings.isLoaded) {
       bindings.load();
     }
-    return bindings._ffiDispose(playerId);
+    return bindings._ffiClose(playerId, step);
   }
 
-  /// Forgets the disposed player identified by [playerId].
+  /// Forgets the closed player identified by [playerId].
   int release(int playerId) {
     final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
     if (!bindings.isLoaded) {

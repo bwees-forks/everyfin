@@ -5,7 +5,7 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate' show RawReceivePort;
+import 'dart:isolate' show RawReceivePort, SendPort;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -22,6 +22,13 @@ class _SeekOperation {
 
   Duration position;
   final List<Completer<void>> completers;
+
+  /// Whether the player got there, or gave up.
+  Future<void> get end => _end.future;
+  final Completer<void> _end = Completer<void>();
+
+  /// One that a closing player gave up may still hear from the TV after that.
+  void finish() => _end.isCompleted ? null : _end.complete();
 }
 
 /// An implementation of [VideoPlayerPlatform] that uses FFI for all methods.
@@ -40,6 +47,12 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
   /// How long. A player that waits for a server lets go after 30 seconds. From one that hangs for longer the TV has to
   /// take what the next one needs.
   static const Duration _disposalLimit = Duration(seconds: 40);
+
+  /// Told as soon as a player is to go, while everything it is busy with is still open, and then how it went.
+  static void Function(Future<List<ClosedStep>> steps)? onClosing;
+
+  /// Hears of every step as it begins, from beside the thread that draws. That may stand still meanwhile.
+  static SendPort? onStep;
 
   /// How often players have said something by themselves.
   static int eventCount = 0;
@@ -95,6 +108,11 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<void> dispose(int playerId) async {
+    final PlayerLine? line = _lines.remove(playerId);
+    final steps = Completer<List<ClosedStep>>();
+    if (line != null) {
+      onClosing?.call(steps.future);
+    }
     _completeSeeksWithError(
       playerId,
       PlatformException(
@@ -110,22 +128,32 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
       await controller.close();
     }
 
-    final PlayerLine? line = _lines.remove(playerId);
     if (_native.retire(playerId) != 0 || line == null) {
+      steps.complete(const []);
       return;
     }
 
-    final Future<void> disposal = _finish(playerId, line).timeout(_disposalLimit, onTimeout: () {});
+    final Future<void> disposal = _finish(playerId, line, steps).timeout(_disposalLimit, onTimeout: () {});
     final Future<void> end = disposal.then<void>((_) {}, onError: (_) {});
     _disposals.add(end);
     unawaited(end.whenComplete(() => _disposals.remove(end)));
     await disposal;
   }
 
-  Future<void> _finish(int playerId, PlayerLine line) async {
+  /// The TV gives the messages of a player to the thread that draws. One of them may be on its way there while the player
+  /// is told to say nothing more. It is over once this thread goes on, and only then the player is taken apart.
+  Future<void> _finish(int playerId, PlayerLine line, Completer<List<ClosedStep>> steps) async {
+    final done = <ClosedStep>[];
     try {
-      await line.run('dispose', _Calls.dispose(_native, playerId));
+      done.addAll(await line.run('silence', _Calls.close(_native, playerId, const [ClosingStep.silence], onStep)));
+      done.addAll(
+        await line.run(
+          'dispose',
+          _Calls.close(_native, playerId, const [ClosingStep.stop, ClosingStep.unprepare, ClosingStep.destroy], onStep),
+        ),
+      );
     } finally {
+      steps.complete(done);
       _native.release(playerId);
       await line.close();
     }
@@ -612,6 +640,8 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     );
 
     _activeSeeks[playerId] = seek;
+    final watch = Stopwatch()..start();
+    PlayerLine.onCall?.call('jump', seek.end.then((_) => watch.elapsed));
 
     try {
       final int result = await _run(playerId, 'seekTo', _Calls.seekTo(_native, playerId, position.inMilliseconds));
@@ -663,6 +693,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
   }
 
   void _completeSeek(_SeekOperation seek) {
+    seek.finish();
     for (final Completer<void> completer in seek.completers) {
       if (!completer.isCompleted) {
         completer.complete();
@@ -675,6 +706,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     Object error, [
     StackTrace? stackTrace,
   ]) {
+    seek.finish();
     for (final Completer<void> completer in seek.completers) {
       if (!completer.isCompleted) {
         completer.completeError(error, stackTrace);
@@ -748,6 +780,13 @@ abstract final class _Calls {
       () => native.getTrackInfo(id, type);
   static int Function() setTrackSelection(NativePlayers native, int id, int trackId, String type) =>
       () => native.setTrackSelection(id, trackId, type);
-  static int Function() dispose(NativePlayers native, int id) =>
-      () => native.dispose(id);
+  static List<ClosedStep> Function() close(NativePlayers native, int id, List<ClosingStep> steps, SendPort? onStep) =>
+      () => [for (final step in steps) _take(native, id, step, onStep)];
+
+  static ClosedStep _take(NativePlayers native, int id, ClosingStep step, SendPort? onStep) {
+    onStep?.send('The TV is told to ${step.name} the player');
+    final watch = Stopwatch()..start();
+    final code = native.close(id, step);
+    return (step: step, time: watch.elapsed, code: code);
+  }
 }

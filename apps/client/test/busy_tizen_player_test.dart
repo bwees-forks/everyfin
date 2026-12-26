@@ -77,8 +77,16 @@ class _BusyPlayers extends NativePlayers {
   @override
   int play(int id) => _take('play $id', 0);
 
+  /// It never gets there.
   @override
-  int dispose(int id) => _take('dispose $id', 0);
+  int seekTo(int id, int milliseconds) => _take('seekTo $id', 0);
+
+  /// Has the next player say no when it is told to do this.
+  void failAt(ClosingStep step) => File('$_folder/fail ${step.name}').createSync();
+
+  @override
+  int close(int id, ClosingStep step) =>
+      _take('${step.name} $id', File('$_folder/fail ${step.name}').existsSync() ? -38 : 0);
 
   @override
   int retire(int id) => 0;
@@ -145,23 +153,29 @@ void main() {
 
   test('the app goes on while a player closes, and nobody makes another one beside it', () async {
     await create(1);
-    players.hold('dispose 1');
+    players.hold('destroy 1');
     final closing = sut.dispose(1);
     final next = create(2);
-    await until('dispose 1');
+    await until('destroy 1');
 
     // Longer than anybody ever waited for it.
     await Future<void>.delayed(const Duration(milliseconds: 3500));
     expect(players.log, isNot(contains('create 2')));
 
-    players.letGo('dispose 1');
+    players.letGo('destroy 1');
     await closing;
     expect(await next, 2);
     expect(players.log, [
       'create 1',
       'create 1 is over',
-      'dispose 1',
-      'dispose 1 is over',
+      'silence 1',
+      'silence 1 is over',
+      'stop 1',
+      'stop 1 is over',
+      'unprepare 1',
+      'unprepare 1 is over',
+      'destroy 1',
+      'destroy 1 is over',
       'create 2',
       'create 2 is over',
     ]);
@@ -216,7 +230,71 @@ void main() {
     players.letGo('play 1');
     await (playing, closing).wait;
 
-    expect(players.log.skip(2), ['play 1', 'play 1 is over', 'dispose 1', 'dispose 1 is over']);
+    expect(players.log.skip(2).take(3), ['play 1', 'play 1 is over', 'silence 1']);
+  });
+
+  test('a player is taken apart only once the drawing thread has been told all that was on its way', () async {
+    await create(1);
+    players.hold('silence 1');
+    final closing = sut.dispose(1);
+    await until('silence 1');
+    players.letGo('silence 1');
+
+    // The thread that draws has something else to do, such as the last message of this player.
+    while (players.log.last != 'silence 1 is over') {
+      sleep(const Duration(milliseconds: 5));
+    }
+    sleep(const Duration(milliseconds: 200));
+    expect(players.log.last, 'silence 1 is over');
+
+    await closing;
+    expect(players.log.last, 'destroy 1 is over');
+  });
+
+  test('says at once that a player goes, with the jump it is busy with, and then how that went', () async {
+    final open = <String>{};
+    late Set<String> atClosing;
+    late Future<List<ClosedStep>> steps;
+    PlayerLine.onCall = (name, time) {
+      open.add(name);
+      time.whenComplete(() => open.remove(name)).ignore();
+    };
+    VideoPlayerTizen.onClosing = (closing) {
+      atClosing = {...open};
+      steps = closing;
+    };
+    addTearDown(() => VideoPlayerTizen.onClosing = PlayerLine.onCall = null);
+    await create(1);
+    final jump = expectLater(sut.seekTo(1, const Duration(minutes: 5)), throwsA(isA<PlatformException>()));
+    await until('seekTo 1 is over');
+    players.failAt(ClosingStep.unprepare);
+
+    await sut.dispose(1);
+
+    await jump;
+    expect(atClosing, contains('jump'));
+    expect(open, isNot(contains('jump')));
+    expect(
+      [for (final (:step, :code, time: _) in await steps) (step, code)],
+      [(ClosingStep.silence, 0), (ClosingStep.stop, 0), (ClosingStep.unprepare, -38), (ClosingStep.destroy, 0)],
+    );
+  });
+
+  test('tells whoever only looks on of each step, also while the drawing thread stands still', () async {
+    final steps = ReceivePort();
+    addTearDown(steps.close);
+    VideoPlayerTizen.onStep = steps.sendPort;
+    addTearDown(() => VideoPlayerTizen.onStep = null);
+    await create(1);
+
+    await sut.dispose(1);
+
+    expect(await steps.take(4).toList(), [
+      'The TV is told to silence the player',
+      'The TV is told to stop the player',
+      'The TV is told to unprepare the player',
+      'The TV is told to destroy the player',
+    ]);
   });
 
   test('a player that is ready is asked about its video beside the app', () async {

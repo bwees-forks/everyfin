@@ -231,13 +231,61 @@ void MediaPlayer::Dispose() {
 
   if (player_) {
     LOG_INFO("[MediaPlayer] Player disposing.");
-    player_unset_buffering_cb(player_);
-    player_unset_completed_cb(player_);
-    player_unset_interrupted_cb(player_);
-    player_unset_error_cb(player_);
-    player_unset_subtitle_updated_cb(player_);
+    Close(ClosingStep::kSilence);
     StopAndDestroy();
   }
+}
+
+int MediaPlayer::Close(ClosingStep step) {
+  if (!player_) {
+    return PLAYER_ERROR_NONE;
+  }
+
+  int ret = PLAYER_ERROR_NONE;
+  switch (step) {
+    case ClosingStep::kSilence:
+      for (auto unset :
+           {player_unset_buffering_cb, player_unset_completed_cb,
+            player_unset_interrupted_cb, player_unset_error_cb,
+            player_unset_subtitle_updated_cb}) {
+        int answer = unset(player_);
+        ret = ret == PLAYER_ERROR_NONE ? answer : ret;
+      }
+      break;
+    case ClosingStep::kStop:
+      is_buffering_ = false;
+      on_seek_completed_ = nullptr;
+      is_seeking_ = false;
+      closing_state_ = PLAYER_STATE_NONE;
+      ret = player_get_state(player_, &closing_state_);
+      if (drm_manager_) {
+        drm_manager_->StopDrmSession();
+      }
+      if (closing_state_ == PLAYER_STATE_PLAYING ||
+          closing_state_ == PLAYER_STATE_PAUSED) {
+        ret = player_stop(player_);
+      }
+      break;
+    case ClosingStep::kUnprepare:
+      if (closing_state_ != PLAYER_STATE_NONE &&
+          closing_state_ != PLAYER_STATE_IDLE) {
+        ret = player_unprepare(player_);
+      }
+      break;
+    case ClosingStep::kDestroy:
+      if (drm_manager_) {
+        drm_manager_->ReleaseDrmSession();
+        drm_manager_.reset();
+      }
+      ret = player_destroy(player_);
+      player_ = nullptr;
+      break;
+  }
+  if (ret != PLAYER_ERROR_NONE) {
+    LOG_ERROR("[MediaPlayer] Closing step %d failed: %s.",
+              static_cast<int>(step), get_error_message(ret));
+  }
+  return ret;
 }
 
 void MediaPlayer::SetDisplayRoi(int32_t x, int32_t y, int32_t width,
@@ -760,48 +808,10 @@ bool MediaPlayer::StopAndDestroy() {
   }
 
   bool success = true;
-  is_buffering_ = false;
-  on_seek_completed_ = nullptr;
-  is_seeking_ = false;
-
-  player_state_e player_state = PLAYER_STATE_NONE;
-  int ret = player_get_state(player_, &player_state);
-  if (ret != PLAYER_ERROR_NONE) {
-    LOG_ERROR("[MediaPlayer] player_get_state failed: %s.",
-              get_error_message(ret));
-    success = false;
+  for (auto step : {ClosingStep::kStop, ClosingStep::kUnprepare,
+                    ClosingStep::kDestroy}) {
+    success = Close(step) == PLAYER_ERROR_NONE && success;
   }
-
-  if (drm_manager_) {
-    drm_manager_->StopDrmSession();
-  }
-
-  if (player_state == PLAYER_STATE_PLAYING ||
-      player_state == PLAYER_STATE_PAUSED) {
-    if (player_stop(player_) != PLAYER_ERROR_NONE) {
-      LOG_ERROR("[MediaPlayer] Player fail to stop.");
-      success = false;
-    }
-  }
-
-  if (player_state != PLAYER_STATE_NONE && player_state != PLAYER_STATE_IDLE) {
-    if (player_unprepare(player_) != PLAYER_ERROR_NONE) {
-      LOG_ERROR("[MediaPlayer] Player fail to unprepare.");
-      success = false;
-    }
-  }
-
-  if (drm_manager_) {
-    drm_manager_->ReleaseDrmSession();
-    drm_manager_.reset();
-  }
-
-  if (player_destroy(player_) != PLAYER_ERROR_NONE) {
-    LOG_ERROR("[MediaPlayer] Player fail to destroy.");
-    success = false;
-  }
-  player_ = nullptr;
-
   return success;
 }
 

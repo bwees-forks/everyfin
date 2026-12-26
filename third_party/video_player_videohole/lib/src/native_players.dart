@@ -6,6 +6,12 @@ import 'dart:isolate' show RawReceivePort;
 
 import 'ffi_messages.dart';
 
+/// How a player goes, in this order. `ClosingStep` in video_player.h has the same.
+enum ClosingStep { silence, stop, unprepare, destroy }
+
+/// How long a TV took over a step, and what it answered: 0 for yes.
+typedef ClosedStep = ({ClosingStep step, Duration time, int code});
+
 /// The TV's players as the native side offers them. Each of these comes back when the TV is done with it, which can take a
 /// minute. A test puts something else in its place.
 ///
@@ -42,7 +48,7 @@ class NativePlayers {
   /// Asks nothing of the player itself, so nobody waits for it.
   int retire(int id) => _api.retire(id);
 
-  int dispose(int id) => _api.dispose(id);
+  int close(int id, ClosingStep step) => _api.close(id, step.index);
 
   /// Asks nothing of the player itself either.
   int release(int id) => _api.release(id);
