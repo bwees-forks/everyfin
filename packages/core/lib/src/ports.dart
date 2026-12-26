@@ -20,6 +20,17 @@ abstract interface class KeyValueStore {
   Future<void> flush();
 }
 
+/// Files that can be had again, for what is too long for the [KeyValueStore]. The device may throw them away at any time.
+abstract interface class SpareFiles {
+  /// Null when it is not there, or cannot be read.
+  Future<Uint8List?> read(String name);
+
+  Future<void> write(String name, Uint8List bytes);
+
+  /// Forgets all but these [names].
+  Future<void> keepOnly(Set<String> names);
+}
+
 /// The clocks of a device.
 abstract interface class DeviceClock {
   /// The time of day, as far as the device knows it. It may be set at any moment.

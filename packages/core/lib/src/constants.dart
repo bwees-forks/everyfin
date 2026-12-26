@@ -111,6 +111,29 @@ const keptListLimit = 3;
 const searchLimit = 40;
 const searchHistoryLimit = 10;
 
+/// How many names are asked for at once, and how many this device keeps at most. That many take about 3 MB.
+const namesPerRequest = 500;
+const namesLimit = 40000;
+
+/// How many of them are taken in between two frames.
+const namesAtOnce = 50;
+
+/// How long the app has been open before it asks for them, unless somebody searches earlier.
+const namesDelay = Duration(seconds: 30);
+
+/// How often it looks whether the video is over that they wait for.
+const namesPause = Duration(seconds: 5);
+
+/// After this time all of them are asked for once more, and before that only what is new, as often as this at most.
+const namesLife = Duration(days: 1);
+const namesInterval = Duration(minutes: 10);
+
+/// How far back what is new goes, because clocks differ and answers take their time.
+const namesOverlap = Duration(hours: 1);
+
+/// How many words are offered for what was typed with number keys.
+const wordLimit = 5;
+
 /// For how many series the chosen audio and subtitles are remembered.
 const seriesMemoryLimit = 100;
 
