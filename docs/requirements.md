@@ -2403,7 +2403,7 @@ What someone has taken along to where the server cannot be reached.
 - An administrator adds one address to Jellyfin's repositories, installs Everyfin from the list and restarts the server. It is the same with Jellyfin 10.11 and 12.4.
 - Jellyfin finds and installs newer versions by itself. They count from the next restart on, and nothing of the older one stays.
 - The menu of the dashboard has Everyfin under Plugins. The page there has a button that opens it and says which version it is. There is nothing to set.
-- Once it is taken off, the page is gone at once, and after a restart so is everything of it on the disk.
+- Once it is taken off, the page is gone at once, also when Jellyfin cannot delete its files yet, and after a restart so is everything of it on the disk.
 
 **Check:** `tool/test_plugin_in_jellyfin.py` does all of it with new servers. Then once by hand after [plugin/README.md](../plugin/README.md), with the release: every name in there is on the screen.
 

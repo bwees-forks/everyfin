@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,18 +8,23 @@ using Xunit;
 
 namespace Jellyfin.Plugin.Everyfin.Tests;
 
-/// <summary>A web server with nothing but the plugin in it, which hands out the folder "web" beside the tests.</summary>
+/// <summary>A web server with nothing but the plugin in it, which hands out the folder "web" beside it.</summary>
 public sealed class WebServer : IAsyncLifetime
 {
     private readonly WebApplication _app;
     private HttpClient? _client;
 
     public WebServer()
+        : this(typeof(WebController).Assembly)
+    {
+    }
+
+    internal WebServer(Assembly plugin)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddResponseCompression();
-        builder.Services.AddControllers().AddApplicationPart(typeof(WebController).Assembly);
+        builder.Services.AddControllers().AddApplicationPart(plugin);
         builder.Logging.ClearProviders();
         _app = builder.Build();
         _app.UseResponseCompression();

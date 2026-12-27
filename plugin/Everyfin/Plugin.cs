@@ -18,4 +18,6 @@ public sealed class Plugin : BasePlugin, IHasWebPages
 
     public IEnumerable<PluginPageInfo> GetPages() =>
         [new() { Name = Name, DisplayName = Name, EmbeddedResourcePath = "page.html", EnableInMainMenu = true, MenuIcon = "live_tv" }];
+
+    public override void OnUninstalling() => WebFolder.Close();
 }

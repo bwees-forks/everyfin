@@ -14,11 +14,16 @@ public static partial class WebFolder
     private static readonly (string Encoding, string Ending)[] Packed = [("br", ".br"), ("gzip", ".gz")];
     private static readonly FileExtensionContentTypeProvider Types = new();
 
+    private static volatile bool _isClosed;
+
+    /// <summary>Hands out nothing more until Jellyfin starts again, also when it cannot delete the files.</summary>
+    public static void Close() => _isClosed = true;
+
     /// <summary>Finds a file, and of what lies there packed the smallest that the browser can unpack.</summary>
     public static WebFile? Find(string? path, IList<StringWithQualityHeaderValue> accepted)
     {
-        // Once the plugin is taken off, its folder is gone, but Jellyfin goes on asking it until the next start.
-        if (!Directory.Exists(Root))
+        // Jellyfin goes on asking a plugin that was taken off, or deleted by hand, until the next start.
+        if (_isClosed || !Directory.Exists(Root))
         {
             return null;
         }

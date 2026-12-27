@@ -167,12 +167,20 @@ def try_with(server, folder, older, newer):
         check_page(jellyfin, newer["web"], newer["version"])
         print(f"ok   {server}: in a folder of the address, as behind many a proxy")
 
+        # Jellyfin cannot delete the files now, and does so when it starts again.
+        (web,) = jellyfin.config.rglob(f"Everyfin_{newer['version']}/web")
+        for held in (web.parent, web):
+            held.chmod(0o500)
         jellyfin.call("DELETE", f"/Plugins/{package['guid']}/{newer['version']}")
+        expect("the files, before the restart", (web / "index.html").exists(), True)
         expect("a plugin that was taken off, before the restart", jellyfin.ask("everyfin/")[0], 404)
+        for held in (web.parent, web):
+            held.chmod(0o700)
         jellyfin.restart()
         expect("the plugins", (jellyfin.installed(), jellyfin.folders()), ([], []))
         expect("a server without the plugin", jellyfin.ask("everyfin/")[0], 404)
-        expect("what Jellyfin complained about", [line for line in jellyfin.log().splitlines() if re.search(r"\[(ERR|FTL|WRN)\]", line) and "everyfin" in line.lower()], [])
+        expect("what Jellyfin complained about", [line.split(": ", 1)[1] for line in jellyfin.log().splitlines() if re.search(r"\[(ERR|FTL|WRN)\]", line) and "everyfin" in line.lower()],
+               [f"Unable to delete /config/plugins/Everyfin_{newer['version']}, so marking as deleteOnStartup."])
         print(f"ok   {server}: removed, and nothing left behind")
     except BaseException:
         print("\n".join(jellyfin.log().splitlines()[-40:]), file=sys.stderr)
