@@ -483,6 +483,9 @@ def find_pictures():
     yield CLIENT / "webos/meta/icon.png", write_svg(COLOURS[FIRST]), [80], lambda svg: draw(svg, 80)
     yield CLIENT / "webos/meta/largeIcon.png", write_svg(COLOURS[FIRST]), [130], lambda svg: draw(svg, 130)
     yield CLIENT / "webos/meta/start.png", write_start(COLOURS[FIRST]), [1920], lambda svg: draw(svg, 1920)
+    # Jellyfin shows its plugins as wide pictures.
+    wide = write_scene(COLOURS[FIRST], 1600, 900, {"scale": 1.55, "by": (-70, 90)}, {"scale": 4.1, "by": (670, 510)}, (*SHAPE.parts(), "sky", "name"))
+    yield ROOT / "plugin/package/everyfin.png", wide, [800], lambda svg: draw(svg, 800)
     for place, svg, width in make_tv_pictures():
         for scale in (1, 2):
             yield TV_ICON / place / f"{scale}x.png", svg, [width * scale], functools.partial(draw, size=width * scale)
