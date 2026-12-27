@@ -45,7 +45,7 @@ jobs:
     needs: keys
     if: github.triggering_actor == github.repository_owner
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     environment: release
     strategy:
       fail-fast: false
@@ -75,7 +75,8 @@ jobs:
       - name: Take the certificate away
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
-      # Apple looks through it for some minutes. What it finds is in the answer, and in a mail to the owner of the account.
+      # Apple looks through it for some minutes, which begins when altool is done. What it finds is in the log, and in a mail to
+      # the owner of the account.
       - name: Send it
         env:
           KEY: ${{ secrets.APPLE_UPLOAD_KEY }}
@@ -88,3 +89,4 @@ jobs:
           mkdir "$API_PRIVATE_KEYS_DIR"
           printf '%s\n' "$KEY" >"$API_PRIVATE_KEYS_DIR/AuthKey_$KEY_ID.p8"
           xcrun altool --upload-package "apps/client/build/$SYSTEM"/everyfin-*.ipa --wait --api-key "$KEY_ID" --api-issuer "$ISSUER"
+          tool/toolchain/apple_answer.py "apps/client/build/$SYSTEM"/everyfin-*.ipa "$SYSTEM"

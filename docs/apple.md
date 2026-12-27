@@ -75,11 +75,12 @@ Once, and again every year, because the certificate and what comes with it end a
 
 ## Sending a build
 
-On GitHub: **Actions**, **testflight**, **Run workflow**, from `main`. It builds what goes to the shop, signs it, sends it, and waits for what Apple finds. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
+On GitHub: **Actions**, **testflight**, **Run workflow**, from `main`. It builds what goes to the shop, signs it, sends it, and waits up to half an hour for what Apple finds. When it ends well, the build is there to be tried. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
 
 The first time, make a group for yourself at App Store Connect: the app, **TestFlight**, the **+** beside **Internal Testing**, with **Enable automatic distribution** ticked. Invite yourself, and open TestFlight on the device. From then on each build is there by itself, for 90 days. Such a group takes no review.
 
 - **When Apple says that the key may not send anything:** Apple gives the role Developer the right to send builds, but we could not find out whether that also holds in the account of a single person. If not, the key `github` has to be made anew as App Manager. That role could also put the app into the shop, so it is for the owner to decide.
+- **When it says that Apple has not said anything yet:** as a rule the build was sent, and Apple is only slow. It goes on without us, and tells you in a mail. Look under **TestFlight** before you send it again.
 - **When it says that the build is there already:** Apple takes no number twice. It needs a newer commit, see [Releases](design.md#releases).
 
 ## Building it on a Mac of one's own
