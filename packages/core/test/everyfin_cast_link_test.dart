@@ -13,9 +13,23 @@ import 'cast_context.dart';
 final _words = jsonDecode(File('../../tool/cast_page_words.json').readAsStringSync()) as Json;
 final _appWords = _words['app']! as Json;
 
-/// A test on a device that knows our own page, by an app that does.
+/// A test on a device that knows our own page, by an app that does. It is about our own line as well.
 void checkOurs(String description, Future<void> Function(CastContext ctx) body) =>
     check(description, body, ownPage: 'ours');
+
+/// The same about nothing but our page, so it has to come out the same without any line.
+void checkPage(String description, Future<void> Function(CastContext ctx) body) {
+  checkOurs(description, body);
+  check(
+    '$description, without any line',
+    (ctx) async {
+      await body(ctx);
+      expect(ctx.lines, 0);
+    },
+    ownPage: 'ours',
+    hasLine: false,
+  );
+}
 
 const _hub = (id: 'den', name: 'Den', model: 'Google Nest Hub', address: '192.168.1.7', port: 8009, hasPicture: true);
 
@@ -169,7 +183,7 @@ void main() {
       expect(ctx.deviceWords(), isNot(contains('GET_APP_AVAILABILITY')));
     });
 
-    checkOurs('has the one of Jellyfin when ours is silent for ten seconds', (ctx) async {
+    checkPage('has the one of Jellyfin when ours is silent for ten seconds', (ctx) async {
       ctx.newOwnPage = () => ctx.makeOwnPage(wakes: null);
 
       final done = ctx.choose();
@@ -185,7 +199,7 @@ void main() {
       expect(ctx.tokens, hasLength(2));
     });
 
-    checkOurs('waits for a page that takes nine seconds', (ctx) async {
+    checkPage('waits for a page that takes nine seconds', (ctx) async {
       ctx.newOwnPage = () => ctx.makeOwnPage(wakes: second * 9);
 
       final done = ctx.choose();
@@ -233,7 +247,7 @@ void main() {
       expect(ctx.devices['kitchen']!.page, ctx.ours);
     });
 
-    checkOurs('that has something else to show than a television has the one of Jellyfin', (ctx) async {
+    checkPage('that has something else to show than a television has the one of Jellyfin', (ctx) async {
       for (final device in [_hub, speaker]) {
         expect(await ctx.cast(device), isTrue);
         expect(ctx.devices[device.id]!.page, ctx.page);
@@ -253,7 +267,7 @@ void main() {
       expect(ctx.pages, isEmpty);
     });
 
-    checkOurs('ends when they are switched off', (ctx) async {
+    checkPage('ends when they are switched off', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
 
@@ -265,7 +279,7 @@ void main() {
       expect(await ctx.casts.rejoin(), isNull);
     });
 
-    checkOurs('still refuses channels, which our page does not have yet', (ctx) async {
+    checkPage('still refuses channels, which our page does not have yet', (ctx) async {
       await ctx.cast();
       final channel = BaseItemDto(const {'Id': 'ch', 'Type': 'TvChannel', 'MediaType': 'Video'});
 
@@ -278,7 +292,7 @@ void main() {
   });
 
   group('a film', () {
-    checkOurs('is sent with everything that the page needs, and with a sign-in of its own', (ctx) async {
+    checkPage('is sent with everything that the page needs, and with a sign-in of its own', (ctx) async {
       ctx
         ..bitrate = 8000000
         ..wishes = const CastWishes(
@@ -323,7 +337,7 @@ void main() {
       expect(ctx.isOwnListed, isTrue);
     });
 
-    checkOurs('is shown as on its way until it moves', (ctx) async {
+    checkPage('is shown as on its way until it moves', (ctx) async {
       ctx.newOwnPage = () => ctx.makeOwnPage()..loads = second * 30;
       await ctx.cast();
       await ctx.play(['a'], wait: second * 2);
@@ -336,7 +350,7 @@ void main() {
       expect((ctx.remote.isWaiting, ctx.last!.step), (false, CastStep.ready));
     });
 
-    checkOurs('that the page never says anything about has not come', (ctx) async {
+    checkPage('that the page never says anything about has not come', (ctx) async {
       await ctx.cast();
       ctx.ours.isDeaf = true;
       await ctx.play(['a'], wait: castTakeLimit + second);
@@ -345,7 +359,7 @@ void main() {
       expect(ctx.sut.canTakeBack, isTrue);
     });
 
-    checkOurs('does what is asked, and the phone keeps up with it', (ctx) async {
+    checkPage('does what is asked, and the phone keeps up with it', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b', 'c']);
       final remote = ctx.remote;
@@ -400,7 +414,7 @@ void main() {
       ]);
     });
 
-    checkOurs('whose page has to come up again hears what is asked meanwhile, and after it', (ctx) async {
+    checkPage('whose page has to come up again hears what is asked meanwhile, and after it', (ctx) async {
       await ctx.cast();
       ctx.device.leavePage();
       await ctx.time.pass(second);
@@ -415,7 +429,7 @@ void main() {
       expect(ctx.last!.trouble, isNull);
     });
 
-    checkOurs('keeps what is asked while it opens, and does all of it then', (ctx) async {
+    checkPage('keeps what is asked while it opens, and does all of it then', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b']);
       ctx.ours.loads = second * 15;
@@ -448,7 +462,7 @@ void main() {
       expect((ctx.ours.index, ctx.remote.item!.id), (1, 'b'));
     });
 
-    checkOurs('that has not come yet is stopped together with the page, and the next one brings that back', (
+    checkPage('that has not come yet is stopped together with the page, and the next one brings that back', (
       ctx,
     ) async {
       ctx.newOwnPage = () => ctx.makeOwnPage()..loads = minute;
@@ -464,7 +478,7 @@ void main() {
       expect((ctx.ours.phase, ctx.remote.item!.id), ('playing', 'b'));
     });
 
-    checkOurs('is stopped also when the next one has just taken its place', (ctx) async {
+    checkPage('is stopped also when the next one has just taken its place', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b']);
 
@@ -478,7 +492,7 @@ void main() {
       expect(ctx.stops, contains('a'));
     });
 
-    checkOurs('that another remote pauses is paused here as well', (ctx) async {
+    checkPage('that another remote pauses is paused here as well', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
 
@@ -488,7 +502,7 @@ void main() {
       expect(ctx.remote.isPlaying, isFalse);
     });
 
-    checkOurs('is followed by the next one by itself, and then by nothing', (ctx) async {
+    checkPage('is followed by the next one by itself, and then by nothing', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b']);
 
@@ -503,7 +517,7 @@ void main() {
       expect(ctx.stops, ['a', 'b']);
     });
 
-    checkOurs('that stops is told to the server by the page before its sign-in ends', (ctx) async {
+    checkPage('that stops is told to the server by the page before its sign-in ends', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 5);
       ctx.reportTime = second * 2;
@@ -518,7 +532,7 @@ void main() {
       expect(ctx.device.page, isNull);
     });
 
-    checkOurs('goes on in place of the one before', (ctx) async {
+    checkPage('goes on in place of the one before', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       await ctx.play(['b']);
@@ -529,7 +543,7 @@ void main() {
       expect(ctx.ours.asked.map((words) => words['type']), ['LOAD', 'LOAD']);
     });
 
-    checkOurs('that stands for a moment shows the place where it goes on', (ctx) async {
+    checkPage('that stands for a moment shows the place where it goes on', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 5);
       ctx.ours.loads = second * 4;
@@ -543,7 +557,7 @@ void main() {
   });
 
   group('looking for a place', () {
-    checkOurs('shows it there now and then while a finger moves, and jumps once', (ctx) async {
+    checkPage('shows it there now and then while a finger moves, and jumps once', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       ctx.ours.asked.clear();
@@ -563,7 +577,7 @@ void main() {
       expect((ctx.ours.aim, ctx.ours.asked.last['type'], ctx.remote.position.inSeconds), (null, 'SEEK', 101));
     });
 
-    checkOurs('ends there when the finger lets go without a jump', (ctx) async {
+    checkPage('ends there when the finger lets go without a jump', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
 
@@ -579,7 +593,7 @@ void main() {
   });
 
   group('an intro', () {
-    checkOurs('can be skipped from here, once', (ctx) async {
+    checkPage('can be skipped from here, once', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       expect(ctx.remote.offer, isNull);
@@ -611,7 +625,7 @@ void main() {
   });
 
   group('what goes wrong there', () {
-    checkOurs('is said, and can be watched here from where it was', (ctx) async {
+    checkPage('is said, and can be watched here from where it was', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 5);
 
@@ -623,7 +637,7 @@ void main() {
       expect(ctx.sut.canTakeBack, isTrue);
     });
 
-    checkOurs('is said once when the server is away, and is over when it is back', (ctx) async {
+    checkPage('is said once when the server is away, and is over when it is back', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 5);
       ctx.news.clear();
@@ -639,7 +653,7 @@ void main() {
       expect((ctx.last!.step, ctx.remote.isPlaying, ctx.remote.isWaiting), (CastStep.ready, true, false));
     });
 
-    checkOurs('is that somebody has to sign in again', (ctx) async {
+    checkPage('is that somebody has to sign in again', (ctx) async {
       await ctx.cast();
       ctx.tokens.clear();
       await ctx.play(['a']);
@@ -647,7 +661,7 @@ void main() {
       expect(ctx.last!.trouble, CastTrouble.signedOut);
     });
 
-    checkOurs('is that somebody else uses the device', (ctx) async {
+    checkPage('is that somebody else uses the device', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
 
@@ -657,7 +671,7 @@ void main() {
       expect((ctx.last!.trouble, ctx.sut.current.value), (CastTrouble.gone, null));
     });
 
-    checkOurs('is that somebody else sent something to our page, which then stays there', (ctx) async {
+    checkPage('is that somebody else sent something to our page, which then stays there', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
 
@@ -679,7 +693,7 @@ void main() {
   });
 
   group('a line that is cut', () {
-    checkOurs('while a film is on its way leaves nobody waiting without a word', (ctx) async {
+    checkPage('while a film is on its way leaves nobody waiting without a word', (ctx) async {
       ctx.newOwnPage = () => ctx.makeOwnPage()..loads = minute;
       await ctx.cast();
       await ctx.play(['a'], wait: second * 2);
@@ -692,7 +706,7 @@ void main() {
       expect(ctx.last!.step, CastStep.ready);
     });
 
-    checkOurs('comes back to the same film', (ctx) async {
+    checkPage('comes back to the same film', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b']);
 
@@ -704,7 +718,7 @@ void main() {
       expect(ctx.ours.asked, hasLength(1));
     });
 
-    checkOurs('is cut while the phone rests, and nothing is said of a film that is over by then', (ctx) async {
+    checkPage('is cut while the phone rests, and nothing is said of a film that is over by then', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       await ctx.sut.rest();
@@ -721,7 +735,7 @@ void main() {
       expect((ctx.remote.item, ctx.last!.trouble), (null, null));
     });
 
-    checkOurs('that rests right after a stop has told the page of it', (ctx) async {
+    checkPage('that rests right after a stop has told the page of it', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       ctx.reportTime = second;
@@ -738,7 +752,7 @@ void main() {
   });
 
   group('coming back', () {
-    checkOurs('goes on with what plays there, on our page', (ctx) async {
+    checkPage('goes on with what plays there, on our page', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b'], from: minute * 5);
       ctx
@@ -757,7 +771,7 @@ void main() {
       expect(ctx.remote.item!.id, 'b');
     });
 
-    checkOurs('starts nothing when it is over, and ends the sign-in', (ctx) async {
+    checkPage('starts nothing when it is over, and ends the sign-in', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       ctx
@@ -770,7 +784,7 @@ void main() {
       expect((ctx.sut.current.value, ctx.device.page, ctx.ourPages.length), (null, null, 1));
     });
 
-    checkOurs('chooses the page on which something of theirs still plays', (ctx) async {
+    checkPage('chooses the page on which something of theirs still plays', (ctx) async {
       ctx.device.pages.remove('ours');
       await ctx.cast();
       await ctx.play(['a']);
@@ -784,7 +798,7 @@ void main() {
       expect(ctx.ourPages, isEmpty);
     });
 
-    checkOurs('is possible for a copy for shops, which takes the one of Jellyfin after that', (ctx) async {
+    checkPage('is possible for a copy for shops, which takes the one of Jellyfin after that', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       ctx
@@ -806,7 +820,7 @@ void main() {
       expect((ctx.device.page, ctx.ourPages.length), (ctx.page, 1));
     });
 
-    checkOurs('is possible after the device was let go of, and signs out with everything', (ctx) async {
+    checkPage('is possible after the device was let go of, and signs out with everything', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
       ctx.sut.release();

@@ -41,6 +41,19 @@ abstract class PretendedPage {
   void end() {}
 }
 
+/// Somebody who uses a [PretendedDevice] without a line, as through code that is not ours.
+abstract interface class PretendedGuest {
+  String get name;
+
+  void hear(String namespace, Json words);
+
+  /// Something is another way on the device now.
+  void look();
+
+  /// Nothing gets from here to there any more.
+  void hangUp();
+}
+
 /// A Chromecast that is only there for this PC. Keeps to what is known of real ones: nobody is heard who did not greet
 /// first, a line without signs of life is cut, everyone learns of every change, and a page is said to be on its way
 /// before it is there.
@@ -76,6 +89,7 @@ class PretendedDevice {
   final Map<String, PretendedPage Function()> pages;
   final Duration _patience;
   final _senders = <_Sender>[];
+  final guests = <PretendedGuest>{};
   int _started = 0;
 
   /// Everything it was asked to do, without signs of life.
@@ -117,9 +131,12 @@ class PretendedDevice {
   int get port => _server!.port;
 
   /// How many speak with it right now.
-  int get lines => _senders.length;
+  int get lines => _senders.length + guests.length;
 
   PretendedPage? get page => _running?.page;
+
+  /// What it calls that page.
+  String? get pageId => _running?.id;
 
   Json get _status {
     final running = _running;
@@ -174,6 +191,9 @@ class PretendedDevice {
     for (final sender in [..._senders]) {
       sender.hangUp();
     }
+    for (final guest in [...guests]) {
+      guest.hangUp();
+    }
   }
 
   /// Sends the same to everyone, whatever it is.
@@ -196,6 +216,12 @@ class PretendedDevice {
     }
   }
 
+  /// Has the page there that it knows as [id].
+  void show(String id) {
+    _launch(id);
+    _tellEveryone();
+  }
+
   void _launch(String id) {
     _running?.page.end();
     final session = 'session-${++_started}';
@@ -206,6 +232,9 @@ class PretendedDevice {
           sender.say(namespace, words, from: session, to: to);
         }
       }
+      for (final guest in guests) {
+        to == null || to == guest.name ? guest.hear(namespace, words) : null;
+      }
     };
     _running = (id: id, session: session, page: page);
   }
@@ -213,6 +242,9 @@ class PretendedDevice {
   void _tellEveryone() {
     for (final sender in _senders) {
       sender.say(deviceNamespace, {'type': 'RECEIVER_STATUS', 'requestId': 0, 'status': _status});
+    }
+    for (final guest in [...guests]) {
+      guest.look();
     }
   }
 }
@@ -343,11 +375,7 @@ class _Sender {
           return refuse('LAUNCH_ERROR', 'SYSTEM_ERROR');
         }
         answerStatus({..._device._status}..remove('applications'));
-        Timer(_device.delay, () {
-          _device
-            .._launch(id)
-            .._tellEveryone();
-        });
+        Timer(_device.delay, () => _device.show(id));
       case {'type': 'STOP', 'sessionId': final String session}:
         if (session != _device._running?.session) {
           return refuse('INVALID_REQUEST', 'INVALID_SESSION_ID');
