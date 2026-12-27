@@ -2,11 +2,12 @@
 # Builds the app for the Apple TV, on a Mac with Xcode, after tool/setup.sh tvos there. It lands in apps/client/build/tvos
 # as everyfin-<version>-tvos.ipa, without a signature: whoever puts it on a device signs it. Extra arguments go to the build.
 # "simulator" as the first argument builds for a simulated one instead, which is what "tool/device/ios.sh tv install" puts there.
-# MAC, MAC_FOLDER, DEV_BRIDGE, APP_SUFFIX and FOR_SHOPS are the same as for tool/build_ios.sh.
+# MAC, MAC_FOLDER, DEV_BRIDGE, APP_SUFFIX, FOR_SHOPS and APPLE_KEYS are the same as for tool/build_ios.sh.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 folder=$root/apps/client/build/tvos
 number=$(build_number)
+check_apple_keys "$@"
 
 if [[ -n ${MAC:-} ]]; then
   there=${MAC_FOLDER:-everyfin-build}
@@ -99,6 +100,7 @@ if [[ -z ${DEV_BRIDGE:-} ]] && ! diff "$list" <(list_content | LC_ALL=C sort); t
   echo "What is above is missing in the package (<) or new (>). $list says what belongs in there"
   exit 1
 fi
+[[ -z ${APPLE_KEYS:-} ]] || "$root/tool/toolchain/sign_apple.sh" "$app" tvos
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
 package=$folder/everyfin-$version-tvos.ipa
 [[ -z ${DEV_BRIDGE:-} ]] || package=$folder/everyfin-$suffix-tvos.ipa

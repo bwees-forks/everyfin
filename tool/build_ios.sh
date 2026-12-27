@@ -7,10 +7,12 @@
 # "simulator" as the first argument builds for a simulated device instead, which is what tool/device/ios.sh installs.
 # DEV_BRIDGE and APP_SUFFIX are the same as for tool/build_macos.sh. Such a build makes no sound and stops nobody else's.
 # FOR_SHOPS=yes makes what goes to Apple's shop, which does not look for new versions.
+# APPLE_KEYS=<folder> besides signs it for that shop and for TestFlight, see tool/toolchain/sign_apple.sh. Without it nothing is signed.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 folder=$root/apps/client/build/ios
 number=$(build_number)
+check_apple_keys "$@"
 
 if [[ -n ${MAC:-} ]]; then
   there=${MAC_FOLDER:-everyfin-build}
@@ -94,6 +96,7 @@ if [[ -z ${DEV_BRIDGE:-} ]] && ! diff "$list" <(list_content | LC_ALL=C sort); t
   echo "What is above is missing in the package (<) or new (>). $list says what belongs in there"
   exit 1
 fi
+[[ -z ${APPLE_KEYS:-} ]] || "$root/tool/toolchain/sign_apple.sh" "$app" ios
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
 package=$folder/everyfin-$version.ipa
 [[ -z ${DEV_BRIDGE:-} ]] || package=$folder/everyfin-$suffix.ipa

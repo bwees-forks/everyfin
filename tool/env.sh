@@ -72,6 +72,15 @@ check_for_shops() {
   }
 }
 
+# Ends a build before it begins when APPLE_KEYS is there for something that Apple's shop never gets. The keys stay on the Mac
+# that they were given to, so no other one builds with them.
+check_apple_keys() {
+  [ -z "${APPLE_KEYS:-}" ] || { [ "${FOR_SHOPS:-}" = yes ] && [ -z "${DEV_BRIDGE:-}${MAC:-}" ] && [ "${1:-}" != simulator ]; } || {
+    echo "APPLE_KEYS is only for what goes to Apple's shop: with FOR_SHOPS=yes, without MAC and DEV_BRIDGE, and not for a simulator"
+    exit 1
+  }
+}
+
 # Brings the code of the app, as it is right now, into a folder of its own. Every Flutter leaves notes beside the code
 # about the packages it found, and two of them in one place take each other's.
 copy_code() {

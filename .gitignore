@@ -5,6 +5,8 @@ build/
 pubspec_overrides.yaml
 *.tpk
 *.p12
+*.p8
+*.mobileprovision
 *.apk
 *.ipa
 *.ipk

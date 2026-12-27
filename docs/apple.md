@@ -1,0 +1,101 @@
+# The keys of Apple
+
+What it takes for Everyfin to get to TestFlight, and later to Apple's shop, for iPhone, iPad and Apple TV. The first two parts are for the owner of the account at Apple, the rest is for whoever makes the builds. Until all of it is there, everything else goes on as before: the file for iPhones on GitHub has no signature, and a build never asks for a key.
+
+## What only you can do
+
+Everything is at [App Store Connect](https://appstoreconnect.apple.com), once Apple has let you in.
+
+1. **Agree.** When a message about an agreement is at the top, open it and agree. Without that nothing else works.
+2. **Ask for the API.** **Users and Access**, then **Integrations**, then **Request Access**. Tick the box and press **Submit**. Apple looks at each request by itself, so this can take a while.
+3. **Make two keys** on the same page, under **Team Keys**, with **Generate API Key**, and with the **+** for the second one. Put each of them into Infisical right away, as the next part says.
+
+   | Name | Access | For |
+   | --- | --- | --- |
+   | `setup` | Admin | Making the certificate, and handing a build to people who test it. It can do nearly everything, so it is never on GitHub |
+   | `github` | Developer | Sending builds. It can hand none to others and put none into the shop |
+
+   Then say that the keys are there. We make the rest with `setup`.
+4. **Make the app**, once we say that its ID is registered. No key can do this. **Apps**, the **+**, **New App**: tick iOS and tvOS, name `Everyfin`, language English, bundle ID `org.everyfin`, SKU `everyfin`, Full Access. If the name is taken, it says so here.
+
+You have nothing to do on GitHub.
+
+## How a key gets into Infisical
+
+Apple gives out the file of a key **only once**, and keeps no copy. It is a short text, so it can go straight from your browser to Infisical:
+
+1. Open Infisical in a second tab first, at the project that has `ANDROID_KEYSTORE` already.
+2. Press **Download** beside the key at Apple. The file is called `AuthKey_`, the ID of the key, and `.p8`.
+3. Open it with a text editor. Copy all of it, with the lines `BEGIN PRIVATE KEY` and `END PRIVATE KEY`.
+4. Paste it into Infisical as the value of a new secret with the name below, and save it.
+5. Copy the two IDs from the page at Apple in the same way. They are no secrets, but this way nobody has to type them.
+6. Load the page in Infisical anew and see that the secret is there. Then delete the file, empty the trash, and copy something else.
+
+| New secret in Infisical | What goes in |
+| --- | --- |
+| `APPLE_SETUP_KEY` | The file of `setup` |
+| `APPLE_SETUP_KEY_ID` | **Key ID** in the line of `setup` |
+| `APPLE_UPLOAD_KEY` | The file of `github` |
+| `APPLE_UPLOAD_KEY_ID` | **Key ID** in the line of `github` |
+| `APPLE_ISSUER_ID` | **Issuer ID** above the list, the same for both |
+
+**Never put the file or its text into a chat,** also not one with an assistant, nor into a mail, a picture of the screen, or a command in a terminal: all of these keep what they were given. "They are in Infisical" is all that anybody needs to hear.
+
+**When a file is lost, or somebody may have seen it:** on the page with the keys press **Edit**, choose the key, **Revoke Key**, and make a new one. That costs nothing, and no app that anybody has stops working.
+
+## What we make with it
+
+Once, and again every year, because the certificate and what comes with it end after one. A build says so when that has happened. It takes a folder that is deleted afterwards. The key of the certificate is made in there and leaves it only for Infisical and GitHub.
+
+1. Register `org.everyfin` with the [API of App Store Connect](https://developer.apple.com/documentation/appstoreconnectapi) and the key `setup`.
+2. Make the certificate, of the kind `DISTRIBUTION`, out of `request.csr`:
+
+   ```sh
+   umask 077
+   openssl req -new -newkey rsa:2048 -nodes -keyout key.pem -out request.csr -subj "/CN=Everyfin"
+   ```
+3. Put the answer (`distribution.cer`), its key and [the certificate between it and Apple's own](https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer) into one file:
+
+   ```sh
+   openssl rand -hex 24 >password
+   for name in distribution AppleWWDRCAG3; do openssl x509 -inform der -in $name.cer -out $name.pem; done
+   openssl pkcs12 -export -inkey key.pem -in distribution.pem -certfile AppleWWDRCAG3.pem -passout file:password -out distribution.p12
+   ```
+4. Make two profiles with this certificate, of the kinds `IOS_APP_STORE` and `TVOS_APP_STORE`, as `ios.mobileprovision` and `tvos.mobileprovision`.
+5. Put four more secrets into Infisical, and seven into the environment `release` on GitHub. `gh secret set <name> --env release <file` reads a value without showing it.
+
+   | Secret | What goes in | On GitHub |
+   | --- | --- | --- |
+   | `APPLE_CERTIFICATE` | `distribution.p12` in base64 | yes |
+   | `APPLE_CERTIFICATE_PASSWORD` | `password` | yes |
+   | `APPLE_PROFILE_IOS` | `ios.mobileprovision` in base64 | yes |
+   | `APPLE_PROFILE_TVOS` | `tvos.mobileprovision` in base64 | yes |
+   | `APPLE_UPLOAD_KEY`, `APPLE_UPLOAD_KEY_ID`, `APPLE_ISSUER_ID` | As above | yes |
+   | `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` | As above | **no** |
+
+## Sending a build
+
+On GitHub: **Actions**, **testflight**, **Run workflow**, from `main`. It builds what goes to the shop, signs it, sends it, and waits for what Apple finds. Without the keys it stops at once and says so.
+
+The first time, make a group for yourself at App Store Connect: the app, **TestFlight**, the **+** beside **Internal Testing**, with **Enable automatic distribution** ticked. Invite yourself, and open TestFlight on the device. From then on each build is there by itself, for 90 days. Such a group takes no review.
+
+- **When Apple says that the key may not send anything:** Apple gives the role Developer the right to send builds, but we could not find out whether that also holds in the account of a single person. If not, the key `github` has to be made anew as App Manager. That role could also put the app into the shop, so it is for the owner to decide.
+- **When it says that the build is there already:** Apple takes no number twice. It needs a newer commit, see [Releases](design.md#releases).
+
+## Building it on a Mac of one's own
+
+The folder from above is all it takes. `tool/toolchain/sign_apple.sh` says what has to be in it.
+
+```sh
+FOR_SHOPS=yes APPLE_KEYS=<folder> tool/build_ios.sh
+FOR_SHOPS=yes APPLE_KEYS=<folder> tool/build_tvos.sh
+```
+
+The certificate goes into a keychain of its own for as long as signing takes. The keychains of whoever uses that Mac stay as they are. All of it can be tried without an account:
+
+```sh
+tool/toolchain/try_apple_keys.py <new folder>
+TRY_SIGNING=yes FOR_SHOPS=yes APPLE_KEYS=<new folder> tool/build_ios.sh
+```
+
+No device and no shop takes what comes of that.
