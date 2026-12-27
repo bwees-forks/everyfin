@@ -28,6 +28,38 @@ void main() {
     sut.stop();
   });
 
+  test('nothing happens out of sight, and nobody was there or saw anything for that', () async {
+    var timesFree = 0;
+    final time = Stopwatch()..start();
+    final sut = IdleWatch(limit: () => _short, steady: () => time.elapsed, onFree: () => timesFree++)..rest();
+    sut.isInSight = false;
+    await _wait();
+    expect(sut.isIdle.value, isFalse);
+    expect(sut.isHeldBack, isFalse);
+
+    sut.isInSight = true;
+    await _wait();
+
+    expect(sut.isIdle.value, isTrue);
+    expect(timesFree, 0);
+    sut.stop();
+  });
+
+  test('says when nothing has to be seen any more, also out of sight', () async {
+    var timesFree = 0;
+    final time = Stopwatch()..start();
+    final sut = IdleWatch(limit: () => null, steady: () => time.elapsed, onFree: () => timesFree++);
+    final (first, second) = (sut.stayAwake(), sut.stayAwake());
+    sut.isInSight = false;
+
+    first();
+    expect(timesFree, 0);
+    second();
+
+    expect(timesFree, 1);
+    sut.stop();
+  });
+
   group('leaveTime', () {
     test('waits longer than usual, but not for ever', () async {
       final sut = _newWatch(limit: _short)

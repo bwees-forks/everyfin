@@ -207,6 +207,43 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('takes the PIN after a long rest that somebody ended by leaving for a moment', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      ctx.services.preferences.screensaver.value = ScreensaverKind.off;
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.settle(const Duration(minutes: 11));
+      hideApp(tester);
+      await ctx.settle(const Duration(seconds: 30));
+      showApp(tester);
+      await ctx.settle();
+      expect(find.byType(HomeShell), findsOneWidget);
+
+      await ctx.press([down]);
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      expect(find.byType(HomeShell), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('takes no PIN from someone who left a long film for a moment', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.play(newFilm(1));
+      await ctx.settle(const Duration(hours: 2));
+      hideApp(tester);
+      await ctx.settle(const Duration(seconds: 30));
+      showApp(tester);
+      await ctx.settle();
+
+      await ctx.press([down]);
+
+      expect(find.byType(PeopleScreen), findsNothing);
+      await ctx.session.player.stop();
+      await ctx.finish();
+    });
+
     for (final (name, arguments) in [
       ('MoveDown', const <String, String>{}),
       ('Back', const <String, String>{}),

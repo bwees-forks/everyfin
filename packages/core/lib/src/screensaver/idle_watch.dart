@@ -34,6 +34,7 @@ class IdleWatch {
 
   /// Whether something on screen takes a while to read.
   bool get isRead => _readingTimes.isNotEmpty;
+  bool _isInSight = true;
   final _readingTimes = <Duration>[];
   final _protections = <Duration>[];
   Timer? _timer;
@@ -53,6 +54,12 @@ class IdleWatch {
   void rest() {
     _timer?.cancel();
     isIdle.value = true;
+  }
+
+  /// Whether anyone can see the screen at all. There is nothing to protect without that, but nothing has to be seen either.
+  set isInSight(bool isInSight) {
+    _isInSight = isInSight;
+    touch();
   }
 
   /// Something on screen has to be seen, such as a film. Goes on until the function returned is called.
@@ -103,7 +110,7 @@ class IdleWatch {
   void _wait() {
     _timer?.cancel();
     final limits = [?_limit(), ..._protections]..sort();
-    if (limits.isNotEmpty && _reasonsToStay == 0 && (_canRest?.call() ?? true)) {
+    if (limits.isNotEmpty && _isInSight && !isHeldBack && (_canRest?.call() ?? true)) {
       final waited = _steady() - _since;
       final due = limits.first > waited ? limits.first : waited;
       _timer = Timer(due - waited, () => _restUnlessReading(due));

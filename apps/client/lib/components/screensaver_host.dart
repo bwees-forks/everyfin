@@ -32,7 +32,6 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
 
   /// The key that ended the screensaver, until it is let go. The app beneath must not feel it.
   LogicalKeyboardKey? _waking;
-  void Function()? _hidden;
 
   /// How far the mouse has moved since the screensaver is on.
   double _nudged = 0;
@@ -47,11 +46,8 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
       if (_services.platform.fullScreen case final FullScreen screen) screen.isOn.listen((_) => _idle.touch()),
     ];
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
-    _sight = SightListener(_services.platform, onHide: _onHide, onShow: _onShow);
-    _idle.touch();
-    if (!_sight.isInSight) {
-      _onHide();
-    }
+    _sight = SightListener(_services.platform, onHide: _onSight, onShow: _onSight);
+    _onSight();
   }
 
   @override
@@ -61,18 +57,12 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
     for (final stop in _stops) {
       stop();
     }
-    _hidden?.call();
     _idle.stop();
     super.dispose();
   }
 
   /// Out of sight there is nothing to protect, and no reason to load pictures.
-  void _onHide() => _hidden ??= _idle.stayAwake();
-
-  void _onShow() {
-    _hidden?.call();
-    _hidden = null;
-  }
+  void _onSight() => _idle.isInSight = _sight.isInSight;
 
   bool get _hasSomethingOn => switch (widget.session) {
     final Session session => !session.isOver && !session.player.isIdle,
