@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <!-- Jellyfin 10.11 runs on .NET 9 for as long as there is a Jellyfin 10.11. -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <DebugType>none</DebugType>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Nothing of the packages goes out with ours, and what was found out about them since is no reason for a build to fail. -->
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>

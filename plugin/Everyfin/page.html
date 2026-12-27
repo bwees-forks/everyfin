@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Everyfin</title>
+</head>
+<body>
+  <div id="EveryfinPage" data-role="page" class="page type-interior pluginConfigurationPage">
+    <div data-role="content">
+      <div class="content-primary">
+        <h1>Everyfin</h1>
+        <p>Everyfin in a browser, for everybody who has an account on this server.</p>
+        <p><a is="emby-linkbutton" class="raised button-submit" href="../everyfin/" target="_blank">Open Everyfin</a></p>
+        <p>Version {version}</p>
+      </div>
+    </div>
+    <script>
+      // The dashboard may also be that of another server.
+      document.querySelector('#EveryfinPage a').href = ApiClient.getUrl('everyfin/');
+    </script>
+  </div>
+</body>
+</html>

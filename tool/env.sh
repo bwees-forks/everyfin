@@ -44,6 +44,7 @@ player_image=${PLAYER_IMAGE:-everyfin-linux-build-player}
 windows_player_image=${WINDOWS_PLAYER_IMAGE:-everyfin-windows-build-player}
 android_image=${ANDROID_IMAGE:-everyfin-android-build}
 webos_image=${WEBOS_IMAGE:-everyfin-webos-build}
+plugin_image=${PLUGIN_IMAGE:-everyfin-plugin-build}
 
 # What Android, Apple and the shops go by to tell which of two builds is newer: the seconds from the beginning of 2026 to the
 # newest change in git, and at least one more than the change before it has, because a rebase gives many the same second. So it
