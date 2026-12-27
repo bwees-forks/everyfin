@@ -47,7 +47,7 @@ Apple gives out the file of a key **only once**, and keeps no copy. It is a shor
 
 ## What we make with it
 
-Once, and again every year, because the certificate and what comes with it end after one. A build says so when that has happened. It takes an empty folder outside of this repository, and `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` and `APPLE_ISSUER_ID`, either in the environment, where `infisical run` puts them, or as files with these names in that folder.
+Once, and again every year, because the certificate and what comes with it end after one. A build says so when that has happened. It was done for the first time on 27 December 2026, and that certificate is good until 27 December 2027. It takes an empty folder outside of this repository, and `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` and `APPLE_ISSUER_ID`, either in the environment, where `infisical run` puts them, or as files with these names in that folder.
 
 1. See what Apple has already. This changes nothing, and says when an agreement is missing:
 
