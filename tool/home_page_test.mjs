@@ -123,6 +123,20 @@ test('says on the page about privacy what shops want to read there', () => {
   }
 });
 
+// The server may make no sign-in for a Chromecast, and hears nothing of signing out while the app cannot reach it.
+test('promises no more about signing out than the app can keep', () => {
+  const words = JSON.parse(read('apps/client/assets/i18n/en.json'));
+  const [chromecasts] = findAll(pages['/privacy'], /<h3>Chromecasts.*<\/h3>\s*<p>(.+)<\/p>/g);
+  const [removing] = findAll(pages['/support'], /<section id="remove">([^]+?)<\/section>/g);
+
+  assert.match(chromecasts, /Quick Connect is off/);
+  assert.match(chromecasts, /if the app can reach your server/);
+  assert.match(chromecasts, /href="support#remove"/);
+  assert.match(removing, /if the app can reach your server/);
+  assert.ok(removing.includes(`"${words.sign_out_elsewhere}"`));
+  assert.doesNotMatch(words.cast_untrusted_detail, /of its own/);
+});
+
 test('leads to parts of the README and files of the repository that are there', () => {
   const parts = findAll(read('README.md'), /^#+ (.+)$/gm).map((title) => title.toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-'));
   for (const link of links.map(String).filter((link) => link.startsWith(REPOSITORY))) {

@@ -1298,9 +1298,11 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### CST-6: a sign-in of its own
 
-- Each cast has a sign-in of its own at the server, and never the one of the person. It ends when somebody signs out here, and with it what plays there. An administrator can take it away alone.
+- Each cast has a sign-in of its own at the server, where the server makes one. An administrator can take it away alone.
+- Where the server makes none, because Quick Connect is off or the person may not have another device, the Chromecast gets the sign-in of the person, as from Jellyfin's own app.
+- Either ends when somebody signs out here while the server can be reached, and with it what plays there.
 
-**Check:** in the dashboard of the server there is one more device while something plays there. Sign out on the phone: the film stops, its place is kept, and the device is gone from the dashboard.
+**Check:** in the dashboard of the server there is one more device while something plays there. Sign out on the phone: the film stops, its place is kept, and the device is gone from the dashboard. Switch Quick Connect off and do it again: the film plays without another device in the dashboard, and after signing out that of the phone is gone.
 
 ### CST-7: our own page on the TV
 
@@ -2375,7 +2377,7 @@ What someone has taken along to where the server cannot be reached.
 - That page names every place that the client ever asks, with what it hands over, in which case and on which system: the person's server, Seerr, GitHub, TMDB, YouTube, Chromecasts, what turns speech into text, and our own site. It says what the device keeps, what is left when the client is taken off, and what each permission is for. One version of it is true for every copy, from a shop or not.
 - A change to the client that asks another place, or hands over something else, changes that page as well, and the date on it. The shops ask the same questions in their forms, so what stands there has to agree.
 - "About Everyfin" names TMDB, with its logo and the sentence that it wants, because posters from there can be on the screen.
-- `https://everyfin.org/support` says where to write to, what to say, and what helps most often. The shops lead people there.
+- `https://everyfin.org/support` says where to write to, what to say, what helps most often, and how to end a sign-in when signing out could not reach the server. The shops lead people there.
 
 **Check:** press "Privacy" on a phone, on a computer and on a TV: the first two open the page in the browser, and the code on the TV leads a phone to it. Leave the client alone for a day in a network that writes down every name that is asked for, then search by voice, look at something in Seerr and open a trailer: every name is on the page. `tool/test_site.sh` holds it against the addresses in the code.
 

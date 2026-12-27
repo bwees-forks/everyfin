@@ -162,7 +162,7 @@
   "cast_trust": "Play there",
   "cast_unanswered": "{name} doesn't answer",
   "cast_untrusted": "Play on {name} anyway?",
-  "cast_untrusted_detail": "It can't show that it is a real Chromecast. For playing it gets a sign-in of its own to your server, so only go on if you know this device.",
+  "cast_untrusted_detail": "It can't show that it is a real Chromecast. For playing it gets a sign-in to your server, so only go on if you know this device.",
   "cast_waiting": "Your server is still getting it ready",
   "casts": "Chromecasts and speakers",
   "casts_about": "Finds them on your network while you choose where to play. When this is off, {app} never looks for them or connects to them. {app} has no Google Cast software in it either way.",
