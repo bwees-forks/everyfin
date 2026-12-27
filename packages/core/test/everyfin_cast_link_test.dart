@@ -790,6 +790,28 @@ void main() {
       expect(ctx.ourPages, isEmpty);
     });
 
+    checkOurs('is possible for a copy for shops, which takes the one of Jellyfin after that', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx
+        ..sut.stop()
+        ..ownPage = ''
+        ..restart();
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second * 3);
+
+      expect((ctx.remote.item!.id, ctx.device.page), ('a', ctx.ours));
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+      expect(ctx.ours.phase, 'ready');
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+      expect(await ctx.cast(), isTrue);
+
+      expect((ctx.device.page, ctx.ourPages.length), (ctx.page, 1));
+    });
+
     checkOurs('is possible after the device was let go of, and signs out with everything', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);

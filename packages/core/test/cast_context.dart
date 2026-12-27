@@ -250,7 +250,7 @@ class CastContext {
   }
 
   final FakeTime time;
-  final String ownPage;
+  String ownPage;
   final queue.TestContext playing;
   final line = FakeLine();
   final store = MemoryStore();
