@@ -33,6 +33,8 @@ export function takePlayer(context, film, hear, asked) {
   let isAsked = false;
   /** Whether the page has asked it to wait for one. */
   let isComing = false;
+  /** The key of what the page itself is about to put in line. What others put there may have the name of something that is on. */
+  let lined = null;
   /** Gives the player the title that it waits for. Null when it waits for none. */
   let answer = null;
   let sign = () => {};
@@ -139,7 +141,11 @@ export function takePlayer(context, film, hear, asked) {
     return null;
   };
   player.setMessageInterceptor(MessageType.QUEUE_LOAD, (request) => settle(request, false));
-  player.setMessageInterceptor(MessageType.QUEUE_INSERT, (request) => (request.items.every(isOurs) ? request : settle(request, asked.add(request))));
+  player.setMessageInterceptor(MessageType.QUEUE_INSERT, (request) => {
+    if (!lined || !request.items.every(({ media }) => media && media.contentId === lined)) return settle(request, asked.add(request));
+    lined = null;
+    return request;
+  });
   player.setMessageInterceptor(MessageType.QUEUE_UPDATE, (request) => settle(request, !!request.jump && asked.step(request.jump)));
   player.setMessageInterceptor(MessageType.EDIT_TRACKS_INFO, (request) => settle(request, !!request.activeTrackIds && asked.tracks(request.activeTrackIds)));
   player.setMessageInterceptor(MessageType.SEEK, (request) => {
@@ -238,6 +244,7 @@ export function takePlayer(context, film, hear, asked) {
     lineUp(title) {
       if (given[title.key] || !/mpegurl/i.test(title.type)) return;
       given[title.key] = title;
+      lined = title.key;
       const item = new messages.QueueItem();
       Object.assign(item, { media: describe(title), autoplay: true, preloadTime: AHEAD, startTime: 0 });
       player.getQueueManager().insertItems([item]);

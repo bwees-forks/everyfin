@@ -352,6 +352,7 @@ for (const file of CAST_SERVERS.split(':')) {
         const told = () => ctx.device.heard.findLast(({ data }) => data.type === 'MEDIA_STATUS' && data.status[0]?.items?.length).data.status[0];
         const other = { ...told().media, contentUrl: `${ctx.door.address}/other.mp4` };
         const added = [
+          ctx.device.press('QUEUE_INSERT', { items: [{ media: told().media, autoplay: true, preloadTime: 0 }] }),
           ctx.device.press('QUEUE_INSERT', { items: [{ media: other, autoplay: true, preloadTime: 0 }] }),
           ctx.device.press('QUEUE_INSERT', { items: [{ media: { contentId: 'x1' } }], customData: { owner: 'somebody', isNext: true } }),
           ctx.device.press('QUEUE_UPDATE', { jump: 5 }),
