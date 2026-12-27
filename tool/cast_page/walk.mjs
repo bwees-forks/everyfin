@@ -188,6 +188,18 @@ for (const file of CAST_SERVERS.split(':')) {
         }
       });
 
+      test('plays what is put next while it gets another one ready', async () => {
+        const [first, last, other] = ['The Glass Harbour', 'Copper Valley', 'Harbour Lights'].map(ctx.find);
+        const isAsked = ({ Id }) => ctx.door.asked.some(({ url }) => url.startsWith(`/Items/${Id}/PlaybackInfo`));
+        ctx.door.delay = (path) => (path === `/Items/${last.Id}/PlaybackInfo` ? 3000 : 0);
+        ctx.play([first, last], { at: 150 });
+        await ctx.wait('getting the last one ready', () => isAsked(last));
+        const item = { media: { ...contract.app.QUEUE_INSERT.items[0].media, contentId: other.Id } };
+        ctx.device.order('QUEUE_INSERT', { items: [item], customData: { owner: ctx.user, isNext: true } });
+        const { item: played } = await ctx.state(({ index, phase }) => index === 1 && phase === 'playing');
+        assert.equal(played, other.Id);
+      });
+
       test('passes over an intro when asked, and others by itself', async () => {
         const film = ctx.find('The Glass Harbour');
         const part = (Type, start, end) => ({ Type, StartTicks: start * TICKS, EndTicks: end * TICKS });

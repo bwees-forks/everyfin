@@ -211,9 +211,11 @@ async function prepare() {
   if (next || !title || isPreparing || index + 1 >= queue.length) return;
   isPreparing = true;
   const mine = turn;
+  const id = queue[index + 1];
   try {
-    const opened = await openTitle(server, queue[index + 1], { like: rememberTracks(title), limit, device });
-    if (mine !== turn || next) return void reports.stop(opened, { at: 0 });
+    const opened = await openTitle(server, id, { like: rememberTracks(title), limit, device });
+    // Somebody may have put another one before it meanwhile.
+    if (mine !== turn || next || queue[index + 1] !== id) return void reports.stop(opened, { at: 0 });
     next = opened;
     screen.announce(next);
     player.lineUp(next);
