@@ -7,7 +7,7 @@
   const names = (list) => list.split(' ').reduce((all, name) => Object.assign(all, { [name]: name }), {});
   const plain = (list) => list.split(' ').reduce((all, name) => Object.assign(all, { [name]: class {} }), {});
   const EventType = names('PLAYER_LOADING PLAYER_PRELOADING PLAYING PAUSE BUFFERING SEEKING SEEKED ERROR MEDIA_FINISHED');
-  const MessageType = names('MEDIA_STATUS SESSION_STATE LOAD QUEUE_LOAD QUEUE_INSERT QUEUE_UPDATE EDIT_TRACKS_INFO SEEK');
+  const MessageType = names('MEDIA_STATUS SESSION_STATE LOAD PRELOAD QUEUE_LOAD QUEUE_INSERT QUEUE_UPDATE EDIT_TRACKS_INFO SEEK');
   const ErrorType = names('LOAD_FAILED LOAD_CANCELLED INVALID_REQUEST');
   const PlayerState = names('IDLE PLAYING PAUSED BUFFERING');
   const [FAILED, LOAD_FAILED, NOT_FOUND] = [999, 905, 311];
@@ -145,9 +145,12 @@
     orders.forEach(obey);
   }
 
+  /** The list goes on to have [item] as it was asked for. */
+  const settle = (item, { media }) => Object.assign(item, { asked: item.asked || item.media, media });
+
   /** What was on ends before anybody can say no. [request] has who asks for it, and what they have said along with it. */
   async function start(item, from, request = {}) {
-    const asked = Object.assign({ type: 'LOAD', autoplay: true }, request, { media: item.media, currentTime: from });
+    const asked = Object.assign({ type: 'LOAD', autoplay: true }, request, { media: item.asked || item.media, currentTime: from });
     if (loading) answer(loading, { type: 'LOAD_CANCELLED' });
     const deciding = intercept(MessageType.LOAD, asked);
     loading = asked;
@@ -166,10 +169,8 @@
       release();
       return void broadcast();
     }
-    // The queue still has it as it was asked for.
-    current = item.media === wish.media ? item : { itemId: item.itemId, media: wish.media };
+    current = settle(item, wish);
     items = items.slice(items.indexOf(item));
-    if (current !== item) items[0] = current;
     place = wish.currentTime || 0;
     show(PlayerState.BUFFERING);
     tell(EventType.PLAYER_LOADING, { media: current.media });
@@ -232,10 +233,11 @@
     }, CLOCK);
   }
 
-  function prepare(item) {
+  async function prepare(item) {
     if (item.isPrepared) return;
     item.isPrepared = true;
     tell(EventType.PLAYER_PRELOADING, { media: item.media });
+    settle(item, await intercept(MessageType.PRELOAD, { type: 'PRELOAD', itemId: item.itemId, media: item.media }));
     open(item.media).then((opened) => fetchPieces(Object.assign(item, { opened }))).catch(() => {});
   }
 
@@ -267,7 +269,7 @@
     getPlayerState: () => state,
     getCurrentTimeSec: () => place,
     load(request) {
-      const item = { itemId: ++count, media: request.media };
+      const item = { itemId: ++count, media: request.media, customData: request.customData };
       items = [item];
       return start(item, request.currentTime || 0, request);
     },
@@ -334,6 +336,11 @@
     async STORE_SESSION(request) {
       const sessionState = await intercept(MessageType.SESSION_STATE, { loadRequestData: { type: 'LOAD', media: current.media, currentTime: place } });
       answer(request, { type: 'SESSION_STATE', sessionState });
+    },
+    /** Nothing asks the page about this. */
+    QUEUE_GET_ITEMS(request) {
+      const wanted = items.filter(({ itemId }) => request.itemIds.includes(itemId));
+      answer(request, { type: 'QUEUE_ITEMS', items: wanted.map(({ itemId, media, asked = media, customData }) => ({ itemId, media: asked, customData })) });
     },
     GET_STATUS: ({ requestId, senderId }) => broadcast({ requestId, to: senderId }),
   };

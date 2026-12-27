@@ -111,17 +111,27 @@ export function takePlayer(context, film, hear, asked) {
 
   // Others in the network, such as the remote of the TV, may pause it and go on to the next. The page alone knows what may be
   // loaded, and nobody else knows where that comes from.
-  const isOurs = ({ media }) => !!media && !!given[media.contentId] && given[media.contentId].url === media.contentUrl;
+  const isOurs = ({ media }) => !!media && !!given[media.contentId] && [undefined, given[media.contentId].url].includes(media.contentUrl);
+  /** The list of the player has no addresses: anybody may ask for it, and the answer does not come past here. */
+  const locate = (request) => Object.assign({}, request, { media: Object.assign({}, request.media, { contentUrl: given[request.media.contentId].url }) });
+  const listItems = () => (player.getQueueManager() ? player.getQueueManager().getItems() : []);
   const refuse = (type) => Object.assign(new messages.ErrorData(type), { reason: messages.ErrorReason.NOT_SUPPORTED });
   player.setMessageInterceptor(MessageType.LOAD, (request) => {
-    if (isOurs(request)) return request;
+    if (isOurs(request)) return locate(request);
     isAsked = true;
     const isTaken = request.media.contentId === COMING ? isComing : asked.load(request);
     isAsked = false;
     if (!isTaken) return refuse(ErrorType.LOAD_CANCELLED);
     // Until it has the title, the player keeps every other order, and does it after that.
-    return new Promise((done) => (answer = (title) => done(title ? put(title, request) : refuse(ErrorType.LOAD_FAILED))));
+    return new Promise((done) => {
+      answer = (title) => {
+        // What a phone has said along with its order stays in that list otherwise.
+        listItems().forEach((item) => delete item.customData);
+        done(title ? locate(put(title, request)) : refuse(ErrorType.LOAD_FAILED));
+      };
+    });
   });
+  player.setMessageInterceptor(MessageType.PRELOAD, (request) => (isOurs(request) ? locate(request) : null));
   /** The page does it in place of the player, which has only to say so. Otherwise the phone would wait for an answer. */
   const settle = (request, isDone) => {
     if (!isDone) return refuse(ErrorType.INVALID_REQUEST);
@@ -146,14 +156,14 @@ export function takePlayer(context, film, hear, asked) {
         name: DisplayTitle,
       }),
     );
-  const describe = ({ key, url, type, end, title, line, isSong, source }) => {
+  const describe = ({ key, type, end, title, line, isSong, source }) => {
     const media = new messages.MediaInformation();
     const about = isSong ? new messages.MusicTrackMediaMetadata() : new messages.GenericMediaMetadata();
     Object.assign(about, { title }, isSong ? { artist: line } : { subtitle: line });
     const isInPieces = /mpegurl/i.test(type);
     return Object.assign(
       media,
-      { contentId: key, contentUrl: url, contentType: type, streamType: messages.StreamType.BUFFERED, duration: end, metadata: about, tracks: listTracks(source) },
+      { contentId: key, contentType: type, streamType: messages.StreamType.BUFFERED, duration: end, metadata: about, tracks: listTracks(source) },
       isInPieces ? { hlsSegmentFormat: messages.HlsSegmentFormat.FMP4, hlsVideoSegmentFormat: messages.HlsVideoSegmentFormat.FMP4 } : {},
     );
   };
@@ -234,9 +244,8 @@ export function takePlayer(context, film, hear, asked) {
     },
     /** Takes back what was to follow. */
     forgetNext() {
-      const queue = player.getQueueManager();
-      const others = queue ? queue.getItems().filter(({ media: { contentId } }) => contentId !== current && given[contentId]) : [];
-      if (others.length) queue.removeItems(others.map(({ itemId }) => itemId));
+      const others = listItems().filter(({ media: { contentId } }) => contentId !== current && given[contentId]);
+      if (others.length) player.getQueueManager().removeItems(others.map(({ itemId }) => itemId));
       Object.keys(given).forEach((key) => key !== current && delete given[key]);
     },
     play: () => player.play(),

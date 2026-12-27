@@ -44,6 +44,7 @@ for (const file of CAST_SERVERS.split(':')) {
         // A phone may ask for all that the player was given, to hand it to another device.
         const asked = device.order('STORE_SESSION');
         await ctx.wait('what was given to the player', () => device.answersTo(asked).includes('SESSION_STATE'));
+        assert.deepEqual(await ctx.list(1), [{ contentId: film.Id, customData: undefined }]);
         const STREAM_TRANSFER = 262144;
         assert.equal(device.status.supportedMediaCommands & STREAM_TRANSFER, 0);
         const whole = device.states.filter(({ streams }) => streams && streams.length).pop();
@@ -127,6 +128,7 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.wait('the next title on the TV', async () => (await ctx.text('offerTitle')).includes(titles[1].Name));
         const second = titles[1].Id.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
         await ctx.wait('pieces of the next one', () => ctx.door.asked.some(({ url }) => url.includes(second) && /\/hls1\//.test(url)));
+        assert.equal((await ctx.list(1, 2)).length, 2);
         assert.equal(ctx.device.states.pop().index, 0);
         const { item } = await ctx.state(({ index, phase }) => index === 1 && phase === 'playing');
         assert.equal(item, titles[1].Id);

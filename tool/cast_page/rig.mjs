@@ -98,6 +98,13 @@ export async function openRig({ browser, account, safety, facts, isBright = fals
     },
     /** Orders for these tracks have all that are to be on, also those that stay. */
     choose: ({ audio, subtitle }) => device.order('EDIT_TRACKS_INFO', { activeTrackIds: [audio, subtitle].filter((id) => id >= 0) }),
+    /** What the player says to whoever asks for its list of titles. */
+    async list(...itemIds) {
+      const asked = device.press('QUEUE_GET_ITEMS', { itemIds });
+      const isAnswer = ({ data }) => data.type === 'QUEUE_ITEMS' && data.requestId === asked;
+      const { data } = await wait('the list of titles', () => device.heard.find(isAnswer));
+      return data.items.map(({ media, customData }) => ({ contentId: media.contentId, customData }));
+    },
     /** Waits until the film is seen to go on from [at], and not only to stand there. */
     async moves(at, within = 15) {
       return wait(`playing from ${at}`, async () => {
