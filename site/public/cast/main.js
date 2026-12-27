@@ -371,6 +371,7 @@ function goTo(to) {
   const place = Math.max(0, Math.min(to, title.end || to));
   offers.jump(whereItIs(), place);
   jump = { to: place, until: now() + JUMPS };
+  reached = place;
   aim = null;
   screen.aim(null);
   return place;

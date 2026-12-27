@@ -117,6 +117,21 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(90, 100);
       });
 
+      test('goes back to the very beginning while it stands', async () => {
+        ctx.play([ctx.find('The Glass Harbour')]);
+        await ctx.moves(0);
+        ctx.device.order('SEEK', { currentTime: 40 });
+        await ctx.moves(40);
+        ctx.device.order('PAUSE');
+        await ctx.state(({ phase }) => phase === 'paused');
+        // That piece is there already, so it lands at once.
+        ctx.device.order('SEEK', { currentTime: 0 });
+        ctx.device.order('STOP');
+        await ctx.state(({ phase, isTold }) => phase === 'ready' && isTold);
+        const { body } = ctx.door.asked.findLast(({ url }) => url.startsWith('/Sessions/Playing/Stopped'));
+        assert.equal(JSON.parse(body).PositionTicks, 0);
+      });
+
       test('goes on with the next one, which was ready before', async () => {
         const titles = ctx.findAll('Harbour Lights').slice(0, 2);
         ctx.door.answers.set(`/MediaSegments/${titles[0].Id}`, { Items: [{ Type: 'Outro', StartTicks: 155 * TICKS, EndTicks: 180 * TICKS }] });
