@@ -33,9 +33,10 @@ class FinishedApp(unittest.TestCase):
         self.write(self.app, "Everyfin", "_malloc")
         self.write(self.engine, "Flutter", "_malloc")
 
-    def write(self, folder, name, *names):
+    def write(self, folder, name, *names, **facts):
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": name}))
+        facts = {"ITSAppUsesNonExemptEncryption": False} | facts if folder == self.app else facts
+        (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": name, **facts}))
         (folder / name).write_bytes(b"\0".join([b"\xcf\xfa\xed\xfe", *(each.encode() for each in names), b""]))
 
     def check(self):
@@ -92,6 +93,15 @@ class FinishedApp(unittest.TestCase):
         self.assertIn("Everyfin gives a reason for DiskSpace, and uses nothing of it", said)
         self.assertNotIn("FileTimestamp", said)
 
+    def test_the_app_says_whether_its_encryption_needs_papers(self):
+        for answer, code in ((False, 0), (True, 0), ("NO", 1), ("", 1)):
+            with self.subTest(answer):
+                self.write(self.app, "Everyfin", ITSAppUsesNonExemptEncryption=answer)
+
+                found, said = self.check()
+
+                self.assertEqual((found, "does not say whether Apple needs papers about its encryption" in said), (code, code == 1))
+
     def test_a_name_inside_another_one_is_nothing(self):
         self.write(self.app, "Everyfin", "_statistics", "our_stat", "the systemUptime")
 
@@ -112,6 +122,13 @@ class OurCode(unittest.TestCase):
                 self.assertEqual(set(reasons), used)
                 self.assertTrue(all(reasons.values()))
                 self.assertEqual((said["NSPrivacyTracking"], said["NSPrivacyTrackingDomains"], said["NSPrivacyCollectedDataTypes"]), (False, [], []))
+
+    def test_needs_no_papers_about_encryption(self):
+        # Holds for as long as neither app is in the shop of France, see docs/design.md.
+        for system in APPS:
+            with self.subTest(system):
+                facts = plistlib.loads((CLIENT / system / "Runner/Info.plist").read_bytes())
+                self.assertIs(facts.get("ITSAppUsesNonExemptEncryption"), False)
 
 
 if __name__ == "__main__":

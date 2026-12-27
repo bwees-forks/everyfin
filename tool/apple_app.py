@@ -20,7 +20,11 @@ NAMES = {
 
 
 def find_faults(bundle, is_ours):
-    program = plistlib.loads((bundle / "Info.plist").read_bytes())["CFBundleExecutable"]
+    facts = plistlib.loads((bundle / "Info.plist").read_bytes())
+    program = facts["CFBundleExecutable"]
+    # Without an answer Apple keeps a build back until somebody has gone through its questions.
+    if is_ours and not isinstance(facts.get("ITSAppUsesNonExemptEncryption"), bool):
+        yield f"{program} does not say whether Apple needs papers about its encryption"
     # Every name in a program ends with a zero, and begins after one.
     names = {part for part in (bundle / program).read_bytes().split(b"\0") if part.isascii()}
     file = bundle / FILE
