@@ -75,7 +75,7 @@ Once, and again every year, because the certificate and what comes with it end a
 
 ## Sending a build
 
-On GitHub: **Actions**, **testflight**, **Run workflow**, from `main`. It builds what goes to the shop, signs it, sends it, and waits for what Apple finds. Without the keys it stops at once and says so.
+On GitHub: **Actions**, **testflight**, **Run workflow**, from `main`. It builds what goes to the shop, signs it, sends it, and waits for what Apple finds. Without the keys it stops at once and says so. It does nothing for anybody but the owner of the repository, also when somebody else starts one of the owner's runs again.
 
 The first time, make a group for yourself at App Store Connect: the app, **TestFlight**, the **+** beside **Internal Testing**, with **Enable automatic distribution** ticked. Invite yourself, and open TestFlight on the device. From then on each build is there by itself, for 90 days. Such a group takes no review.
 

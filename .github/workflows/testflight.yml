@@ -1,6 +1,6 @@
-# Sends the app to TestFlight, from where the owner of the project puts it on their own devices. Only by hand. Nobody else gets
-# it by this, and nothing goes to the shop: the key that sends it is not allowed to do either. docs/apple.md says which keys it
-# needs and where they come from.
+# Sends the app to TestFlight, from where the owner of the project puts it on their own devices. Only by hand, and only by the
+# owner. Nobody else gets it by this, and nothing goes to the shop: the key that sends it is not allowed to do either.
+# docs/apple.md says which keys it needs and where they come from.
 name: testflight
 
 on:
@@ -19,6 +19,8 @@ concurrency: testflight
 jobs:
   # Before anything waits for a Mac.
   keys:
+    # Everybody who may write in here could start this. Each job looks, because each can be started again without the other.
+    if: github.triggering_actor == github.repository_owner
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Has the keys of Apple as well, and lets in nothing but main and version tags.
@@ -41,6 +43,7 @@ jobs:
 
   send:
     needs: keys
+    if: github.triggering_actor == github.repository_owner
     runs-on: macos-26
     timeout-minutes: 60
     environment: release

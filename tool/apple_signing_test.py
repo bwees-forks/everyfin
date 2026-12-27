@@ -146,5 +146,14 @@ class Page(unittest.TestCase):
         self.assertEqual({name for line in lines if line.endswith("| yes |") for name in re.findall(r"`(APPLE_\w+)`", line)}, asked)
 
 
+class Workflow(unittest.TestCase):
+    def test_only_the_owner_sends(self):
+        """GitHub lets everybody who may write in the repository start a job by hand, and any part of a finished one again."""
+        jobs = re.split(r"^  (?=\w+:$)", (HERE.parent / ".github/workflows/testflight.yml").read_text().partition("\njobs:\n")[2], flags=re.M)[1:]
+        self.assertEqual([job.partition(":")[0] for job in jobs], ["keys", "send"])
+        for job in jobs:
+            self.assertIn("\n    if: github.triggering_actor == github.repository_owner\n", job)
+
+
 if __name__ == "__main__":
     unittest.main()

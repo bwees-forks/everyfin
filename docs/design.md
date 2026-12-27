@@ -1711,6 +1711,7 @@ The rules are in `core` (`NewVersions`): which version is newer, when to ask, wh
 - **The certificate has a keychain of its own,** made and deleted by the script, in a home folder of its own. macOS writes down in there which keychains are looked through, so nobody else's list changes.
 - **The engine of the Apple TV is signed before the app around it.** It comes without a signature, and Apple [turns down an app](https://developer.apple.com/support/third-party-SDK-requirements/) with an engine that has none. The makers of [`flutter-tvos`](https://github.com/fluttertv/flutter-tvos#code-signing) found out that the certificate of the app will do, with a time from Apple and the hardened runtime, and that only the review for testers from outside looks at it: sending a build and trying it oneself pass without. So the first test by others is what proves it.
 - **The rights of the app** are the four that every app gets. The profile is looked at before anything is signed: for which app, system and certificate it is, whether it is for the shop, and until when.
+- **Only the owner of the repository gets anything out of the job.** GitHub lets everybody start it who may write there. That is no lock against somebody who changes the job itself on `main`: that would be a reviewer for the environment `release`, whom every release would then wait for as well.
 - **What has been tried:** both apps signed on a Mac with a certificate made for that alone. Whether Apple takes them is only known once there is an account.
 
 ### What Apple wants to know
