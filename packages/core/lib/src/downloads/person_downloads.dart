@@ -276,6 +276,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   FetchReport reportOf(BaseItemDto title) => _downloads.reportOf(_nameOf(title));
 
+  /// Whether somebody pressed for it, and the app does not only fetch it by itself.
+  bool isAsked(BaseItemDto title) => _downloads.isAsked(_nameOf(title));
+
   DownloadProgress sumUp(DownloadWish wish) {
     final reports = [for (final title in wish.titles) reportOf(title)];
     int count(FetchPhase phase) => reports.where((report) => report.phase == phase).length;
@@ -535,6 +538,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       // They play until the others are here.
       replaced: [...wish.replaced, ...copies.where(_isHere)],
       mayCost: mayCost,
+      unasked: wish.unasked.difference({for (final copy in copies) copy.id}),
       isPaused: false,
       // What comes next still has the one that somebody chose for that.
       quality: wish.kind == DownloadKind.next || qualities.length > 1 ? null : qualities.single,
@@ -630,13 +634,19 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
   }
 
-  /// Has what is missing of [wish] wait, or go on from where it was.
-  Future<void> pause(DownloadWish wish, {required bool isPaused}) =>
-      _downloads.change(_account.id, wish.key, (wish) => wish.copyWith(isPaused: isPaused));
+  /// Has what is missing of [wish] wait, or go on from where it was. Whoever has it go on has pressed for all of it.
+  Future<void> pause(DownloadWish wish, {required bool isPaused}) => _downloads.change(
+    _account.id,
+    wish.key,
+    (wish) => wish.copyWith(isPaused: isPaused, unasked: isPaused ? null : const {}),
+  );
 
-  /// Whether [wish] may go over networks where every byte costs something.
-  Future<void> allowCost(DownloadWish wish, {required bool isAllowed}) =>
-      _downloads.change(_account.id, wish.key, (wish) => wish.copyWith(mayCost: isAllowed));
+  /// Whether [wish] may go over networks where every byte costs something. Whoever allows that has pressed for all of it.
+  Future<void> allowCost(DownloadWish wish, {required bool isAllowed}) => _downloads.change(
+    _account.id,
+    wish.key,
+    (wish) => wish.copyWith(mayCost: isAllowed, unasked: isAllowed ? const {} : null),
+  );
 
   Future<void> remove(DownloadWish wish) => _drop({wish.key});
 
@@ -995,7 +1005,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
             ?isWanted(title) ? title : current.replaced.where((old) => old.id == title.id).firstOrNull,
           ...added,
         ];
-        return current.copyWith(titles: titles..sort(byNumber), parents: parents);
+        final unasked = {...current.unasked, for (final title in added) title.id!};
+        return current.copyWith(
+          titles: titles..sort(byNumber),
+          parents: parents,
+          unasked: unasked.intersection({for (final title in titles) title.id!}),
+        );
       });
     }
   }

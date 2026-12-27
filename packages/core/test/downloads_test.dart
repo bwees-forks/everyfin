@@ -1230,6 +1230,111 @@ void main() {
     });
   });
 
+  group('an episode that the app has found by itself', () {
+    late List<List<FetchOrder>> orders;
+
+    /// Nothing is fetched from here on, only ordered.
+    Future<void> openAnew() async {
+      orders = [];
+      ctx
+        ..fetcher = _Recorder(orders)
+        ..downloads = ctx.newDownloads();
+      await ctx.open();
+    }
+
+    setUp(() async {
+      await begin(people: ['ann', 'ben']);
+      home
+        ..addSeries(episodes: 6)
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('series', kind: DownloadKind.next);
+      home.mark('s1e1', {'Played': true});
+      await openAnew();
+      await ctx.run(ctx.of().refresh);
+    });
+
+    bool isAsked(String id) => ctx.downloads.isAsked('srv-$id.mkv');
+
+    Map<String, bool> listVideos() => {
+      for (final order in orders.last)
+        if (order.lane == FetchLane.videos) order.name: order.isAsked,
+    };
+
+    test('is none that somebody pressed for, unlike the first ones, also after a restart', () async {
+      Future<void> check() async {
+        expect(['s1e1', 's1e2', 's1e3', 's1e4'].map(isAsked), [true, true, true, false]);
+        expect(listVideos(), {'srv-s1e4.mkv': false});
+      }
+
+      await check();
+      await openAnew();
+      await check();
+    });
+
+    test('lets go first what somebody presses for later, with all that belongs to that', () async {
+      home.addFile('/MediaSegments/film', 5);
+      await ctx.take('film');
+      expect(listVideos().keys, ['srv-film.mkv', 'srv-s1e4.mkv']);
+      final asked = [for (final order in orders.last) order.isAsked];
+      expect(asked, [...asked]..sort((a, b) => a == b ? 0 : (a ? -1 : 1)));
+      bool isAskedAt(String path) => orders.last.singleWhere((order) => order.uri.path == path).isAsked;
+      expect((isAskedAt('/MediaSegments/film'), isAskedAt('/MediaSegments/s1e4')), (true, false));
+    });
+
+    for (final (name, press) in <(String, Future<void> Function())>[
+      ('it', () => ctx.take('s1e4')),
+      ('it, being somebody else', () => ctx.take('s1e4', by: 'ben')),
+      ('its season', () => ctx.take('season1', kind: DownloadKind.whole)),
+      ('the next ones once more', () => ctx.take('series', kind: DownloadKind.next)),
+      (
+        'it to go on',
+        () async {
+          await ctx.run(() => ctx.of().pause(wishOf('series'), isPaused: true));
+          await ctx.run(() => ctx.of().pause(wishOf('series'), isPaused: false));
+        },
+      ),
+      ('it to come over mobile data', () => ctx.run(() => ctx.of().allowCost(wishOf('series'), isAllowed: true))),
+    ]) {
+      test('is one of theirs once somebody presses for $name', () async {
+        final before = orders.last.singleWhere((order) => order.name == 'srv-s1e4.mkv');
+        await press();
+        expect((isAsked('s1e4'), listVideos()['srv-s1e4.mkv']), (true, true));
+        expect(orders.last.singleWhere((order) => order.name == 'srv-s1e4.mkv').uri, before.uri);
+      });
+    }
+
+    for (final (name, change) in <(String, Future<void> Function())>[
+      ('has it wait', () => ctx.of().pause(wishOf('s1e4'), isPaused: true)),
+      ('takes that back', () => ctx.of().remove(wishOf('s1e4'))),
+    ]) {
+      test('is the app\'s own again when whoever pressed for it $name', () async {
+        await ctx.take('s1e4');
+        await ctx.run(change);
+        expect((isAsked('s1e4'), listVideos()['srv-s1e4.mkv']), (false, false));
+      });
+    }
+
+    test('stays the app\'s own when it is to come only over Wi-Fi', () async {
+      await ctx.run(() => ctx.of().allowCost(wishOf('series'), isAllowed: false));
+      expect(isAsked('s1e4'), isFalse);
+    });
+
+    test('is forgotten once it was watched elsewhere, before it came', () async {
+      expect(wishOf('series').unasked, {'s1e4'});
+      for (final id in ['s1e2', 's1e3', 's1e4']) {
+        home.mark(id, {'Played': true});
+      }
+      await ctx.run(ctx.of().refresh);
+      expect(wishOf('series').unasked, {'s1e5', 's1e6', 's2e1'});
+    });
+
+    test('goes with the others when nobody wants them any more, and what was pressed for stays', () async {
+      await ctx.take('film');
+      await ctx.run(() => ctx.of().remove(wishOf('series')));
+      expect(listVideos(), {'srv-film.mkv': true});
+    });
+  });
+
   test('music that is here can be shown and played in a car', () async {
     home
       ..addAlbum(2)

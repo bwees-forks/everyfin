@@ -106,6 +106,7 @@ class Program private constructor(
     }
 
     fun onResume() {
+        titles?.onSight(isSeen = true)
         car?.onSight(isSeen = true)
         hand?.onResume()
     }
@@ -118,7 +119,12 @@ class Program private constructor(
 
     /** Out of sight of a TV nothing plays, and nobody is left to wait for the end of a call. */
     fun hide(page: Activity) {
-        if (front.page === page && hand == null) {
+        if (front.page !== page) {
+            return
+        }
+
+        titles?.onSight(isSeen = false)
+        if (hand == null) {
             sound.giveBack()
         }
     }

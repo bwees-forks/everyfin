@@ -398,6 +398,22 @@ void main() {
       expect(ctx.of().wishes.single.replaced, isEmpty);
     });
 
+    test('is one that somebody pressed for, also where the app had found the copy by itself', () async {
+      addEpisodes(6);
+      await ctx.take('series', kind: DownloadKind.next, quality: _small);
+      await settle();
+      home
+        ..mark('s1e1', {'Played': true})
+        ..mark('s1e2', {'Played': true});
+      await ctx.run(ctx.of().refresh);
+      await settle();
+      expect(ctx.of().wishes.single.unasked, {'s1e4', 's1e5'});
+
+      await replace({'s1e4'});
+      expect((playing('s1e4'), ctx.downloads.isAsked('srv-s1e4.mkv')), ('srv-s1e4.mkv', true));
+      expect(ctx.of().wishes.single.unasked, {'s1e5'});
+    });
+
     test('is that of the same version', () async {
       home.items['film']!['MediaSources'] = [
         for (final id in ['film', 'other']) fileOf(id, bytes: 900000),

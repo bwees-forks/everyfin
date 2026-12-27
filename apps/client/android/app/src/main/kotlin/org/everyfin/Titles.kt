@@ -29,9 +29,11 @@ private const val JOB = 1
 private const val JOB_TO_TELL = 2
 private const val JOB_TO_TELL_LATER = 3
 private val JOBS_TO_TELL = listOf(JOB_TO_TELL, JOB_TO_TELL_LATER)
+private const val JOB_UNASKED = 4
 private const val QUESTION = 7
 private const val CHANNEL = "titles"
 const val TITLES_NOTICE = 2001
+private const val UNASKED_NOTICE = 2002
 
 /** What the page is opened with from the notice. */
 private const val OPEN = "titles"
@@ -39,8 +41,22 @@ private const val OPEN = "titles"
 /** How long the program stays for titles that only wait, or until Dart has begun and says how it stands. */
 private const val PATIENCE_MS = 60_000L
 
+/**
+ * How long a line stays that nothing renews. Before Android 14 it does not go with a job: when somebody swipes the app away, Android
+ * ends a program that has only an ordinary one, and nobody is left to take the line back.
+ */
+private const val NOTICE_MS = 2 * 60_000L
+
 /** How much longer each time it is until a server is tried again that did not answer although there was a network. */
 private const val TELL_AGAIN_MS = 10 * 60_000L
+
+/** What Dart says of both kinds, see `TitleKeeping.tell` there. */
+data class AllTitlesNews(val asked: TitlesNews?, val unasked: TitlesNews?) {
+    companion object {
+        fun read(said: Map<String, Map<String, Any?>?>) =
+            AllTitlesNews(asked = said["asked"]?.let(TitlesNews::read), unasked = said["unasked"]?.let(TitlesNews::read))
+    }
+}
 
 /** What is on its way, as `DownloadNews` in Dart says it. */
 data class TitlesNews(
@@ -99,9 +115,12 @@ fun nextOrder(known: TitlesOrder?, mayCost: Boolean, isRunning: Boolean, canBeBy
  * Titles that are on their way to this phone. Dart fetches them. This keeps the program for that when there is no page, begins it again
  * for the rest, and shows how far it is. There is one per process of a phone.
  *
- * From Android 14 on that is a job which somebody has started. It may take as long as it takes, and Android begins it again by itself,
- * also after a restart of the phone. Before that it is a service in front, and beside it an ordinary job that brings the program back
- * once there is a network again.
+ * For what somebody pressed for, that is a job which somebody has started, from Android 14 on. It may take as long as it takes, and
+ * Android begins it again by itself, also after a restart of the phone. Before that it is a service in front, and beside it an ordinary
+ * job that brings the program back once there is a network again.
+ *
+ * What the app fetches by itself has no more than an ordinary job on every Android. That ends after some minutes, and Android decides
+ * when it goes on. Without that job it only comes while somebody looks.
  */
 class Titles private constructor(private val app: Context) {
     private val main = Handler(Looper.getMainLooper())
@@ -111,41 +130,57 @@ class Titles private constructor(private val app: Context) {
     private var program: Program? = null
     private var channel: MethodChannel? = null
     private var disk: TitlesDisk? = null
-    private var news: TitlesNews? = null
+    private val asked = Errand(JOB, TITLES_NOTICE, isAsked = true)
+    private val unasked = Errand(JOB_UNASKED, UNASKED_NOTICE, isAsked = false)
+    private val errands = listOf(asked, unasked)
 
-    /** Whether Dart has said that nothing is left. A program that Android has begun may end before it could say anything. */
-    private var isOver = false
-    private var job: Pair<TitlesJob, JobParameters>? = null
+    /** For what somebody pressed for. */
     private var service: TitlesService? = null
-
-    /** Whether Android was told of the job since the last one ended, so that it begins it as soon as it can. */
-    private var isOrdered = false
 
     /** Whether somebody has pressed the notice, from before Dart has asked. */
     private var isAskedFor = false
+
+    /** Whether somebody has the app in front of them. */
+    private var isSeen = false
     private var isHeard = false
-    private val giveUp = Runnable { release(isMissing = !isOver) }
 
     /** Android has a network, and Dart tells servers what somebody did without them. */
     private var telling: Pair<TitlesJob, JobParameters>? = null
     private val giveUpTelling = Runnable { hearWaiting(isWaiting = true) }
 
-    /** Whether something is on its way that the program has to stay for. */
-    private val isFetching get() = job != null || service != null
+    /** Whether the program has to stay. */
+    val isBusy get() = telling != null || errands.any { it.isFetching }
 
-    /** Whether the program has to stay at all. */
-    val isBusy get() = isFetching || telling != null
+    /** What Android is told of what somebody pressed for, or of what comes by itself. */
+    private inner class Errand(val id: Int, val notice: Int, val isAsked: Boolean) {
+        var news: TitlesNews? = null
+
+        /** Whether Dart has said that nothing is left. A program that Android has begun may end before it could say anything. */
+        var isOver = false
+        var job: Pair<TitlesJob, JobParameters>? = null
+
+        /** Whether Android was told of the job since the last one ended, so that it begins it as soon as it can. */
+        var isOrdered = false
+        val giveUp = Runnable { release(this, isMissing = !isOver) }
+
+        /** Whether something is on its way that the program has to stay for. */
+        val isFetching get() = job != null || (isAsked && service != null)
+
+        /** What to show before Dart has said anything as well. */
+        val shown get() = news ?: job?.let { (_, params) -> TitlesNews.recall(params.extras) }
+    }
 
     fun take(program: Program, messenger: BinaryMessenger) {
         this.program = program
         channel = MethodChannel(messenger, "client/titles").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "tell" -> hear(call.arguments<Map<String, Any?>>()?.let(TitlesNews::read))
+                    "tell" -> hear(AllTitlesNews.read(call.arguments()!!))
                     "ask" -> ask()
                     "waiting" -> hearWaiting(call.arguments()!!)
                     "begin" -> {
                         isHeard = true
+                        hold()
                         return@setMethodCallHandler result.success(isAskedFor.also { isAskedFor = false })
                     }
                     else -> return@setMethodCallHandler result.notImplemented()
@@ -163,7 +198,7 @@ class Titles private constructor(private val app: Context) {
         isHeard = false
         disk?.close()
         disk = null
-        main.removeCallbacks(giveUp)
+        errands.forEach { main.removeCallbacks(it.giveUp) }
     }
 
     /** The page may have been opened by the notice. */
@@ -175,6 +210,17 @@ class Titles private constructor(private val app: Context) {
         if (isHeard) channel?.invokeMethod("open", null) else isAskedFor = true
     }
 
+    /** Somebody has the app in front of them, or not any more. */
+    fun onSight(isSeen: Boolean) {
+        this.isSeen = isSeen
+        hold()
+    }
+
+    /** Has what comes by itself wait while there is no time for it. */
+    private fun hold() {
+        channel?.invokeMethod("hold", !isSeen && unasked.job == null)
+    }
+
     /** From Android 13 on. Whatever they say, titles come. */
     private fun ask() {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -182,22 +228,35 @@ class Titles private constructor(private val app: Context) {
         }
     }
 
-    private fun hear(now: TitlesNews?) {
-        news = now
-        isOver = now == null
+    private fun hear(now: AllTitlesNews) {
+        asked.news = now.asked
+        unasked.news = now.unasked
+        // What is over goes last, or nothing would keep the program for the rest.
+        errands.sortedBy { it.news == null }.forEach(::follow)
+        show()
+    }
+
+    private fun follow(errand: Errand) {
+        val wasOver = errand.isOver
+        val now = errand.news
+        errand.isOver = now == null
         if (now == null) {
-            jobs.cancel(JOB)
-            return release(isMissing = false)
+            if (!wasOver) {
+                jobs.cancel(errand.id)
+                release(errand, isMissing = false)
+            }
+            return
         }
 
-        order(now)
+        order(errand, now)
         if (now.isRunning) {
-            main.removeCallbacks(giveUp)
-            stand()
-        } else if (isFetching && !main.hasCallbacks(giveUp)) {
-            main.postDelayed(giveUp, PATIENCE_MS)
+            main.removeCallbacks(errand.giveUp)
+            if (errand.isAsked) {
+                stand()
+            }
+        } else if (errand.isFetching && !main.hasCallbacks(errand.giveUp)) {
+            main.postDelayed(errand.giveUp, PATIENCE_MS)
         }
-        show()
     }
 
     /** Dart has tried, or somebody has just done something else that a server [isWaiting] for. Any network will do for so little. */
@@ -244,25 +303,25 @@ class Titles private constructor(private val app: Context) {
         return isWaiting && !isFirst
     }
 
-    private fun order(now: TitlesNews) {
-        val known = jobs.getPendingJob(JOB)?.let {
+    private fun order(errand: Errand, now: TitlesNews) {
+        val known = jobs.getPendingJob(errand.id)?.let {
             TitlesOrder(it.extras.getBoolean("mayCost"), isByHand = hasJobsByHand && it.isUserInitiated)
         }
         fun orderAs(isByHand: Boolean): Boolean {
-            val isLate = now.isRunning && !isOrdered
-            val next = nextOrder(known, now.mayCost, isRunning = job != null, isByHand, isLate) ?: return true
-            val isTaken = jobs.schedule(build(now, next)) == JobScheduler.RESULT_SUCCESS
-            isOrdered = isOrdered || isTaken
+            val isLate = now.isRunning && !errand.isOrdered && (errand.isAsked || isSeen)
+            val next = nextOrder(known, now.mayCost, isRunning = errand.job != null, isByHand, isLate) ?: return true
+            val isTaken = jobs.schedule(build(errand, now, next)) == JobScheduler.RESULT_SUCCESS
+            errand.isOrdered = errand.isOrdered || isTaken
             return isTaken
         }
-        val canBeByHand = hasJobsByHand && program?.front?.page != null
+        val canBeByHand = errand.isAsked && hasJobsByHand && program?.front?.page != null
         if (!orderAs(canBeByHand) && canBeByHand) {
             // Nobody looks any more, although the page is still there.
             orderAs(isByHand = false)
         }
     }
 
-    private fun build(now: TitlesNews, order: TitlesOrder): JobInfo = newJob(JOB, order.mayCost)
+    private fun build(errand: Errand, now: TitlesNews, order: TitlesOrder): JobInfo = newJob(errand.id, order.mayCost)
         .setExtras(now.keep().apply { putBoolean("mayCost", order.mayCost) })
         .apply {
             if (hasJobsByHand && order.isByHand) {
@@ -302,38 +361,52 @@ class Titles private constructor(private val app: Context) {
     }
 
     /** Lets the program go, unless it is there for something else. Android begins it again when something [isMissing]. */
-    private fun release(isMissing: Boolean) {
-        main.removeCallbacks(giveUp)
-        val (job, params) = job ?: (null to null)
-        this.job = null
-        isOrdered = false
+    private fun release(errand: Errand, isMissing: Boolean) {
+        main.removeCallbacks(errand.giveUp)
+        val (job, params) = errand.job ?: (null to null)
+        errand.job = null
+        errand.isOrdered = false
         job?.jobFinished(params, isMissing)
-        service?.end()
-        service = null
-        notices.cancel(TITLES_NOTICE)
-        Outside.of(app).onTitles()
+        if (errand.isAsked) {
+            service?.end()
+            service = null
+        }
+        onLess(errand)
     }
 
+    private fun onLess(errand: Errand) {
+        if (!errand.isFetching) {
+            hold()
+            notices.cancel(errand.notice)
+            show()
+            Outside.of(app).onTitles()
+        }
+    }
+
+    /** One line is enough. Android wants one for what somebody pressed for. */
     private fun show() {
-        if (isFetching) {
-            news?.let { notices.notify(TITLES_NOTICE, draw(it)) }
+        if (asked.isFetching && unasked.isFetching) {
+            notices.cancel(UNASKED_NOTICE)
+        }
+        val errand = errands.firstOrNull { it.isFetching } ?: return
+        val now = errand.shown ?: return
+        val (job, params) = errand.job ?: (null to null)
+        if (Build.VERSION.SDK_INT >= 34 && job != null && params != null) {
+            // It goes with the job, however that ends.
+            job.setNotification(params, errand.notice, draw(now), JobService.JOB_END_NOTIFICATION_POLICY_REMOVE)
+        } else {
+            val isWithService = errand.isAsked && service != null
+            notices.notify(errand.notice, if (isWithService) draw(now) else draw(now, lastsMs = NOTICE_MS))
         }
     }
 
     /** Android has a network for it. */
     fun onJob(job: TitlesJob, params: JobParameters) {
-        if (params.jobId in JOBS_TO_TELL) {
-            return onJobToTell(job, params)
-        }
-
-        this.job = job to params
-        val notice = draw(news ?: TitlesNews.recall(params.extras))
-        if (hasJobsByHand) {
-            job.setNotification(params, TITLES_NOTICE, notice, JobService.JOB_END_NOTIFICATION_POLICY_REMOVE)
-        } else {
-            notices.notify(TITLES_NOTICE, notice)
-        }
-        begin()
+        val errand = errands.find { it.id == params.jobId } ?: return onJobToTell(job, params)
+        errand.job = job to params
+        hold()
+        show()
+        begin(errand)
     }
 
     /** Dart tells everything by itself when it begins. */
@@ -349,23 +422,17 @@ class Titles private constructor(private val app: Context) {
 
     /** Returns whether something is left. */
     fun onJobEnd(params: JobParameters): Boolean {
-        if (params.jobId in JOBS_TO_TELL) {
-            return stopTelling(params, isWaiting = true)
-        }
-
-        job = null
-        isOrdered = false
-        if (service == null) {
-            notices.cancel(TITLES_NOTICE)
-            Outside.of(app).onTitles()
-        }
-        return !isOver
+        val errand = errands.find { it.id == params.jobId } ?: return stopTelling(params, isWaiting = true)
+        errand.job = null
+        errand.isOrdered = false
+        onLess(errand)
+        return !errand.isOver
     }
 
     fun onService(service: TitlesService) {
         this.service = service
         // All of it may have come before Android had the service there.
-        if (isOver) release(isMissing = false) else begin()
+        if (asked.isOver) release(asked, isMissing = false) else begin(asked)
     }
 
     fun onServiceEnd() {
@@ -373,17 +440,17 @@ class Titles private constructor(private val app: Context) {
         Outside.of(app).onTitles()
     }
 
-    fun drawNow() = draw(news)
+    fun drawNow() = draw(asked.news)
 
     /** Dart goes on by itself once it has begun. One that is there already may wait for its next try. */
-    private fun begin() {
+    private fun begin(errand: Errand) {
         val isThere = program != null
         Program.begin(app, emptyList(), isComingBack = false)
         if (isThere) {
             channel?.invokeMethod("go", null)
         }
-        if (news?.isRunning != true) {
-            main.postDelayed(giveUp, PATIENCE_MS)
+        if (errand.news?.isRunning != true) {
+            main.postDelayed(errand.giveUp, PATIENCE_MS)
         }
     }
 
@@ -391,7 +458,8 @@ class Titles private constructor(private val app: Context) {
         channel?.invokeMethod("pause", null)
     }
 
-    private fun draw(now: TitlesNews?): Notification {
+    /** Zero [lastsMs] is for as long as it is wanted. */
+    private fun draw(now: TitlesNews?, lastsMs: Long = 0): Notification {
         val builder = newBuilder(now?.kind.orEmpty())
             .setContentTitle(now?.title)
             .setContentText(now?.detail)
@@ -402,6 +470,9 @@ class Titles private constructor(private val app: Context) {
         now?.pause?.let {
             val pause = PendingIntent.getBroadcast(app, 0, Intent(app, TitlesPause::class.java), PendingIntent.FLAG_IMMUTABLE)
             builder.addAction(Notification.Action.Builder(null, it, pause).build())
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            builder.setTimeoutAfter(lastsMs)
         }
         if (Build.VERSION.SDK_INT >= 31) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

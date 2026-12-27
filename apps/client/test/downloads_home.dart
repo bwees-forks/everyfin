@@ -148,21 +148,30 @@ class DownloadsHome {
       newTitle('song$i', type: 'Audio', extra: {'AlbumId': 'album', 'Album': 'Small Rooms', 'IndexNumber': i}),
   ];
 
-  /// As if these had been taken along before the app began, in this order. Of those in [missing] there is no file yet.
-  void have(List<String> ids, {Set<String> missing = const {}, String account = 's1/u1', bool isPaused = false}) {
+  /// As if these had been taken along before the app began, in this order. Of those in [missing] there is no file yet, and
+  /// those that are [unasked] the app has found by itself.
+  void have(
+    List<String> ids, {
+    Set<String> missing = const {},
+    Set<String> unasked = const {},
+    String account = 's1/u1',
+    bool isPaused = false,
+  }) {
     for (final (index, id) in ids.indexed) {
       final item = items[id]!;
       final parts = switch (item['Type']) {
         'Season' => items.values.where((other) => other['SeasonId'] == id),
         'MusicAlbum' => items.values.where((other) => other['AlbumId'] == id),
+        'Series' => items.values.where((other) => other['Type'] == 'Episode'),
         _ => [item],
       };
       final wish = DownloadWish(
-        kind: item['Type'] == 'Season' || item['Type'] == 'MusicAlbum' ? DownloadKind.whole : DownloadKind.title,
+        kind: DownloadKind.of(BaseItemDto(item)),
         titles: [for (final part in parts) keepFile(BaseItemDto(part), BaseItemDto(part).mediaSources.first)],
         addedAt: DateTime.utc(2014, 1, 1, index),
         holder: parts.first == item ? null : BaseItemDto(item),
         parents: [if (item['SeriesId'] != null) BaseItemDto(items['series']!)],
+        unasked: unasked,
         isPaused: isPaused,
       );
       final files = titles.folder.files;

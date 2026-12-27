@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:client/constants.dart';
+import 'package:client/download_words.dart';
+import 'package:client/platform/platform.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -97,6 +99,76 @@ void main() {
     expect(home.here.wishes.map((wish) => wish.isPaused), [true, true]);
     expect(home.titles.told.last, isNull);
     await home.finish();
+  });
+
+  group('an episode that the app has found by itself', () {
+    /// Together with an episode and a film that somebody pressed for. Of what is [stuck] nothing comes after the first words.
+    Future<DownloadsHome> begin(WidgetTester tester, {String stuck = 'e2', bool isServerBusy = false}) async {
+      final home = DownloadsHome(tester)
+        ..have(['series'], missing: {'e1', 'e2'}, unasked: {'e2'})
+        ..have(['film1'], missing: {'film1'});
+      final source = home.titles.source;
+      if (isServerBusy) {
+        source.statuses.addAll({
+          for (final id in ['e1', 'film1']) '/Items/$id/Download': 500,
+        });
+      }
+      source.hold = () =>
+          source.asked.any((entry) => entry.endsWith('/$stuck/Download')) ? Completer<void>().future : null;
+      await home.start();
+      return home;
+    }
+
+    (String?, String?, bool?) sumUp(DownloadNews? news) => (news?.title, news?.detail, news?.isRunning);
+
+    testWidgets('is not told of while it waits for what somebody pressed for', (tester) async {
+      final home = await begin(tester, stuck: 'e1');
+      expect(sumUp(home.titles.told.last), ('2 downloads', '0 of 8 MB', true));
+      expect(home.titles.toldUnasked, everyElement(isNull));
+      await home.finish();
+    });
+
+    testWidgets('is told by itself once it comes', (tester) async {
+      final home = await begin(tester);
+      expect(home.titles.told.last, isNull);
+      expect(sumUp(home.titles.toldUnasked.last), ('Harbour Lights', '0 of 4 MB', true));
+      await home.finish();
+    });
+
+    testWidgets('is told beside the others when it comes while they wait', (tester) async {
+      final home = await begin(tester, isServerBusy: true);
+      expect(sumUp(home.titles.told.last), ('2 downloads', 'Waits for your server', false));
+      expect(sumUp(home.titles.toldUnasked.last), ('Harbour Lights', '0 of 4 MB', true));
+      await home.finish();
+    });
+
+    testWidgets('counts once, as theirs, when somebody presses for it as well', (tester) async {
+      final home = DownloadsHome(tester)
+        ..have(['series'], missing: {'e2'}, unasked: {'e2'})
+        ..have(['e2'], missing: {'e2'});
+      hold(home);
+      await home.start();
+      expect(sumUp(home.titles.told.last), (nameDownload(home.here.wishes.last.item), '0 of 4 MB', true));
+      expect(home.titles.toldUnasked.last, isNull);
+      await home.finish();
+    });
+
+    testWidgets('waits with the others when somebody presses the button on the notice', (tester) async {
+      final home = await begin(tester, isServerBusy: true);
+      home.titles.pause();
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect(home.here.wishes.map((wish) => wish.isPaused), [true, true]);
+      expect((home.titles.told.last, home.titles.toldUnasked.last), (null, null));
+      await home.finish();
+    });
+
+    testWidgets('is of no matter any more once its series is taken away', (tester) async {
+      final home = await begin(tester, isServerBusy: true);
+      await home.here.remove(home.here.wishes.first);
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect((home.titles.told.last?.title, home.titles.toldUnasked.last), ('The Film1', null));
+      await home.finish();
+    });
   });
 
   testWidgets('a film that waits for room goes on as soon as another place is chosen', (tester) async {

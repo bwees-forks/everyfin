@@ -70,7 +70,8 @@ class IosTitles implements TitleKeeping {
   );
 
   @override
-  Future<void> tell(DownloadNews? news) => _channel.invokeMethod('busy', news?.isRunning ?? false);
+  Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked}) =>
+      _channel.invokeMethod('busy', [asked, unasked].any((news) => news?.isRunning ?? false));
 
   @override
   Future<void> askToShow() async {}

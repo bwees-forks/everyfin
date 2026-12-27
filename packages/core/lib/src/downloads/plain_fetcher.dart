@@ -61,6 +61,7 @@ class PlainFetcher implements Fetcher {
   /// Those under way, also when nobody wants them any more, until nothing more is written.
   final _busy = <String, _File>{};
   int _wants = 0;
+  bool _isUnaskedHeld = false;
 
   /// How many the server was asked for so far.
   int _conversions = 0;
@@ -85,7 +86,8 @@ class PlainFetcher implements Fetcher {
     _files = {
       for (final order in orders)
         order.name: switch (known[order.name]) {
-          final _File file when file.order == order => file,
+          // Somebody may have pressed for it meanwhile.
+          final _File file when file.order == order => file..order = order,
           _ => _File(order, received: order.canGoOn ? present[partOf(order)] ?? 0 : 0),
         },
     };
@@ -106,6 +108,12 @@ class PlainFetcher implements Fetcher {
     _startNext();
   }
 
+  /// Whether what nobody pressed for has to wait, for systems that give the app time for that only now and then.
+  void holdUnasked({required bool isHeld}) {
+    _isUnaskedHeld = isHeld;
+    isHeld ? _makeWay() : _startNext();
+  }
+
   /// Throws away what was begun of files that nobody wants, or that have become others.
   Future<void> _clearUp(Iterable<String> present) async {
     final parts = {
@@ -121,6 +129,9 @@ class PlainFetcher implements Fetcher {
       [order.name, if (order.size case final int size) '.$size', unfinishedEnding].join();
 
   void _startNext() {
+    if (_files.values.any((file) => file.order.isAsked && file.canStart)) {
+      _makeWay();
+    }
     // The server converts a film for minutes, and a song for seconds.
     for (final lane in FetchLane.values.reversed) {
       _files.values
@@ -129,12 +140,23 @@ class PlainFetcher implements Fetcher {
     }
   }
 
+  /// What nobody pressed for stops where it is. It goes on from there once nothing is left of what somebody did press for.
+  void _makeWay() {
+    for (final MapEntry(key: name, value: file) in [..._busy.entries]) {
+      if (_files[name] == file && !file.order.isAsked) {
+        file.stop();
+        final later = _files[name] = _File(file.order, received: file.order.canGoOn ? file.received : 0);
+        _tell(later, FetchPhase.waiting);
+      }
+    }
+  }
+
   bool _mayStart(_File file) {
-    final FetchOrder(:name, :lane, :isInPieces) = file.order;
+    final FetchOrder(:name, :lane, :isInPieces, :isAsked) = file.order;
     // The name may still be in use for an order that was replaced.
-    return file.isReady &&
-        !file.order.isPaused &&
+    return file.canStart &&
         !_busy.containsKey(name) &&
+        (isAsked || !_isUnaskedHeld && !_files.values.any((other) => other.isComing && other.order.isAsked)) &&
         _busy.values.where((other) => other.order.lane == lane).length < lane.atOnce &&
         // Others may be watching something that the same server converts.
         !(isInPieces && _busy.values.any((other) => other.order.isInPieces));
@@ -584,7 +606,7 @@ class PlainFetcher implements Fetcher {
 class _File {
   _File(this.order, {required this.received}) : total = order.size ?? order.about;
 
-  final FetchOrder order;
+  FetchOrder order;
   int received;
 
   /// Only a guess for one that comes in pieces.
@@ -608,7 +630,8 @@ class _File {
   void Function()? onStop;
   bool isStopped = false;
 
-  bool get isReady => report.phase == FetchPhase.waiting && rest == null;
+  bool get canStart => report.phase == FetchPhase.waiting && rest == null && !order.isPaused;
+  bool get isComing => canStart || report.phase == FetchPhase.running;
 
   FetchReport note(FetchPhase phase, [FetchProblem? problem]) => report = FetchReport(
     name: order.name,

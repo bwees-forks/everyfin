@@ -134,6 +134,7 @@ void main() {
     String authorization = 'me',
     bool mayCost = false,
     bool isPaused = false,
+    bool isAsked = true,
     bool isInPieces = false,
   }) => FetchOrder(
     name: name,
@@ -143,6 +144,7 @@ void main() {
     size: size,
     mayCost: mayCost,
     isPaused: isPaused,
+    isAsked: isAsked,
     isInPieces: isInPieces,
   );
 
@@ -323,6 +325,23 @@ void main() {
       await want(sut, [order('film')]);
 
       expect(loader.underWay.keys, unorderedEquals([film[0], film[2]]));
+    });
+
+    test('puts together first what somebody pressed for, and loads nothing twice of what makes way for that', () async {
+      final sut = newFetcher();
+      await want(sut, [order('film', isAsked: false)]);
+      await finish([film[0]]);
+
+      await want(sut, [order('song', size: 300), order('film', isAsked: false)]);
+      expect((await look(sut, 'film')).phase, FetchPhase.waiting);
+      await finish([film[1]]);
+      expect(folder.files, isNot(contains('film')));
+
+      await finish(['song.300.0', film[2]]);
+      expect(folder.files, {'song': loader.files['/song'], 'film': loader.files['/film']});
+      expect(loader.log.where((entry) => entry.startsWith('begin')), [
+        for (final id in [...film, 'song.300.0']) 'begin $id',
+      ]);
     });
   });
 

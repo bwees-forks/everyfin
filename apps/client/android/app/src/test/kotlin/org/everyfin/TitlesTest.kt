@@ -24,6 +24,14 @@ class TitlesTest {
     }
 
     @Test
+    fun `reads what somebody pressed for apart from what comes by itself`() {
+        val news = TitlesNews.read(said)
+
+        assertEquals(AllTitlesNews(asked = news, unasked = null), AllTitlesNews.read(mapOf("asked" to said, "unasked" to null)))
+        assertEquals(AllTitlesNews(asked = null, unasked = news), AllTitlesNews.read(mapOf("asked" to null, "unasked" to said)))
+    }
+
+    @Test
     fun `tells Android nothing twice`() {
         for (isByHand in listOf(true, false)) {
             val known = TitlesOrder(mayCost = false, isByHand = isByHand)

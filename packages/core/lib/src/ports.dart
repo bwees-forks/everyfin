@@ -268,6 +268,7 @@ class FetchOrder {
     this.size,
     this.mayCost = false,
     this.isPaused = false,
+    this.isAsked = true,
     this.isInPieces = false,
     this.about,
     this.original,
@@ -289,6 +290,10 @@ class FetchOrder {
 
   /// Whether somebody has it wait. What there is of it stays.
   final bool isPaused;
+
+  /// Whether somebody pressed for it. All else waits for as long as something of that can come, and makes way for it. Two
+  /// orders that differ in nothing but this are the same: one that comes already goes on when somebody presses for it.
+  final bool isAsked;
 
   /// Whether [uri] leads to a stream that the server makes of a video, as a player would get it. What comes of that is
   /// put together to one file. See [PieceList] and [PieceFile].

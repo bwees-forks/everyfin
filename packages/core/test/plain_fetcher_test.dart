@@ -37,6 +37,7 @@ void main() {
     FetchLane lane = FetchLane.videos,
     bool mayCost = false,
     bool isPaused = false,
+    bool isAsked = true,
     String authorization = 'me',
   }) => FetchOrder(
     name: name,
@@ -46,6 +47,7 @@ void main() {
     size: size,
     mayCost: mayCost,
     isPaused: isPaused,
+    isAsked: isAsked,
   );
 
   Future<void> want(PlainFetcher sut, List<FetchOrder> orders) => timers.run(() async {
@@ -609,6 +611,106 @@ void main() {
       );
       await pumpEventQueue();
       expect(source.asked, ['0 /film']);
+    });
+  });
+
+  group('what nobody pressed for', () {
+    setUp(() => source.files.addAll({'/other': bytesOf(1000), '/song': bytesOf(100)}));
+
+    /// Lets one block of each answer through, and then nothing until the returned completer is done.
+    Completer<void> holdAfterBlock() {
+      final held = Completer<void>();
+      final begun = <int>{};
+      source.hold = () => begun.add(source.asked.length) || held.isCompleted ? null : held.future;
+      return held;
+    }
+
+    test('waits for all that somebody did press for, of whatever kind', () async {
+      final held = Completer<void>();
+      source.hold = () => held.future;
+      final sut = newFetcher();
+      await want(sut, [order('film', isAsked: false), order('song', size: 100, lane: FetchLane.songs)]);
+      expect(source.asked, ['0 /song']);
+
+      held.complete();
+      await pumpEventQueue();
+      expect(source.asked, ['0 /song', '0 /film']);
+      expect(folder.files.keys, ['song', 'film']);
+    });
+
+    test('makes way at once, and goes on from there afterwards', () async {
+      final held = holdAfterBlock();
+      final sut = newFetcher();
+      await want(sut, [order('film', isAsked: false)]);
+      expect((await look(sut))['film']!.phase, FetchPhase.running);
+
+      await want(sut, [order('film', isAsked: false), order('other')]);
+      expect(source.asked, ['0 /film', '0 /other']);
+      final film = reports.lastWhere((report) => report.name == 'film');
+      expect((film.phase, film.problem), (FetchPhase.waiting, null));
+
+      held.complete();
+      await pumpEventQueue();
+      expect(source.asked, ['0 /film', '0 /other', '100 /film']);
+      expect(folder.files, {'other': bytesOf(1000), 'film': bytesOf(1000)});
+    });
+
+    test('goes on without a break when somebody presses for it, before the others', () async {
+      final held = holdAfterBlock();
+      final sut = newFetcher();
+      await want(sut, [order('film', isAsked: false), order('other', isAsked: false)]);
+      await want(sut, [order('film'), order('other', isAsked: false)]);
+      await want(sut, [order('film'), order('other', isAsked: false), order('song', size: 100)]);
+      expect(source.asked, ['0 /film']);
+
+      held.complete();
+      await pumpEventQueue();
+      expect(source.asked, ['0 /film', '0 /song', '0 /other']);
+    });
+
+    test('waits for as long as the system gives no time for it, and goes on from there', () async {
+      final held = holdAfterBlock();
+      final sut = newFetcher();
+      await want(sut, [order('film', isAsked: false)]);
+      sut.holdUnasked(isHeld: true);
+      await pumpEventQueue();
+      expect(reports.last.phase, FetchPhase.waiting);
+
+      held.complete();
+      await want(sut, [order('film', isAsked: false), order('other')]);
+      expect(source.asked, ['0 /film', '0 /other']);
+      await timers.run(() async => sut.holdUnasked(isHeld: false));
+      await pumpEventQueue();
+      expect(source.asked.last, '100 /film');
+      expect(folder.files.keys, ['other', 'film']);
+    });
+
+    for (final (name, status, isPaused) in [
+      ('has to be tried again', 500, false),
+      ('will not come', 404, false),
+      ('somebody has wait', 200, true),
+    ]) {
+      test('does not wait for what $name', () async {
+        source.statuses['/film'] = status;
+        await want(newFetcher(), [order('film', isPaused: isPaused), order('other', isAsked: false)]);
+        expect(folder.files.keys, ['other']);
+      });
+    }
+
+    test('makes way again when that is tried once more', () async {
+      final held = holdAfterBlock();
+      source.statuses['/film'] = 500;
+      final sut = newFetcher();
+      await want(sut, [order('film'), order('other', isAsked: false)]);
+      expect(source.asked, ['0 /film', '0 /other']);
+
+      source.statuses.clear();
+      await timers.elapse(fetchFirstPause);
+      expect(source.asked, ['0 /film', '0 /other', '0 /film']);
+      held.complete();
+      await pumpEventQueue();
+      expect(source.asked.last, '100 /other');
+      expect(folder.files.keys, ['film', 'other']);
     });
   });
 

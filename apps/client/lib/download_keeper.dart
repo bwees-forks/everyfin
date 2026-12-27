@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'constants.dart';
 import 'download_words.dart';
@@ -14,6 +15,11 @@ void keepTitles(Services services) {
     DownloadKeeper(services, downloads: downloads, keeping: keeping, session: Observable(null), isSeen: () => false);
   }
 }
+
+typedef _Missing = ({Account account, PersonDownloads person, DownloadWish wish, DownloadProgress progress});
+
+/// See [TitleKeeping.tell].
+typedef _AllNews = ({DownloadNews? asked, DownloadNews? unasked});
 
 /// Keeps going what people take along, whoever is watching and also without a page: opens what is here, goes on when
 /// something may be different by now, and tells the system how far it is.
@@ -64,7 +70,7 @@ class DownloadKeeper {
   Timer? _telling;
 
   /// What the system knows. It keeps that when the program ends, so at the start nobody can say.
-  DownloadNews? _told;
+  _AllNews _told = (asked: null, unasked: null);
   bool _hasTold = false;
 
   void close() {
@@ -218,21 +224,28 @@ class DownloadKeeper {
     }
   }
 
-  Iterable<({Account account, PersonDownloads person, DownloadWish wish, DownloadProgress progress})>
-  _listMissing() sync* {
+  /// What is on its way, each wish with only those titles that somebody pressed for, or that the app has found by itself. One
+  /// that is both is where somebody pressed for it.
+  Iterable<_Missing> _listMissing({required bool isAsked}) sync* {
     for (final account in _services.accounts.all.value) {
       final person = _downloads.of(account);
       for (final wish in person.wishes.where((wish) => !wish.isPaused)) {
-        final progress = person.sumUp(wish);
+        bool isOfThese(BaseItemDto title) =>
+            wish.unasked.contains(title.id) ? !isAsked && !person.isAsked(title) : isAsked;
+        final part = wish.copyWith(titles: [...wish.titles.where(isOfThese)]);
+        final progress = person.sumUp(part);
         if (progress.phase == FetchPhase.running || progress.phase == FetchPhase.waiting) {
-          yield (account: account, person: person, wish: wish, progress: progress);
+          yield (account: account, person: person, wish: part, progress: progress);
         }
       }
     }
   }
 
   Future<void> _pauseAll() async {
-    for (final (:person, :wish, account: _, progress: _) in [..._listMissing()]) {
+    for (final (:person, :wish, account: _, progress: _) in [
+      ..._listMissing(isAsked: true),
+      ..._listMissing(isAsked: false),
+    ]) {
       await person.pause(wish, isPaused: true);
     }
   }
@@ -241,18 +254,26 @@ class DownloadKeeper {
     if (_isOpen) {
       _telling ??= Timer(downloadNewsInterval, () {
         _telling = null;
-        final news = _findNews();
+        final news = _findAllNews();
         if (news != _told || !_hasTold) {
           _told = news;
           _hasTold = true;
-          unawaited(_try(() => _keeping.tell(news)));
+          unawaited(_try(() => _keeping.tell(asked: news.asked, unasked: news.unasked)));
         }
       });
     }
   }
 
-  DownloadNews? _findNews() {
-    final missing = [..._listMissing()];
+  /// Nothing is said of what comes by itself while it waits for what somebody pressed for. The device has the app there for
+  /// that, and would only keep it for the other as well.
+  _AllNews _findAllNews() {
+    final asked = _findNews([..._listMissing(isAsked: true)]);
+    final unasked = _findNews([..._listMissing(isAsked: false)]);
+    final isHeldBack = (asked?.isRunning ?? false) && !(unasked?.isRunning ?? false);
+    return (asked: asked, unasked: isHeldBack ? null : unasked);
+  }
+
+  DownloadNews? _findNews(List<_Missing> missing) {
     if (missing.isEmpty) {
       return null;
     }

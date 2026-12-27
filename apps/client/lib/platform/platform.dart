@@ -420,8 +420,9 @@ abstract interface class TitleKeeping {
   Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now});
 
   /// To be told of everything that changes. For as long as there is something the app may go on without a page, and the
-  /// device starts it again for the rest. Null once nothing is left to come.
-  Future<void> tell(DownloadNews? news);
+  /// device starts it again for the rest. Null once nothing is left to come. A device may give more time to what somebody
+  /// pressed for ([asked]) than to what the app fetches by itself ([unasked]).
+  Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked});
 
   /// Asks people whether the system may show them how far it is, where that is a question. It goes on without as well.
   Future<void> askToShow();

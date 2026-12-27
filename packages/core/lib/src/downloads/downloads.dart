@@ -81,6 +81,9 @@ class Downloads {
   final _away = <String>{};
   final _reports = <String, FetchReport>{};
 
+  /// See [isAsked].
+  var _asked = const <String>{};
+
   /// What came of each copy, see [TitleCopy.made].
   final _made = <String, StreamFacts>{};
 
@@ -155,6 +158,9 @@ class Downloads {
 
   /// Whether the file is here as a whole.
   bool isHere(String name) => _present.containsKey(name);
+
+  /// Whether somebody pressed for this file and has it come, and the app does not only fetch it by itself.
+  bool isAsked(String name) => _asked.contains(name);
 
   FetchReport reportOf(String name) => switch (_present[name]) {
     final int size => FetchReport(name: name, phase: FetchPhase.done, received: size, total: size),
@@ -322,6 +328,7 @@ class Downloads {
     _people.removeWhere((accountId, _) => _accounts.find(accountId) == null);
     recountUntold();
     await _forgetReplaced();
+    _asked = _listAsked();
     final orders = _listOrders();
     final named = {
       for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
@@ -378,8 +385,16 @@ class Downloads {
     );
   }
 
-  /// Every file that belongs to a wish, by its name. In the order of the wishes, whoever they are from. Null for what
-  /// cannot be asked for, because the server has signed that person out.
+  /// The files of all titles that somebody pressed for, by their names.
+  Set<String> _listAsked() => {
+    for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
+      for (final wish in wishes.where((wish) => !wish.isPaused))
+        for (final title in wish.titles.where((title) => !wish.unasked.contains(title.id)))
+          nameOfFile(title, serverId: _accounts.find(accountId)!.serverId),
+  };
+
+  /// Every file that belongs to a wish, by its name. What somebody pressed for goes first, and then it is in the order of the
+  /// wishes, whoever they are from. Null for what cannot be asked for, because the server has signed that person out.
   Map<String, FetchOrder?> _listOrders() {
     final all = [
       for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
@@ -389,7 +404,15 @@ class Downloads {
     for (final (:accountId, :wish) in all) {
       final client = _clientOf(accountId)!;
       final serverId = _accounts.find(accountId)!.serverId;
-      void add(String name, Uri uri, {required FetchLane lane, int? size, TitleCopy? copy, FileOriginal? original}) {
+      void add(
+        String name,
+        Uri uri, {
+        required FetchLane lane,
+        bool isAsked = true,
+        int? size,
+        TitleCopy? copy,
+        FileOriginal? original,
+      }) {
         final known = orders[name];
         orders[name] = client.token == null
             ? known
@@ -401,24 +424,39 @@ class Downloads {
                 size: known?.size ?? size,
                 mayCost: mayCost(wish) || (known?.mayCost ?? false),
                 isPaused: wish.isPaused && (known?.isPaused ?? true),
+                isAsked: isAsked || (known?.isAsked ?? false),
                 isInPieces: copy != null,
                 about: known?.about ?? copy?.size,
                 original: known?.original ?? original,
               );
       }
 
-      final extras = {
-        for (final item in [?wish.holder, ...wish.parents]) ...listPictures(client, item),
-      };
+      void addExtras(Iterable<Uri> extras, {bool isAsked = true}) {
+        for (final uri in extras) {
+          add(
+            nameOfCopy(uri, serverId: serverId)!,
+            uri,
+            lane: FetchLane.extras,
+            isAsked: isAsked,
+          );
+        }
+      }
+
+      for (final item in [?wish.holder, ...wish.parents]) {
+        addExtras(listPictures(client, item));
+      }
       for (final title in wish.titles) {
         final file = title.mediaSources.first;
         final copy = TitleCopy.of(file);
+        final name = nameOfFile(title, serverId: serverId);
+        final isAsked = _asked.contains(name);
         add(
-          nameOfFile(title, serverId: serverId),
+          name,
           copy == null
               ? client.library.getDownloadUri(itemId: file.id!)
               : client.resolve(copy.recipe, {'DeviceId': '${client.identity.deviceId}$_ofCopies'}),
           lane: laneOf(title),
+          isAsked: isAsked,
           size: copy == null ? file.size : null,
           copy: copy,
           original: switch (file.size) {
@@ -426,13 +464,14 @@ class Downloads {
             _ => null,
           },
         );
-        extras.addAll(listExtras(client, title));
-      }
-      for (final uri in extras) {
-        add(nameOfCopy(uri, serverId: serverId)!, uri, lane: FetchLane.extras);
+        addExtras(listExtras(client, title), isAsked: isAsked);
       }
     }
-    return orders;
+    return {
+      for (final isTurn in [true, false])
+        for (final MapEntry(key: name, value: order) in orders.entries)
+          if ((order?.isAsked ?? true) == isTurn) name: order,
+    };
   }
 
   /// Null for someone who is not on this device any more.

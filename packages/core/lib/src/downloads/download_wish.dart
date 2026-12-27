@@ -28,6 +28,7 @@ class DownloadWish {
     this.holder,
     this.parents = const [],
     this.refused = const {},
+    this.unasked = const {},
     this.mayCost,
     this.isPaused = false,
     this.quality = Quality.best,
@@ -44,6 +45,7 @@ class DownloadWish {
     },
     parents: _readItems(json['parents']),
     refused: {...(json['refused']! as List<Object?>).cast()},
+    unasked: {...(json['unasked'] as List<Object?>? ?? const []).cast()},
     mayCost: json['mayCost'] as bool?,
     isPaused: json['isPaused'] as bool? ?? false,
     quality: Quality.read('${json['quality']}') ?? Quality.best,
@@ -64,6 +66,9 @@ class DownloadWish {
 
   /// Those of the next episodes that were taken away again, and should not come back.
   final Set<String> refused;
+
+  /// Those of the next episodes that the app has found by itself. Nobody pressed for them, and some systems want to know that.
+  final Set<String> unasked;
 
   /// Whether it may be fetched where every byte costs something, if somebody has said so for this alone. Null for what holds
   /// for all of them, see `DevicePreferences.downloadsMayCost`.
@@ -89,6 +94,7 @@ class DownloadWish {
     List<BaseItemDto>? titles,
     List<BaseItemDto>? parents,
     Set<String>? refused,
+    Set<String>? unasked,
     bool? mayCost,
     bool? isPaused,
     Quality? quality,
@@ -100,6 +106,7 @@ class DownloadWish {
     holder: holder,
     parents: parents ?? this.parents,
     refused: refused ?? this.refused,
+    unasked: unasked ?? this.unasked,
     mayCost: mayCost ?? this.mayCost,
     isPaused: isPaused ?? this.isPaused,
     quality: quality ?? this.quality,
@@ -125,6 +132,7 @@ class DownloadWish {
     'holder': ?holder?.json,
     'parents': [for (final parent in parents) parent.json],
     'refused': [...refused],
+    if (unasked.isNotEmpty) 'unasked': [...unasked],
     'mayCost': ?mayCost,
     'isPaused': isPaused,
     if (quality != Quality.best) 'quality': quality.write(),

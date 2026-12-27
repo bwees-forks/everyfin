@@ -21,6 +21,9 @@ class AndroidTitles implements TitleKeeping {
           isAskedFor.value = true;
         case 'go':
           await _fetcher?.retry();
+        case 'hold':
+          _isUnaskedHeld = call.arguments as bool;
+          _fetcher?.holdUnasked(isHeld: _isUnaskedHeld);
         case 'wake':
           _wakes.add(null);
       }
@@ -36,7 +39,10 @@ class AndroidTitles implements TitleKeeping {
   final _placeChanges = StreamController<void>.broadcast();
   final _pauses = StreamController<void>.broadcast();
   final _wakes = StreamController<void>.broadcast();
-  Fetcher? _fetcher;
+  PlainFetcher? _fetcher;
+
+  /// Until Android has said that there is time for that.
+  bool _isUnaskedHeld = true;
 
   @override
   Stream<void> get placeChanges => _placeChanges.stream;
@@ -81,10 +87,13 @@ class AndroidTitles implements TitleKeeping {
     logger: _logger,
     now: now,
     isLineCostly: _isLineCostly,
-  );
+  )..holdUnasked(isHeld: _isUnaskedHeld);
 
   @override
-  Future<void> tell(DownloadNews? news) => _channel.invokeMethod('tell', switch (news) {
+  Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked}) =>
+      _channel.invokeMethod('tell', {'asked': _write(asked), 'unasked': _write(unasked)});
+
+  static Map<String, Object?>? _write(DownloadNews? news) => switch (news) {
     null => null,
     DownloadNews(:final title, :final detail, :final kind, :final share, :final isRunning) => {
       'title': title,
@@ -95,7 +104,7 @@ class AndroidTitles implements TitleKeeping {
       'mayCost': news.mayCost,
       'pause': news.pause,
     },
-  });
+  };
 
   @override
   Future<void> askToShow() => _channel.invokeMethod('ask');

@@ -416,6 +416,9 @@ class FakeTitles implements TitleKeeping {
   /// What the system was told.
   final told = <DownloadNews?>[];
 
+  /// The same of what the app fetches by itself.
+  final toldUnasked = <DownloadNews?>[];
+
   /// How often people were asked whether it may be shown.
   int asks = 0;
   final _placeChanges = StreamController<void>.broadcast(sync: true);
@@ -448,7 +451,10 @@ class FakeTitles implements TitleKeeping {
       PlainFetcher(folder: folder, source: source, logger: MemoryLogger(), now: now, isLineCostly: () => isLineCostly);
 
   @override
-  Future<void> tell(DownloadNews? news) async => told.add(news);
+  Future<void> tell({required DownloadNews? asked, required DownloadNews? unasked}) async {
+    told.add(asked);
+    toldUnasked.add(unasked);
+  }
 
   @override
   Future<void> askToShow() async => asks++;

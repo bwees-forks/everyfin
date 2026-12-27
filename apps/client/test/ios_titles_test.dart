@@ -137,10 +137,11 @@ void main() {
     const news = DownloadNews(title: 'A film', kind: 'Downloads', isRunning: true, mayCost: false, pause: 'Pause');
     final titles = newTitles();
 
-    await titles.tell(news);
-    await titles.tell(null);
+    await titles.tell(asked: news, unasked: null);
+    await titles.tell(asked: null, unasked: news);
+    await titles.tell(asked: null, unasked: null);
 
-    expect(calls.map((call) => call.arguments), [true, false]);
+    expect(calls.map((call) => call.arguments), [true, true, false]);
   });
 
   test('iOS is asked for some time while a server waits, and says when the app has it', () async {
