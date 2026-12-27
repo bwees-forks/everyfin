@@ -120,3 +120,19 @@ jobs:
       - run: tool/setup.sh browsers
       - run: tool/test_server/start.py .test-server --version ${{ matrix.server }}
       - run: tool/test_cast_page.sh .test-server/server.json
+
+  # The plugin for Jellyfin, by itself and as the administrator of a server of each kind installs it.
+  plugin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        server: ['12.4', '10.11']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tool/setup.sh plugin
+      - run: tool/test_plugin.sh
+      - run: tool/test_plugin_in_jellyfin.py ${{ matrix.server }}

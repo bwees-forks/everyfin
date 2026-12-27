@@ -63,17 +63,21 @@ class Server:
                 raise SystemExit(f"{task['Key']}: {result['Status']} {result.get('ErrorMessage') or ''}")
 
 
-def set_up(server, info, password):
-    """Returns the accounts, the administrator first."""
-    accounts = [{"username": "tester", "password": password}, {"username": "guest", "password": ""}, {"username": "junior", "password": password}]
-    administrator = {"Name": "tester", "Password": password}
+def sign_in(server, info, password):
+    """As the administrator, who is made first on a server that is new."""
     if not info["StartupWizardCompleted"]:
         time.sleep(2)
         server.call("GET", "/Startup/User")
         server.call("POST", "/Startup/Configuration", {"UICulture": "en-GB", "MetadataCountryCode": "GB", "PreferredMetadataLanguage": "en"})
-        server.call("POST", "/Startup/User", administrator)
+        server.call("POST", "/Startup/User", {"Name": "tester", "Password": password})
         server.call("POST", "/Startup/Complete")
     server.token = server.call("POST", "/Users/AuthenticateByName", {"Username": "tester", "Pw": password})["AccessToken"]
+
+
+def set_up(server, info, password):
+    """Returns the accounts, the administrator first."""
+    accounts = [{"username": "tester", "password": password}, {"username": "guest", "password": ""}, {"username": "junior", "password": password}]
+    sign_in(server, info, password)
     settings = server.call("GET", "/System/Configuration")
     settings["TrickplayOptions"] |= {"EnableKeyFrameOnlyExtraction": True, "ProcessThreads": 0}
     settings["MetadataOptions"] = [{"ItemType": kind, "DisabledMetadataFetchers": ONLINE_SOURCES, "DisabledImageFetchers": ONLINE_SOURCES} for kind in DESCRIBED_ONLINE]
