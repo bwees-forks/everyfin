@@ -6,6 +6,10 @@ import { join } from 'node:path';
 
 export const sleep = (time) => new Promise((done) => setTimeout(done, time));
 const flags = ['--headless', '--no-sandbox', '--mute-audio', '--disable-gpu', '--no-first-run', '--hide-scrollbars'];
+/** So much of what it has said last is worth reading. */
+const SAID = 600;
+/** In milliseconds. Nothing here takes so long, so the browser hangs. */
+const ANSWERS = 90000;
 const free = ['--autoplay-policy=no-user-gesture-required', '--ignore-certificate-errors', '--remote-debugging-port=0'];
 
 /** Opens [url] in the browser at [path]. [early] runs before anything of the page does. */
@@ -13,13 +17,20 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
   const home = mkdtempSync(join(tmpdir(), 'cast-page-'));
   const child = spawn(path, [...flags, ...free, `--window-size=${width},${height}`, `--user-data-dir=${home}`, 'about:blank'], {
     stdio: ['ignore', 'ignore', 'pipe'],
+    // They form a group, which can be ended as one.
+    detached: true,
     // It puts a socket there, and the path of one may not be long.
     cwd: home,
     env: { ...process.env, TMPDIR: '.' },
   });
+  let said = '';
+  const gone = new Promise((done, fail) => {
+    child.once('error', fail).once('exit', (code, signal) => fail(new Error(`${path} has ended (${signal || code}): ${said.slice(-SAID)}`)));
+  });
+  // Whoever waits for something of it hears that.
+  gone.catch(() => {});
   const place = await new Promise((done, fail) => {
-    let said = '';
-    child.once('error', fail).once('exit', () => fail(new Error(`${path} has ended: ${said.slice(-300)}`)));
+    gone.catch(fail);
     child.stderr.on('data', (data) => {
       said += data;
       const [, found] = said.match(/listening on ws:\/\/([^/]+)/) || [];
@@ -50,11 +61,14 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
     answers.delete(id);
   });
   let count = 0;
-  const send = (method, params = {}) =>
-    new Promise((done) => {
+  const send = (method, params = {}) => {
+    const answer = new Promise((done, fail) => {
       answers.set(++count, done);
+      setTimeout(fail, ANSWERS, new Error(`${path} says nothing to ${method}`)).unref();
       line.send(JSON.stringify({ id: count, method, params }));
     });
+    return Promise.race([answer, gone]);
+  };
   for (const part of ['Page', 'Runtime', 'Network', 'Log']) await send(`${part}.enable`);
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   if (early) await send('Page.addScriptToEvaluateOnNewDocument', { source: early });
@@ -73,9 +87,13 @@ export async function openBrowser(path, url, { width = 1920, height = 1080, earl
       writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
     },
     async close() {
-      const ended = new Promise((done) => child.once('exit', done));
-      child.kill('SIGKILL');
-      await ended;
+      // Its helpers write into the folder for a moment longer than it does itself.
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // It has ended by itself.
+      }
+      await gone.catch(() => {});
       rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     },
   };

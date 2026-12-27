@@ -38,9 +38,8 @@ export async function openRig({ browser, account, safety, facts, isBright = fals
   const address = `${safety ? 'https' : 'http'}://127.0.0.1:${SITE}/cast/`;
   const opened = [];
   const keep = (it) => opened.push(it) && it;
-  const close = async () => {
-    for (const it of opened.splice(0).reverse()) await it.close();
-  };
+  // Whatever stays open has every test after this one fail, and keeps the program from ending.
+  const close = () => Promise.allSettled(opened.splice(0).map((it) => it.close()));
   const openAll = async () => [
     keep(await openSite(SITE, safety ? { safety } : { stand: fileURLToPath(new URL('google.js', import.meta.url)) })),
     keep(await openDoor(DOOR, account.url)),

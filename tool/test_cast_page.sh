@@ -23,4 +23,6 @@ fi
 export CAST_BROWSERS=${BROWSERS:-$browsers} CAST_SERVERS=$(IFS=:; echo "$*")
 # Node.js 20 has what speaks with the browser only when it is asked for that.
 line=$(node -e 'globalThis.WebSocket || console.log("--experimental-websocket")')
-TMPDIR=$work node $line --test --test-reporter=spec ${ONLY:+--test-name-pattern="$ONLY"} "$root/tool/cast_page/walk.mjs"
+reports=(--test-reporter=spec --test-reporter-destination=stdout)
+[ -z "${GITHUB_ACTIONS:-}" ] || reports+=("--test-reporter=$root/tool/cast_page/annotate.mjs" --test-reporter-destination=stdout)
+TMPDIR=$work node $line --test "${reports[@]}" ${ONLY:+--test-name-pattern="$ONLY"} "$root/tool/cast_page/walk.mjs"
