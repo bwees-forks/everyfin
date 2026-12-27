@@ -363,6 +363,21 @@ for (const file of CAST_SERVERS.split(':')) {
         assert.match(await ctx.text('troubleText'), /Choose it again/);
       });
 
+      test('keeps what somebody has just sent when a sign-in from before has ended', async () => {
+        let answer;
+        const stops = '/Sessions/Playing/Stopped';
+        ctx.door.answers.set(stops, new Promise((done) => (answer = done)));
+        ctx.play([ctx.find('The Glass Harbour')]);
+        await ctx.moves(0);
+        ctx.play([ctx.find('Copper Valley')], { run: 'second' });
+        await ctx.state(({ run, phase }) => run === 'second' && phase === 'playing');
+        ctx.door.answers.delete(stops);
+        answer(401);
+        const { place } = await ctx.moves(0);
+        await ctx.moves(place + 1);
+        assert.equal(ctx.device.states.some(({ trouble }) => trouble), false);
+      });
+
       test('takes the picture in high contrast where the TV can show it', async () => {
         await open({ isBright: true });
         assert.equal(await ctx.page.run(`matchMedia('(dynamic-range: high)').matches`), false);

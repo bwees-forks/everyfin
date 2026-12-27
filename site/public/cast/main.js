@@ -393,8 +393,10 @@ function load({ credentials, customData, currentTime = 0, autoplay }) {
   const way = Object.assign({}, place, { token: credentials });
   if (!isServer(way) || !Array.isArray(items) || !items.length || !items.every(isTitle)) return false;
   close();
-  server = reach(way, names);
-  reports = reportTo(server, onRefused);
+  const mine = reach(way, names);
+  server = mine;
+  // The sign-in before this one may have ended, and the server says so only now.
+  reports = reportTo(mine, (problem) => mine === server && onRefused(problem));
   run = newRun;
   wishes = newWishes || {};
   limit = most || MOST;
