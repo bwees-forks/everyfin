@@ -37,6 +37,10 @@ void main() {
       expect(sut.isReported, isFalse);
     });
 
+    test('begins a list with its first piece, and goes by the times in the pieces', () {
+      expect((sut.beginsAnywhere, sut.goesByPieces), (false, true));
+    });
+
     test('leaves Dolby Vision without another picture to the server', () {
       final hevc = sut.video.last;
 

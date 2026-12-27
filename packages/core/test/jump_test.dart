@@ -775,12 +775,14 @@ void main() {
       relay.holdReads!.complete();
       await ctx.settle();
 
-      expect(ctx.player.current.log.last, 'seek 84');
+      expect(ctx.player.current.preparedFor, const Duration(seconds: 84));
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 84']);
     });
 
-    test('misses nothing of a video that goes on where someone stopped', () async {
+    test('misses nothing of a video that goes on where someone stopped, and is sent nowhere else before', () async {
       final (ctx, _) = await play(from: const Duration(seconds: 100));
 
+      expect(ctx.player.current.preparedFor, const Duration(seconds: 96));
       expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 96']);
       expect(ctx.sut.position.value, const Duration(seconds: 96));
     });

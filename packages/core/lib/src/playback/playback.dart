@@ -323,6 +323,9 @@ class Playback {
   Delivery _delivery = Delivery.original;
   _IndexHelp _indexHelp = _IndexHelp.unused;
 
+  /// Whether the player did not get on with a list that begins where the video goes on.
+  bool _isCutListRefused = false;
+
   /// How someone wants to have this video played. Null for whatever plays best.
   Delivery? _wanted;
 
@@ -656,6 +659,7 @@ class Playback {
     _isCustomGivenUp = isCustomGivenUp;
     _delivery = _firstDelivery(item, source);
     _indexHelp = _IndexHelp.unused;
+    _isCutListRefused = false;
     _refusals = 0;
     _refusedTo = null;
     _decoderLosses = 0;
@@ -1056,15 +1060,25 @@ class Playback {
 
   /// Where to send a player that has to show [target]. A stream comes in pieces, and most players begin with the next piece
   /// instead of the one that [target] is in. Sound can begin anywhere.
-  Future<Duration> _findStart(Duration target) async {
-    final isSimple = _planner.landsExactly || _isSoundAlone || state.value.source?.videoStream == null;
-    if (target == Duration.zero || isSimple) {
+  Future<Duration> _findStart(Duration target, {Duration limit = pieceListLimit}) async {
+    if (target == Duration.zero || _planner.landsExactly || !_isPictureWanted) {
       return target;
     }
 
-    final list = await _findList(_plan).timeout(pieceListLimit, onTimeout: () => null);
+    final list = await _findList(_plan).timeout(limit, onTimeout: () => null);
     return list?.pieceAt(target)?.start ?? target;
   }
+
+  bool get _isPictureWanted => !_isSoundAlone && state.value.source?.videoStream != null;
+
+  /// Where to tell the player to begin for [place]. Sent there only once it is open, it would load twice. One that only
+  /// gets there with the list of the pieces has as much time for that as the server takes.
+  Future<Duration> _findBeginning(Duration place) =>
+      _findStart(place, limit: _isListCut ? wholeListLimit : pieceListLimit);
+
+  /// Whether the player gets a list that begins where the video goes on, because it would first load the beginning of any
+  /// other.
+  bool get _isListCut => !_planner.beginsAnywhere && _isPictureWanted && !_isCutListRefused;
 
   /// The pieces that the server makes of a finished video. None for a file, or when nobody knows.
   Future<List<VideoPiece>> _findPieces(PlaybackPlan? plan) async => (await _findList(plan))?.pieces ?? const [];
@@ -1095,7 +1109,7 @@ class Playback {
       }
 
       final list = await askForPieceList(uri, relay: relay);
-      final text = await relay.read(list);
+      final text = await relay.read(list, limit: wholeListLimit);
       _ownBytes += text.length;
       return WholeList(text, of: list);
     } on Exception catch (error) {
@@ -2165,12 +2179,23 @@ class Playback {
       }
       final what = describeSource(plan.source, audioIndex: current.audioIndex, subtitleIndex: current.subtitleIndex);
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}: $what');
+      final place = position.value;
+      final start = place == wanted && from != null ? from : await _findBeginning(place);
+      if (isStale()) {
+        return;
+      }
+
       final session = await _turns.take(() async {
         if (isStale()) {
           return null;
         }
 
-        final opened = await _openPlayer(plan, isSecondTry: isSecondTry);
+        final opened = await _openPlayer(
+          plan,
+          start: position.value == place ? start : await _findBeginning(position.value),
+          isListHere: given != null,
+          isSecondTry: isSecondTry,
+        );
         if (!isStale()) {
           return opened;
         }
@@ -2394,10 +2419,14 @@ class Playback {
     }
   }
 
-  /// Sent elsewhere right after it has begun, a player makes the server begin twice. [isSecondTry] waits for the list of
-  /// pieces instead, and has it begin there.
-  Future<PlayerSession> _openPlayer(PlaybackPlan plan, {bool isSecondTry = false}) async {
-    _openedAt = position.value;
+  /// [isListHere] says that the player need not ask the server for the list of the pieces.
+  Future<PlayerSession> _openPlayer(
+    PlaybackPlan plan, {
+    required Duration start,
+    required bool isListHere,
+    required bool isSecondTry,
+  }) async {
+    _openedAt = start;
     _isOpenForSound = _isSoundAlone;
     if (plan.isOneWay) {
       return SoundSession(uri: plan.uri, player: _player);
@@ -2413,10 +2442,9 @@ class Playback {
         hasSound: _hasSound(plan),
         isSoundAlone: _isSoundAlone,
       );
-      final isWhole = _planner.beginsAnywhere || _openedAt == Duration.zero;
-      final list = isWhole ? null : await (isSecondTry ? _findList(plan) : _findListHere(plan));
+      final list = await _findCutList(plan, isNeeded: isListHere || isSecondTry);
       return relay == null || list == null
-          ? open(await _offerQualities(plan) ?? await _offerList(plan) ?? plan.uri)
+          ? open(await _offerQualities(plan) ?? (isListHere ? await _offerList(plan) : null) ?? plan.uri)
           : PieceSession(
               list: list,
               offer: (start) => relay.offer(() async => _write(list, from: start)),
@@ -2437,6 +2465,15 @@ class Playback {
       onBegunLate: () => unawaited(_reporter.endLate(plan)),
       now: _now,
     );
+  }
+
+  /// The list that is cut for the player. Null where it gets the whole one: at the beginning, and where the pieces begin
+  /// elsewhere than the list says, because then nobody knows for sure what is on. When it [isNeeded] that only counts for a
+  /// player that would know it with the whole list.
+  Future<WholeList?> _findCutList(PlaybackPlan plan, {required bool isNeeded}) async {
+    final list = _isListCut && _openedAt > Duration.zero ? await _findListHere(plan) : null;
+    final isExact = (list?.isExact ?? false) && !_isOneOf(containersWithoutIndex);
+    return isExact || (isNeeded && !_planner.goesByPieces) ? list : null;
   }
 
   /// Where the player finds everything the server can make of a video whose quality follows the line. Null when it has no
@@ -2670,6 +2707,11 @@ class Playback {
       return _open();
     }
 
+    // What it says no to is in the video, and not in the list. Only at the very last it may be the list after all.
+    if (_watched < provenAfter && (!isRefusal || _nextDelivery == null) && _refuseCutList()) {
+      return _open();
+    }
+
     if (_watched < provenAfter && _giveUpCustom()) {
       return _open(notice: PlaybackNotice.deliveryChanged);
     }
@@ -2696,6 +2738,9 @@ class Playback {
       _delivery == Delivery.converted &&
       (_plan?.conversion?.maySoundBeKept ?? false) &&
       _unheard.add(state.value.source?.id);
+
+  /// Goes back to the whole list. Returns false when the player had that already.
+  bool _refuseCutList() => _session is PieceSession && !_isCutListRefused && (_isCutListRefused = true);
 
   /// Any picture is better than none. Returns false when nobody put together what does not come.
   bool _giveUpCustom() {

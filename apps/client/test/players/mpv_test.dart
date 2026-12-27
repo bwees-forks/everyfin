@@ -10,6 +10,7 @@ import 'package:client/platform/shared/mpv/mpv.dart';
 import 'package:client/platform/shared/mpv/mpv_capabilities.dart';
 import 'package:client/platform/shared/mpv/mpv_player.dart';
 import 'package:client/platform/shared/mpv/mpv_start.dart';
+import 'package:client/platform/shared/playlist_relay.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +51,50 @@ void main() {
     videos: videos,
     handsOutSubtitles: true,
   );
+
+  group('mpv in a film that comes in pieces and goes on in the middle', () {
+    const middle = Duration(seconds: 3);
+    late VideoServer server;
+    late MpvPlayer sut;
+    setUp(() async {
+      server = await VideoServer.start(videos)
+        ..pieces = 1000;
+      sut = MpvPlayer(await open(), screen: NoScreen(), logger: MemoryLogger());
+    });
+    tearDown(() => server.close());
+
+    Iterable<String> pieces() => server.asked.where((name) => name.endsWith('.ts'));
+
+    test('loads the first piece all the same, which is why it gets another list', () async {
+      final session = await sut.open(server.find('live.m3u8'));
+      addTearDown(session.close);
+      await session.prepare(start: middle);
+
+      expect(pieces().first, 'live0.ts');
+    });
+
+    test('begins there with a list that does, and says so', () async {
+      final (relay, uri) = (LoopbackRelay(), server.find('live.m3u8'));
+      final list = WholeList(await relay.read(uri), of: uri);
+      final start = list.pieceAt(middle)!;
+      final session = PieceSession(
+        list: list,
+        offer: (start) => relay.offer(() async => list.write(from: start)),
+        open: sut.open,
+        hangUp: relay.hangUp,
+      );
+      addTearDown(session.close);
+      await session.prepare(start: middle);
+      await session.play();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      expect(pieces().first, start.uri.pathSegments.last);
+      expect(
+        await session.getPosition(),
+        isA<Duration>().having((at) => at > start.start && at < start.end, 'near', isTrue),
+      );
+    });
+  });
 
   test('mpv plays nothing where it has nothing to draw on, however the server sends it', () async {
     final sut = MpvPlayer(await open(), screen: _BrokenScreen(), logger: MemoryLogger());

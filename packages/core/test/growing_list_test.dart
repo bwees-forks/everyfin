@@ -120,6 +120,18 @@ void main() {
     });
   });
 
+  for (final (name, seconds, isExact) in [
+    ('that the server makes', <double>[3, 3, 3, 1.5], true),
+    ('that it copies at the key frames', <double>[4.5, 7, 6, 2], true),
+    ('that it copies at key frames that are always as far apart', <double>[6.006, 6.006, 2], true),
+    ('that it copies without knowing the key frames', <double>[6, 6, 6, 2.5], false),
+    ('in one piece', <double>[2.5], false),
+  ]) {
+    test('the list of a video $name is ${isExact ? 'exact' : 'not exact'}', () {
+      expect(WholeList(newList(seconds), of: Uri.parse('http://server/a/main.m3u8')).isExact, isExact);
+    });
+  }
+
   test('knows how much there is', () {
     final sut = newSut([3, 3.5, 2]);
 

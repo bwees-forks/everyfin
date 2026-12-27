@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../constants.dart';
 import 'player.dart';
 
 /// One piece of a video, as listed by the server.
@@ -94,6 +95,14 @@ class WholeList {
         ? WholeList._(of, _mapEntries(text, (entry) => entry.replaceFirst(asked, wanted)))
         : null;
   }
+
+  /// Whether the pieces begin where the list says. They do in a picture that the server makes, and in one that it copies
+  /// once it has looked for the key frames, which are hardly ever full seconds apart. As long as it has not looked it lists
+  /// a piece every six seconds, and those begin somewhere near.
+  bool get isExact => pieces.take(max(0, pieces.length - 1)).map((piece) => piece.length).any(_isExact);
+
+  static bool _isExact(Duration length) =>
+      length == pieceLength || length.inMicroseconds % Duration.microsecondsPerSecond > 0;
 
   /// Which piece is on at a moment. Negative when there is none.
   int indexAt(Duration moment) => pieces.lastIndexWhere((piece) => piece.start <= moment);

@@ -121,6 +121,7 @@ class PlaybackCapabilities {
     this.opensPieceLists = false,
     this.hasQualities = false,
     this.beginsAnywhere = true,
+    this.goesByPieces = false,
     this.landsExactly = false,
     this.stopsForSubtitles = false,
     this.piecesAhead,
@@ -181,6 +182,10 @@ class PlaybackCapabilities {
   /// Whether the player begins where it is told to in a video that comes in pieces. If not, it loads the first piece before
   /// it goes there.
   final bool beginsAnywhere;
+
+  /// Whether the player goes by the times in the pieces, and so knows where it is although one begins elsewhere than the
+  /// list says. It does as long as the list has the first piece of the video.
+  final bool goesByPieces;
 
   /// Whether a jump in a video that comes in pieces ends at the very place. If not, the player may begin with the piece
   /// after it, so it is sent to the start of the one before.

@@ -183,6 +183,8 @@ class PlaybackPlanner {
 
   bool get beginsAnywhere => _capabilities.beginsAnywhere;
 
+  bool get goesByPieces => _capabilities.goesByPieces;
+
   bool get landsExactly => _capabilities.landsExactly;
 
   bool get stopsForSubtitles => _capabilities.stopsForSubtitles;

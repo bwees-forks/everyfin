@@ -1463,23 +1463,38 @@ void main() {
       });
 
       /// With a video that the server makes, and a player that begins every video at its beginning.
-      FakeRelay beginInPieces() {
-        final relay = FakeRelay()..seconds = List.filled(40, 3);
+      FakeRelay beginInPieces({
+        List<double>? seconds,
+        String container = 'mkv',
+        bool goesByPieces = false,
+        int stuckSeeks = 0,
+        String? refusal,
+      }) {
+        final relay = FakeRelay()..seconds = seconds ?? List.filled(40, 3);
         ctx = TestContext(
           isDirect: false,
           relay: relay,
-          capabilities: const PlaybackCapabilities(
-            containers: ['mkv'],
-            video: [VideoSupport(codec: 'h264', maxLevel: 51)],
-            audioCodecs: ['aac'],
+          container: container,
+          capabilities: PlaybackCapabilities(
+            containers: const ['mkv'],
+            video: const [VideoSupport(codec: 'h264', maxLevel: 51)],
+            audioCodecs: const ['aac'],
             segmentFormat: SegmentFormat.ts,
-            segmentVideoCodecs: ['h264'],
-            segmentAudioCodecs: ['aac'],
+            segmentVideoCodecs: const ['h264'],
+            segmentAudioCodecs: const ['aac'],
             beginsAnywhere: false,
+            goesByPieces: goesByPieces,
           ),
-        )..player.stuckSeeks = 1;
+        );
+        ctx.player
+          ..stuckSeeks = stuckSeeks
+          ..failures.addAll([?refusal]);
         return relay;
       }
+
+      /// The first piece in the list that the player got.
+      Future<String?> firstOf(FakeRelay relay) async =>
+          RegExp(r'x\d+\.ts').firstMatch(await relay.offered?.call() ?? '')?[0];
 
       test(
         'open the video once more as it was',
@@ -1496,40 +1511,144 @@ void main() {
         }),
       );
 
-      test(
-        'open the list of a converted one where they stopped, so that the server does not begin twice again',
-        () => timers.run(() async {
-          final relay = beginInPieces();
-          unawaited(ctx.sut.start(ctx.item, from: _minute));
-          await timers.elapse(convertedSeekLimit);
+      test('begin a converted one there at once, so that the server does not begin twice', () async {
+        final relay = beginInPieces();
 
-          expect(ctx.phase, PlaybackPhase.playing);
-          expect(ctx.player.sessions, hasLength(2));
-          expect(ctx.player.current.log, isNot(contains(startsWith('seek'))));
-          expect(RegExp(r'x\d+\.ts').firstMatch(await relay.offered!())![0], 'x20.ts');
-          expect(ctx.sut.position.value, _minute);
-        }),
-      );
+        await ctx.sut.start(ctx.item, from: _minute + const Duration(seconds: 1));
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.sessions, hasLength(1));
+        expect(ctx.player.current.log, ['prepare', 'play']);
+        expect(await firstOf(relay), 'x20.ts');
+        expect(ctx.sut.position.value, _minute);
+      });
+
+      test('begin a repackaged one there as well, where the server knows its key frames', () async {
+        final relay = beginInPieces(seconds: [30, 20, 8.5, ...List.filled(40, 4)]);
+
+        await ctx.sut.start(ctx.item, from: _minute);
+
+        expect(ctx.player.sessions, hasLength(1));
+        expect(ctx.player.current.log, isNot(contains(startsWith('seek'))));
+        expect(await firstOf(relay), 'x3.ts');
+        expect(ctx.sut.position.value, const Duration(milliseconds: 58500));
+      });
+
+      for (final (name, seconds, container) in [
+        ('one whose key frames the server has not looked for', 6.0, 'mkv'),
+        ('one of a file in which the server does not find a place', 3.0, 'ts'),
+      ]) {
+        test('go there in $name, because its pieces begin elsewhere than the list says', () async {
+          final relay = beginInPieces(seconds: List.filled(40, seconds), container: container);
+
+          await ctx.sut.start(ctx.item, from: _minute);
+
+          expect(ctx.player.sessions, hasLength(1));
+          expect(ctx.player.current.uri.host, 'server');
+          expect(ctx.player.current.log, contains('seek 60'));
+          expect(relay.offered, isNull);
+        });
+
+        for (final (then, goesByPieces) in [('begin there after all', false), ('open the whole of it again', true)]) {
+          test(
+            '$then when it got stuck in $name and the player ${goesByPieces ? 'goes' : 'does not go'} by its pieces',
+            () => timers.run(() async {
+              final relay = beginInPieces(
+                seconds: List.filled(40, seconds),
+                container: container,
+                goesByPieces: goesByPieces,
+                stuckSeeks: 1,
+              );
+              unawaited(ctx.sut.start(ctx.item, from: _minute));
+              await timers.elapse(convertedSeekLimit);
+
+              expect(ctx.phase, PlaybackPhase.playing);
+              expect(ctx.player.sessions, hasLength(2));
+              expect(await firstOf(relay), goesByPieces ? isNull : 'x${60 ~/ seconds}.ts');
+              expect(ctx.player.current.log.contains('seek 60'), goesByPieces);
+            }),
+          );
+        }
+      }
+
+      test('go there when the server does not say where the pieces are', () async {
+        beginInPieces().isDown = true;
+
+        await ctx.sut.start(ctx.item, from: _minute);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.sessions, hasLength(1));
+        expect(ctx.player.current.uri.host, 'server');
+        expect(ctx.player.current.log, contains('seek 60'));
+      });
+
+      test('go there after all when the player does not get on with the list from there on', () async {
+        beginInPieces(refusal: 'broken');
+
+        await ctx.sut.start(ctx.item, from: _minute);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.player.current.log, contains('seek 60'));
+        expect(ctx.streamCopies, everyElement(ctx.streamCopies.first));
+        expect(ctx.notices, isEmpty);
+      });
+
+      test('begin where someone jumped to while the server still said where the pieces are', () async {
+        final relay = beginInPieces();
+        final hold = relay.holdReads = Completer();
+        unawaited(ctx.sut.start(ctx.item, from: _minute));
+        await ctx.settle();
+        await ctx.sut.seekTo(_minute ~/ 2);
+        hold.complete();
+        await ctx.settle();
+
+        expect(ctx.player.sessions, hasLength(1));
+        expect(await firstOf(relay), 'x10.ts');
+        expect(ctx.sut.position.value, _minute ~/ 2);
+      });
+
+      test('open nothing for someone who left meanwhile, and do not keep the next one waiting', () async {
+        final relay = beginInPieces();
+        final hold = relay.holdReads = Completer();
+        unawaited(ctx.sut.start(ctx.item, from: _minute));
+        await ctx.settle();
+
+        await ctx.sut.stop();
+        await ctx.sut.closed;
+        hold.complete();
+        await ctx.settle();
+
+        expect(ctx.player.sessions, isEmpty);
+      });
+
+      test('begin at the beginning without asking where the pieces are', () async {
+        final relay = beginInPieces();
+
+        await ctx.sut.start(ctx.item);
+
+        expect(relay.reads, isEmpty);
+        expect(ctx.player.current.uri.host, 'server');
+      });
 
       test(
         'do not take a player that is slow to close for a stuck one, after someone jumped before it was ready',
         () => timers.run(() async {
           beginInPieces();
+          final hold = ctx.player.holdPrepare = Completer();
           unawaited(ctx.sut.start(ctx.item, from: _minute));
           await timers.elapse(Duration.zero);
-          final hold = ctx.player.holdPrepare = Completer();
-          await timers.elapse(convertedSeekLimit);
           final holdClose = ctx.player.current.holdClose = Completer();
           await ctx.sut.seekTo(_minute ~/ 2);
           hold.complete();
 
           await timers.elapse(convertedSeekLimit + const Duration(seconds: 5));
-          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.player.sessions, hasLength(1));
           final holdNext = ctx.player.holdPrepare = Completer();
           holdClose.complete();
           await timers.elapse(convertedSeekLimit - const Duration(seconds: 1));
           expect(ctx.notices, isEmpty);
-          expect(ctx.player.sessions, hasLength(3));
+          expect(ctx.player.sessions, hasLength(2));
           holdNext.complete();
           await timers.elapse(Duration.zero);
 
@@ -1543,18 +1662,19 @@ void main() {
         'try another way when the player that follows a slow one gets stuck as well',
         () => timers.run(() async {
           beginInPieces();
+          final hold = ctx.player.holdPrepare = Completer();
           unawaited(ctx.sut.start(ctx.item, from: _minute));
           await timers.elapse(Duration.zero);
-          final hold = ctx.player.holdPrepare = Completer();
-          await timers.elapse(convertedSeekLimit);
           final holdClose = ctx.player.current.holdClose = Completer();
           await ctx.sut.seekTo(_minute ~/ 2);
+          ctx.player.holdPlay = Completer();
           hold.complete();
           await timers.elapse(convertedSeekLimit);
-          ctx.player.holdPrepare = Completer();
           holdClose.complete();
           await timers.elapse(Duration.zero);
 
+          await timers.elapse(convertedSeekLimit);
+          expect(ctx.logger.errors, isEmpty);
           await timers.elapse(convertedSeekLimit);
 
           expect(ctx.logger.errors, [endsWith('No answer to the first seek')]);

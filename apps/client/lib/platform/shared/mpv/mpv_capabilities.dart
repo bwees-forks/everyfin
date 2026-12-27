@@ -132,6 +132,9 @@ PlaybackCapabilities mpvCapabilities(MpvAbilities abilities, {List<VideoRangeTyp
     hdr: hdr,
     audioContainers: readable(_soundFiles),
     canSeekGrowing: true,
+    // It loads the first piece of a list to see what is in it, wherever it is to begin.
+    beginsAnywhere: false,
+    goesByPieces: true,
     // It forgets what it has read ahead, and reads the video again from there.
     stopsForSubtitles: true,
     speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],

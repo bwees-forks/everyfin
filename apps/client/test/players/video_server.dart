@@ -44,6 +44,9 @@ class VideoServer {
   /// How many pieces there are by now of the video that is still being made.
   int pieces = 3;
 
+  /// The names of everything it was asked for, in that order.
+  final asked = <String>[];
+
   /// Whether it has nothing any more for whoever asks from now on.
   bool isEmpty = false;
 
@@ -59,6 +62,7 @@ class VideoServer {
 
   Future<void> _answer(HttpRequest request) async {
     final wanted = request.uri.pathSegments.single;
+    asked.add(wanted);
     final [name, ...kind] = wanted.split('.');
     final stopsHalfway = const {cut, interrupted, stalled}.contains(name);
     final file = File('${_files.path}/${stopsHalfway ? 'film.${kind.single}' : wanted}');
