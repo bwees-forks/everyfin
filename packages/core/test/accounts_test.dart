@@ -401,6 +401,20 @@ void main() {
         });
       }
 
+      test('asks for a PIN after a long rest, also when somebody only left for a moment then', () async {
+        var now = DateTime(2026, 12, 22, 20);
+        final sut = AccountStore(MemoryStore(), now: () => now);
+        await sut.signIn(newAccount(), address: _home);
+        await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
+        sut.leave(Absence.idle);
+        now = now.add(visit);
+        sut.leave(Absence.outOfSight);
+        now = now.add(moment);
+
+        expect(sut.comeBack(Absence.outOfSight), isFalse);
+        expect(sut.comeBack(Absence.idle), isTrue);
+      });
+
       test('does not take the next absence for another trailer', () async {
         var now = DateTime(2026, 12, 22, 20);
         final sut = AccountStore(MemoryStore(), now: () => now);
