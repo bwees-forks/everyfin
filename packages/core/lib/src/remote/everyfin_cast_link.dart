@@ -604,7 +604,11 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
     _wish = _Wish(index, since: _steady());
     _tell();
-    await _order({'type': 'QUEUE_UPDATE', 'jump': by}, isWanted: () => _wish?.index == index);
+    await _order(
+      {'type': 'QUEUE_UPDATE', 'jump': by},
+      isDone: () => _wish == null && _state?.index == index,
+      isWanted: () => _wish?.index == index,
+    );
   }
 
   @override
@@ -694,10 +698,11 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   /// It is about what is on, so it comes after whatever the page is still to be told of that. With nothing on, nobody
   /// has to hear it. While something loads the player keeps every order for later, and nobody here waits for that.
-  /// [isWanted] says whether to ask again when another title has come in between. Without it that is so for the same one.
-  Future<void> _order(Json words, {bool Function()? isWanted}) async {
+  /// It may have come about by itself before that, if anything says when it [isDone]. [isWanted] says whether to ask again
+  /// when another title has come in between. Without it that is so for the same one.
+  Future<void> _order(Json words, {bool Function()? isDone, bool Function()? isWanted}) async {
     await _beginning;
-    if (!_isOn) {
+    if (!_isOn || (isDone?.call() ?? false)) {
       return;
     }
 

@@ -450,7 +450,7 @@ void main() {
       expect((ctx.ours.audio, ctx.ours.subtitle), (2, noSubtitles));
     });
 
-    checkOurs('is not left for the next one when that has just begun by itself', (ctx) async {
+    checkPage('is not left for the next one when that has just begun by itself', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b', 'c']);
 
@@ -460,6 +460,35 @@ void main() {
       await ctx.time.pass(second * 5);
 
       expect((ctx.ours.index, ctx.remote.item!.id), (1, 'b'));
+    });
+
+    for (final (what, presses, index) in [
+      ('twice next', ['next', 'next'], 2),
+      ('next and back again', ['next', 'previous'], 0),
+    ]) {
+      checkPage('is the one where quick presses lead, such as $what', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a', 'b', 'c']);
+
+        for (final press in presses) {
+          unawaited(press == 'next' ? ctx.remote.next() : ctx.remote.previous());
+        }
+        await ctx.time.pass(second * 5);
+
+        expect((ctx.ours.index, ctx.remote.item!.id), (index, ['a', 'b', 'c'][index]));
+      });
+    }
+
+    checkPage('is one further with each of two presses, also when the next one has just begun by itself', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c', 'd']);
+
+      ctx.ours.endTitle();
+      unawaited(ctx.remote.next());
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 5);
+
+      expect((ctx.ours.index, ctx.remote.item!.id), (2, 'c'));
     });
 
     checkPage('that has not come yet is stopped together with the page, and the next one brings that back', (
