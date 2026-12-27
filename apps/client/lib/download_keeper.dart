@@ -298,7 +298,15 @@ class DownloadKeeper {
       pause: t('pause'),
       share: total == 0 ? null : received / total,
       isRunning: isRunning,
-      mayCost: missing.any((one) => _downloads.mayCost(one.wish)),
+      mayCost: missing.any((one) => one.wish.titles.any((title) => _mayCostNow(one.person, title))),
     );
   }
+
+  /// Another wish may have the same file come over any network. What is here or will not come needs none.
+  static bool _mayCostNow(PersonDownloads person, BaseItemDto title) =>
+      person.mayCost(title) &&
+      switch (person.reportOf(title).phase) {
+        FetchPhase.running || FetchPhase.waiting => true,
+        FetchPhase.done || FetchPhase.failed => false,
+      };
 }

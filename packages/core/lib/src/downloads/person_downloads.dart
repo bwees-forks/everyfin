@@ -279,6 +279,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// Whether somebody pressed for it, and the app does not only fetch it by itself.
   bool isAsked(BaseItemDto title) => _downloads.isAsked(_nameOf(title));
 
+  /// Whether it may come where every byte costs something, whoever has allowed that.
+  bool mayCost(BaseItemDto title) => _downloads.mayFileCost(_nameOf(title));
+
   DownloadProgress sumUp(DownloadWish wish) {
     final reports = [for (final title in wish.titles) reportOf(title)];
     int count(FetchPhase phase) => reports.where((report) => report.phase == phase).length;

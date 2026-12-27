@@ -84,6 +84,9 @@ class Downloads {
   /// See [isAsked].
   var _asked = const <String>{};
 
+  /// See [mayFileCost].
+  var _costly = const <String>{};
+
   /// What came of each copy, see [TitleCopy.made].
   final _made = <String, StreamFacts>{};
 
@@ -161,6 +164,9 @@ class Downloads {
 
   /// Whether somebody pressed for this file and has it come, and the app does not only fetch it by itself.
   bool isAsked(String name) => _asked.contains(name);
+
+  /// Whether this file may be fetched where every byte costs something. One wish that allows it is enough.
+  bool mayFileCost(String name) => _costly.contains(name);
 
   FetchReport reportOf(String name) => switch (_present[name]) {
     final int size => FetchReport(name: name, phase: FetchPhase.done, received: size, total: size),
@@ -330,6 +336,10 @@ class Downloads {
     await _forgetReplaced();
     _asked = _listAsked();
     final orders = _listOrders();
+    _costly = {
+      for (final MapEntry(key: name, value: order) in orders.entries)
+        if (order?.mayCost ?? false) name,
+    };
     final named = {
       for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
         for (final wish in wishes) ...[_nameOfWish(accountId, wish), ..._listReplaced(accountId, wish)],

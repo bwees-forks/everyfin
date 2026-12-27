@@ -153,6 +153,26 @@ void main() {
       await home.finish();
     });
 
+    testWidgets('may still cost something when somebody presses for it as well, as long as it comes', (tester) async {
+      final home = DownloadsHome(tester)
+        ..have(['series'], missing: {'e2'}, unasked: {'e2'}, mayCost: true)
+        ..have(['season'], missing: {'e2'})
+        ..have(['film1'], missing: {'film1'});
+      final letGo = hold(home);
+      await home.start();
+      final both = home.titles.told.last!;
+      expect((both.title, both.mayCost, home.titles.toldUnasked.last), ('2 downloads', true, null));
+
+      final source = home.titles.source;
+      source.hold = () =>
+          source.asked.any((entry) => entry.endsWith('/film1/Download')) ? Completer<void>().future : null;
+      letGo();
+      await home.ctx.settle(const Duration(seconds: 2));
+      final film = home.titles.told.last!;
+      expect((film.title, film.mayCost), ('The Film1', false));
+      await home.finish();
+    });
+
     testWidgets('waits with the others when somebody presses the button on the notice', (tester) async {
       final home = await begin(tester, isServerBusy: true);
       home.titles.pause();

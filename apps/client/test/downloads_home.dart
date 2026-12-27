@@ -156,6 +156,7 @@ class DownloadsHome {
     Set<String> unasked = const {},
     String account = 's1/u1',
     bool isPaused = false,
+    bool? mayCost,
   }) {
     for (final (index, id) in ids.indexed) {
       final item = items[id]!;
@@ -173,6 +174,7 @@ class DownloadsHome {
         parents: [if (item['SeriesId'] != null) BaseItemDto(items['series']!)],
         unasked: unasked,
         isPaused: isPaused,
+        mayCost: mayCost,
       );
       final files = titles.folder.files;
       files['wish-${account.replaceAll('/', '-')}-${wish.key}.json'] = utf8.encode(
