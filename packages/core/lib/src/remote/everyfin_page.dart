@@ -1,8 +1,8 @@
-import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../playback/playback.dart';
 import '../preferences.dart';
+import 'cast_carrier.dart';
 import 'cast_page.dart';
 
 /// The channel on which our own page says how it is, and takes what Google has no words for. docs/design.md has all of it.
@@ -80,9 +80,9 @@ class EveryfinState {
     required this.streams,
   });
 
-  /// Null when [message] is about something else.
-  static EveryfinState? read(CastMessage message) => switch (message) {
-    CastMessage(namespace: everyfinNamespace, words: {'type': 'state', 'version': _version} && final Json words) =>
+  /// Null when it is about something else.
+  static EveryfinState? read(CastSaying said) => switch (said) {
+    (namespace: everyfinNamespace, words: {'type': 'state', 'version': _version} && final Json words) =>
       EveryfinState._(
         run: words._find('run'),
         phase: EveryfinPhase.values.asNameMap()[words['phase']] ?? EveryfinPhase.opening,

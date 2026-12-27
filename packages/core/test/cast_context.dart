@@ -463,11 +463,16 @@ class CastContext {
       signIn: CastSignIn(client: client, account: account, store: store, logger: playing.logger),
       address: CastAddress(ways: _Ways(), check: (address, {required id}) async => null),
       store: store,
-      open: (device) async {
-        lines++;
-        return devices[device.id]!.connect();
-      },
-      check: (_) => finding,
+      carry: (device, {required mayTrust}) => CastStage(
+        open: () async {
+          lines++;
+          return devices[device.id]!.connect();
+        },
+        check: (_) => finding,
+        mayTrust: mayTrust,
+        steady: steady,
+        logger: playing.logger,
+      ),
       findBitrate: () async => bitrate,
       findPage: () => wantedPage,
       ownPage: ownPage,

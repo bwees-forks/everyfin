@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/account.dart';
@@ -11,20 +10,20 @@ import '../observable.dart';
 import '../playback/playback.dart';
 import '../ports.dart';
 import 'cast_address.dart';
+import 'cast_carrier.dart';
 import 'cast_link.dart';
 import 'cast_news.dart';
 import 'cast_page.dart';
 import 'cast_server.dart';
 import 'cast_sign_in.dart';
-import 'cast_stage.dart';
 import 'everyfin_cast_link.dart';
 import 'everyfin_page.dart';
 import 'jellyfin_cast_link.dart';
 import 'remote_link.dart';
 
-/// The way from this device to Chromecasts, and our own page on them, which is empty where there is none. Whoever opens a
-/// line gets one of its own.
-typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open, String ownPage});
+/// What leads to [device] for one time that it is used. When that cannot show that it is real, [mayTrust] asks the person
+/// whether they want it all the same. It is null when they do.
+typedef CarryCast = CastCarrier Function(CastNeighbour device, {required Future<bool> Function()? mayTrust});
 
 /// A page as Google calls it, and whether it is our own.
 typedef _Page = ({String id, bool isOwn});
@@ -113,13 +112,14 @@ class _Kept {
 
 /// One time that a device is used.
 class _Cast {
-  _Cast(this.device, {this.mayTrust}) : isShown = mayTrust != null;
+  _Cast(this.device, {required Future<bool> Function() mayTrust}) : _mayTrust = mayTrust, isShown = true;
 
   _Cast.again(_Kept kept)
     : device = kept.device,
       page = kept._place,
       bitrate = kept.bitrate,
       isTrusted = kept.isTrusted,
+      _mayTrust = null,
       isShown = false;
 
   final CastNeighbour device;
@@ -127,13 +127,9 @@ class _Cast {
   /// Null until it is chosen.
   _Page? page;
 
-  /// The one on which the device was asked for its pages, for whoever opens the next.
-  Future<CastLine>? line;
-
-  /// Asks the person, once and not out of the blue when a line comes back. Null when nobody is there to answer.
-  Future<bool> Function()? mayTrust;
+  /// Asks the person. Null when nobody is there to answer.
+  final Future<bool> Function()? _mayTrust;
   bool isTrusted = false;
-  bool isDeclined = false;
 
   /// See [_Kept.isLeft]. The page may still be told something after that.
   bool isLeft = false;
@@ -146,14 +142,15 @@ class _Cast {
 
   /// The most that it may get, in bits per second.
   int? bitrate;
+
+  Future<bool> askForTrust() async => isTrusted = await _mayTrust?.call() ?? false;
 }
 
 /// The Chromecast that somebody plays on from here. There is one at a time.
 class Casts {
-  /// [open] makes a line to a device. [findBitrate] tells the most that it may get in bits per second, null when nobody
-  /// has chosen that, and [findPage] which page the server wants to be there. Our [ownPage] comes before that on every
-  /// device that knows it, unless it is empty, and hears from [findWishes] what the person likes. [check] looks at what a
-  /// device shows of itself.
+  /// [carry] leads to a device. [findBitrate] tells the most that it may get in bits per second, null when nobody has
+  /// chosen that, and [findPage] which page the server wants to be there. Our [ownPage] comes before that on every device
+  /// that knows it, unless it is empty, and hears from [findWishes] what the person likes.
   Casts({
     required this.isOn,
     required JellyfinClient client,
@@ -161,12 +158,11 @@ class Casts {
     required CastSignIn signIn,
     required CastAddress address,
     required KeyValueStore store,
-    required Future<CastLine> Function(CastNeighbour device) open,
+    required CarryCast carry,
     required Future<int?> Function() findBitrate,
     required String? Function() findPage,
     required String ownPage,
     required CastWishes Function() findWishes,
-    required ProofFinding Function(DeviceProof proof) check,
     required Duration Function() steady,
     required Logger logger,
   }) : _client = client,
@@ -175,12 +171,11 @@ class Casts {
        _signIn = signIn,
        _address = address,
        _store = store,
-       _open = open,
+       _carry = carry,
        _findBitrate = findBitrate,
        _findPage = findPage,
        _ownPage = ownPage,
        _findWishes = findWishes,
-       _check = check,
        _steady = steady,
        _logger = logger;
 
@@ -192,12 +187,11 @@ class Casts {
   final CastSignIn _signIn;
   final CastAddress _address;
   final KeyValueStore _store;
-  final Future<CastLine> Function(CastNeighbour device) _open;
+  final CarryCast _carry;
   final Future<int?> Function() _findBitrate;
   final String? Function() _findPage;
   final String _ownPage;
   final CastWishes Function() _findWishes;
-  final ProofFinding Function(DeviceProof proof) _check;
   final Duration Function() _steady;
   final Logger _logger;
 
@@ -250,7 +244,7 @@ class Casts {
         await _launch(link, cast);
       }
       return link;
-    } on CastException catch (error) {
+    } on CastFailure catch (error) {
       if (link == _link && !link.isLeft && _canDoWithout(cast, error)) {
         _logger.debug('Our own page does not come up on the Chromecast: $error');
         _passedOver.add(cast.device.id);
@@ -258,7 +252,7 @@ class Casts {
         return _prepare(cast);
       }
 
-      _abandon(link, cast, error, cast.isDeclined ? null : CastTrouble.unanswered);
+      _abandon(link, cast, error, error.kind == CastFailureKind.declined ? null : CastTrouble.unanswered);
     } on RequestRejected catch (error) {
       _abandon(link, cast, error, error.isUnauthorized ? CastTrouble.signedOut : CastTrouble.serverAway);
     } on Exception catch (error) {
@@ -271,8 +265,8 @@ class Casts {
   _Page get _theirs => (id: _findPage() ?? jellyfinCastPage, isOwn: false);
 
   /// Whether it is our own page that the [error] is about, and not the device.
-  bool _canDoWithout(_Cast cast, CastException error) =>
-      cast.page!.isOwn && !cast.isDeclined && (error is CastRefused || error is CastUnanswered);
+  bool _canDoWithout(_Cast cast, CastFailure error) =>
+      cast.page!.isOwn && (error.kind == CastFailureKind.refused || error.kind == CastFailureKind.unanswered);
 
   /// Goes on with what this person left playing on a device, and starts nothing there. Null when it is over, and when the
   /// device does not answer. Nobody has asked for it, so there is no news of that. [patience] is how long the next of
@@ -303,7 +297,7 @@ class Casts {
       // In another network there may be another device at its address.
       final isOver = await _server.isOn() == false;
       _letIn = isOver && !link.isLeft ? cast : _letIn;
-    } on CastException catch (error) {
+    } on CastFailure catch (error) {
       _logger.debug('Could not get back to the Chromecast: $error');
     }
     link.close();
@@ -352,7 +346,7 @@ class Casts {
     final turn = ++_turns;
     final last = _link;
     if (last?.device.id != cast.device.id) {
-      last?.stage.callOff();
+      last?.carrier.callOff();
     }
     // Nobody waits longer for a device that hangs.
     await last?.leave().timeout(castReportLimit + castStopLimit, onTimeout: () {});
@@ -362,70 +356,61 @@ class Casts {
 
     if (last?.device.id == cast.device.id) {
       // Its page may still be on its way. That is for the new one now, and not to be ended.
-      last!.stage.leave();
+      last!.carrier.leave();
     }
-    cast.page ??= _ownPage.isEmpty ? _theirs : await _choosePage(cast);
+    cast.isTrusted |= _findKept(cast.device)?.isTrusted ?? false;
+    final carrier = _carry(cast.device, mayTrust: cast.isTrusted ? null : cast.askForTrust);
+    cast.page ??= _ownPage.isEmpty ? _theirs : await _choosePage(cast.device, carrier);
     if (turn != _turns) {
-      cast.line?.then((line) => line.cut()).ignore();
+      carrier.leave();
       return null;
     }
 
     _cast = cast;
-    return _link = _create(cast)..isPageKept = isPageKept;
+    return _link = _create(cast, carrier)..isPageKept = isPageKept;
   }
 
   /// What plays there for this person goes on, on whichever page that is. Otherwise it is our own, where the device knows
   /// that and has a place for all that it shows.
-  Future<_Page> _choosePage(_Cast cast) async {
-    final CastNeighbour(:id, :model, :hasPicture) = cast.device;
-    if (!hasPicture || model.contains(castHubModel) || _passedOver.contains(id)) {
+  Future<_Page> _choosePage(CastNeighbour device, CastCarrier carrier) async {
+    if (!device.hasPicture || device.model.contains(castHubModel) || _passedOver.contains(device.id)) {
       return _theirs;
     }
 
-    final line = cast.line = _open(cast.device)..ignore();
     try {
-      final device = CastDevice(await line);
-      final kept = _Kept.read(_store.read(_key));
-      if (kept != null && kept.device.id == id && (await device.getStatus()).find(kept.page) != null) {
+      final kept = _findKept(device);
+      if (kept != null && await carrier.hasOn(kept.page)) {
         return kept._place;
       }
 
-      if (await device.knows(_ownPage)) {
+      if (await carrier.knows(_ownPage)) {
         return (id: _ownPage, isOwn: true);
       }
-      _passedOver.add(id);
-    } on CastUnanswered catch (error) {
-      _logger.debug('The Chromecast does not say whether it knows our own page: $error');
-      _passedOver.add(id);
-    } on CastException catch (error) {
+      _passedOver.add(device.id);
+    } on CastFailure catch (error) {
       _logger.debug('Could not ask the Chromecast for our own page: $error');
+      error.kind == CastFailureKind.unanswered ? _passedOver.add(device.id) : null;
     }
     return _theirs;
   }
 
-  CastLink _create(_Cast cast) {
+  /// What was sent last, if that went to [device].
+  _Kept? _findKept(CastNeighbour device) {
+    final kept = _Kept.read(_store.read(_key));
+    return kept?.device.id == device.id ? kept : null;
+  }
+
+  CastLink _create(_Cast cast, CastCarrier carrier) {
     late final CastLink link;
     void tellStep(CastStep step) => _tell(link, cast, step: step);
     void tellTrouble(CastTrouble trouble) => _tell(link, cast, trouble: trouble);
     // One that took too long to leave has lost its place to another.
     void keep(CastSent sent) => link == _link ? unawaited(_keep(cast, sent)) : null;
     Future<void> forget({required bool isDone}) => isDone && cast == _letIn ? _forget() : Future.value();
-    CastStage openStage({
-      required void Function(CastMessage message) onSaid,
-      required void Function(CastChange change) onChanged,
-    }) => CastStage(
-      open: () => _openOf(cast),
-      vouch: (device) => _vouch(device, cast),
-      page: cast.page!.id,
-      onSaid: onSaid,
-      onChanged: onChanged,
-      steady: _steady,
-      logger: _logger,
-    );
     return link = cast.page!.isOwn
         ? EveryfinCastLink(
             device: cast.device,
-            openStage: openStage,
+            carrier: carrier,
             version: _client.identity.version,
             findWishes: _findWishes,
             onStep: tellStep,
@@ -437,7 +422,7 @@ class Casts {
           )
         : JellyfinCastLink(
             device: cast.device,
-            openStage: openStage,
+            carrier: carrier,
             server: _server,
             onStep: tellStep,
             onTrouble: tellTrouble,
@@ -446,12 +431,6 @@ class Casts {
             steady: _steady,
             logger: _logger,
           );
-  }
-
-  Future<CastLine> _openOf(_Cast cast) {
-    final line = cast.line ?? _open(cast.device);
-    cast.line = null;
-    return line;
   }
 
   void _tell(CastLink link, _Cast cast, {CastStep? step, CastTrouble? trouble}) {
@@ -476,7 +455,7 @@ class Casts {
   Future<bool> _reach(CastLink link, _Cast cast) async {
     final server = _address.find(_client.baseUrl, serverId: _account.serverId, device: cast.device.address)..ignore();
     final bitrate = (cast.bitrate == null ? _findBitrate() : Future.value(cast.bitrate))..ignore();
-    await link.stage.open();
+    await link.carrier.open(cast.page!.id);
     final found = await server;
     cast
       ..server = found ?? _client.baseUrl
@@ -498,17 +477,12 @@ class Casts {
 
   /// Goes on with what was sent there before. Returns whether that is still on.
   Future<bool> _join(CastLink link, _Cast cast, {Duration patience = Duration.zero}) async {
-    final kept = _Kept.read(_store.read(_key));
-    if (kept == null || kept.device.id != cast.device.id) {
+    final kept = _findKept(cast.device);
+    if (kept == null || !await link.join(kept.sent, patience: patience)) {
       return false;
     }
 
-    cast.isTrusted |= kept.isTrusted;
-    if (!await link.join(kept.sent, patience: patience)) {
-      return false;
-    }
-
-    await link.stage.vouch();
+    await link.carrier.vouch();
     _letIn = cast;
     await link.greet();
     return true;
@@ -518,48 +492,15 @@ class Casts {
     _tell(link, cast, step: CastStep.starting);
     // It takes seconds until the page is there, and nobody has told it anything until then.
     final launching = link.launch()..ignore();
-    await link.stage.vouch();
+    await link.carrier.vouch();
     if (link.isLeft) {
       // Nobody would end the sign-in.
-      throw const CastLineOver(LineEnd.left);
+      throw const CastFailure(CastFailureKind.unreachable, 'The device is left');
     }
 
     _letIn = cast;
     link.sender = _speakFor(cast, await _signIn.renew(name: cast.device.name));
     await launching;
-  }
-
-  /// Throws when [device] may not be told anything.
-  Future<void> _vouch(CastDevice device, _Cast cast) async {
-    final ask = cast.mayTrust;
-    cast.mayTrust = null;
-    final doubt = cast.isTrusted ? null : await _findDoubt(device);
-    if (doubt == null) {
-      return;
-    }
-
-    _logger.debug('A Chromecast does not show that it is real: $doubt');
-    final answer = await Future.any<bool?>([ask?.call() ?? Future.value(false), device.line.ended.then((_) => null)]);
-    if (answer == null) {
-      throw CastLineOver(await device.line.ended);
-    }
-
-    cast
-      ..isTrusted = answer
-      ..isDeclined = !answer;
-    if (!answer) {
-      throw CastRefused(doubt);
-    }
-  }
-
-  /// Null when the device is one of Google's makers. Theirs stay real when their certificates have run out.
-  Future<String?> _findDoubt(CastDevice device) async {
-    try {
-      final finding = _check(await device.askForProof());
-      return finding == ProofFinding.genuine || finding == ProofFinding.outdated ? null : finding.name;
-    } on CastRefused catch (error) {
-      return '$error';
-    }
   }
 
   Future<void> _keep(_Cast cast, CastSent sent) => _store.write(

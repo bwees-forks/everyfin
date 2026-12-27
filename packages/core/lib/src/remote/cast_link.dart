@@ -2,8 +2,8 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../playback/playback.dart';
 import '../ports.dart';
+import 'cast_carrier.dart';
 import 'cast_page.dart';
-import 'cast_stage.dart';
 import 'remote_link.dart';
 
 /// What was sent to a device, and what of that was on last. There is nothing else to go by while the page says nothing.
@@ -33,7 +33,7 @@ class CastSent {
 /// itself, so it plays on without us.
 abstract interface class CastLink implements RemoteLink {
   CastNeighbour get device;
-  CastStage get stage;
+  CastCarrier get carrier;
 
   /// Set before anything is asked of the page.
   set sender(CastSender sender);
@@ -58,8 +58,8 @@ abstract interface class CastLink implements RemoteLink {
   /// Puts the page there if it is not.
   Future<void> launch();
 
-  /// Nobody here sees or hears anything of the device from now on, and the program may stand still. A line would only seem
-  /// to be there then, so it is cut until [wake]. What was chosen or stopped before gets there first.
+  /// Nobody here sees or hears anything of the device from now on until [wake], and the program may stand still. What was
+  /// chosen or stopped before gets there first.
   Future<void> rest();
 
   void wake();

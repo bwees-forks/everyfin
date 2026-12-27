@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:client/platform/shared/system_ways.dart';
+import 'package:client/scope.dart';
 import 'package:core/core.dart';
 import 'package:jellyfin_api/io.dart';
 

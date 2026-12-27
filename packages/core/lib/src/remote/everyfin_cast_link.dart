@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -10,10 +9,10 @@ import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../ports.dart';
+import 'cast_carrier.dart';
 import 'cast_link.dart';
 import 'cast_news.dart';
 import 'cast_page.dart';
-import 'cast_stage.dart';
 import 'everyfin_page.dart';
 import 'remote_link.dart';
 
@@ -39,11 +38,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   /// device is let go of, and whether it is done with: nothing plays there that was sent from here.
   EveryfinCastLink({
     required this.device,
-    required CastStage Function({
-      required void Function(CastMessage message) onSaid,
-      required void Function(CastChange change) onChanged,
-    })
-    openStage,
+    required this.carrier,
     required String version,
     required CastWishes Function() findWishes,
     required void Function(CastStep step) onStep,
@@ -60,7 +55,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
        _onLeft = onLeft,
        _steady = steady,
        _logger = logger {
-    stage = openStage(onSaid: _hear, onChanged: _onChanged);
+    carrier.follow(onSaid: _hear, onChanged: _onChanged);
   }
 
   static const _commands = [
@@ -83,7 +78,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   final Duration Function() _steady;
   final Logger _logger;
   @override
-  late final CastStage stage;
+  final CastCarrier carrier;
   @override
   late CastSender sender;
   @override
@@ -190,7 +185,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   @override
   SessionInfoDto get session {
-    final volume = stage.volume;
+    final volume = carrier.volume;
     return SessionInfoDto({
       'Id': device.id,
       'DeviceId': device.id,
@@ -235,14 +230,14 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   // What the page says
 
-  void _hear(CastMessage message) {
-    if (message case CastMessage(
+  void _hear(CastSaying said) {
+    if (said case (
       namespace: mediaNamespace,
       words: {'type': 'MEDIA_STATUS', 'status': [{'mediaSessionId': final int session}]},
     )) {
       _session = session;
     }
-    final state = EveryfinState.read(message);
+    final state = EveryfinState.read(said);
     if (state == null) {
       return;
     }
@@ -374,16 +369,16 @@ class EveryfinCastLink implements CastLink, OwnLink {
     switch (change) {
       case CastChange.volume:
         _tell();
-      case CastChange.away || CastChange.resting:
+      case CastChange.away:
         _isAway = true;
-        _isAsleep = change == CastChange.resting;
+        _isAsleep = _isResting;
         _patience?.cancel();
         _isAsleep ? null : _onStep(CastStep.connecting);
       case CastChange.back:
         _isAway = _isAsleep = false;
         _sayHow();
         _watch();
-        greet().onError<CastException>((error, _) => _logger.debug('Could not greet the page: $error')).ignore();
+        greet().onError<CastFailure>((error, _) => _logger.debug('Could not greet the page: $error')).ignore();
       case CastChange.cleared:
         _onCleared();
       case CastChange.lost:
@@ -424,25 +419,25 @@ class EveryfinCastLink implements CastLink, OwnLink {
     await _beginning;
     _isOn ? null : await _awaitReport(limit: castStopLimit);
     if (_isResting && !isLeft) {
-      stage.rest();
+      carrier.isWatched = false;
     }
   }
 
   @override
   void wake() {
     _isResting = false;
-    stage.wake();
+    carrier.isWatched = true;
   }
 
   @override
   Future<void> greet() async {
     await _say(const {'type': 'hello'});
-    stage.askPlayer(const {'type': 'GET_STATUS'}).ignore();
+    carrier.askPlayer(const {'type': 'GET_STATUS'}).ignore();
   }
 
   @override
   Future<void> launch() async {
-    await stage.launch(patience: castOwnLaunchLimit);
+    await carrier.launch(patience: castOwnLaunchLimit);
     await _awaitWord();
   }
 
@@ -451,7 +446,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     final until = _steady() + castTakeLimit;
     while (!_hasSpoken) {
       if (_steady() >= until) {
-        throw const CastUnanswered('hello');
+        throw const CastFailure(CastFailureKind.unanswered, 'The page says nothing');
       }
 
       final word = _heard.stream.first;
@@ -462,7 +457,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   @override
   Future<bool> join(CastSent sent, {required Duration patience}) async {
-    if (!await stage.join()) {
+    if (!await carrier.join()) {
       return false;
     }
 
@@ -522,7 +517,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   Future<void> _send(String run, int index, {required Duration from, required TrackChoice tracks}) async {
     try {
-      stage.hasPage ? null : await launch();
+      carrier.hasPage ? null : await launch();
       // Something else may have been asked for meanwhile.
       if (run != _run) {
         return;
@@ -530,7 +525,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
       _keep();
       _watch();
-      await stage.askPlayer(
+      await carrier.askPlayer(
         writeLoad(
           run: run,
           sender: sender,
@@ -542,14 +537,13 @@ class EveryfinCastLink implements CastLink, OwnLink {
           wishes: _findWishes(),
         ),
       );
-    } on CastUnanswered {
-      // That is watched already.
-    } on CastException catch (error) {
-      if (run == _run) {
+    } on CastFailure catch (error) {
+      // One that says nothing is watched already.
+      if (run == _run && error.kind != CastFailureKind.unanswered) {
         _run = null;
         _forget();
         _tell();
-        error is CastRefused && !stage.hasPage ? _refuse(CastTrouble.refused, '$error') : null;
+        error.kind == CastFailureKind.refused && !carrier.hasPage ? _refuse(CastTrouble.refused, '$error') : null;
         rethrow;
       }
     }
@@ -569,7 +563,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
 
   Future<void> _stop() async {
     // One that comes up for it has heard nothing yet.
-    final (isThere, isMoving) = (_isOn && stage.hasPage, _isMoving);
+    final (isThere, isMoving) = (_isOn && carrier.hasPage, _isMoving);
     if (isThere && isMoving) {
       _stopping = _run;
       _isTold = false;
@@ -577,7 +571,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
     _run = null;
     _forget();
     isPageKept = false;
-    stage.callOff();
+    carrier.callOff();
     _onStep(CastStep.ready);
     _tell();
     if (isThere) {
@@ -590,14 +584,14 @@ class EveryfinCastLink implements CastLink, OwnLink {
   /// with the page.
   Future<void> _finish({required bool isMoving}) async {
     if (isMoving) {
-      final answer = await stage.askPlayer({'type': 'STOP', 'mediaSessionId': ?_session});
+      final answer = await carrier.askPlayer({'type': 'STOP', 'mediaSessionId': ?_session});
       if (answer['type'] == 'MEDIA_STATUS') {
         return;
       }
     }
 
     await _awaitReport(limit: castStopLimit);
-    await stage.end();
+    await carrier.end();
     _forgetPage();
   }
 
@@ -638,9 +632,10 @@ class EveryfinCastLink implements CastLink, OwnLink {
     final aim = _aim;
     if (aim != _aimed) {
       _aimed = aim;
-      _say({'type': 'aim', 'at': aim == null ? null : toSeconds(aim)})
-          .onError<CastException>((error, _) => _logger.debug('Could not show a place on the Chromecast: $error'))
-          .ignore();
+      _say({
+        'type': 'aim',
+        'at': aim == null ? null : toSeconds(aim),
+      }).onError<CastFailure>((error, _) => _logger.debug('Could not show a place on the Chromecast: $error')).ignore();
     }
   }
 
@@ -676,9 +671,9 @@ class EveryfinCastLink implements CastLink, OwnLink {
   @override
   Future<void> obey(GeneralCommandType command, Map<String, Object> arguments) => _try(
     () => switch ((command, arguments)) {
-      (GeneralCommandType.setVolume, {'Volume': final int level}) => stage.setVolume(level / PlaybackVolume.highest),
-      (GeneralCommandType.mute, _) => stage.setMuted(isMuted: true),
-      (GeneralCommandType.unmute, _) => stage.setMuted(isMuted: false),
+      (GeneralCommandType.setVolume, {'Volume': final int level}) => carrier.setVolume(level / PlaybackVolume.highest),
+      (GeneralCommandType.mute, _) => carrier.setMuted(isMuted: true),
+      (GeneralCommandType.unmute, _) => carrier.setMuted(isMuted: false),
       (GeneralCommandType.setAudioStreamIndex, {'Index': final int index}) => _choose(audio: index),
       (GeneralCommandType.setSubtitleStreamIndex, {'Index': final int index}) => _choose(subtitle: index),
       _ => _refuse(CastTrouble.impossible, 'The page has no word for ${command.value}'),
@@ -713,12 +708,12 @@ class EveryfinCastLink implements CastLink, OwnLink {
       isWanted: () => _isOn && run == _run && (isWanted?.call() ?? _index == index),
       limit: isHeld ? castHoldLimit : answerLimit,
     );
-    isHeld ? work.onError<CastException>(_onIgnored).ignore() : await work;
+    isHeld ? work.onError<CastFailure>(_onIgnored).ignore() : await work;
   }
 
   Future<void> _give(Json words, {required bool Function() isWanted, required Duration limit}) async {
     final session = _session;
-    final answer = await stage.askPlayer({...words, 'mediaSessionId': ?session}, limit: limit);
+    final answer = await carrier.askPlayer({...words, 'mediaSessionId': ?session}, limit: limit);
     if (answer case {'type': final String type && != 'MEDIA_STATUS'}) {
       _logger.debug('The player on the Chromecast says $type ${answer['reason']} to ${words['type']}');
       if (_session != session && isWanted()) {
@@ -727,9 +722,9 @@ class EveryfinCastLink implements CastLink, OwnLink {
     }
   }
 
-  void _onIgnored(CastException error, StackTrace _) => _logger.debug('The Chromecast has not taken it: $error');
+  void _onIgnored(CastFailure error, StackTrace _) => _logger.debug('The Chromecast has not taken it: $error');
 
-  Future<void> _say(Json words) => stage.tell(everyfinNamespace, words);
+  Future<void> _say(Json words) => carrier.tell(everyfinNamespace, words);
 
   Never _refuse(CastTrouble trouble, String reason) {
     _onTrouble(trouble);
@@ -739,7 +734,7 @@ class EveryfinCastLink implements CastLink, OwnLink {
   Future<void> _try(Future<void> Function() work) async {
     try {
       await work();
-    } on CastException catch (error) {
+    } on CastFailure catch (error) {
       if (_left == null && !_isLost) {
         _onTrouble(CastTrouble.unanswered);
       }
@@ -768,14 +763,14 @@ class EveryfinCastLink implements CastLink, OwnLink {
     }
     _patience?.cancel();
     if (_isLost || _isOn) {
-      stage.leave();
+      carrier.leave();
       return _onLeft(isDone: false);
     }
 
     // The page has to be let in for that.
     await _awaitReport(limit: castReportLimit);
     // A device that hangs does not keep its sign-in.
-    await [_onLeft(isDone: true), isPageKept || _isTheirs ? Future.sync(stage.leave) : stage.clear()].wait;
+    await [_onLeft(isDone: true), isPageKept || _isTheirs ? Future.sync(carrier.leave) : carrier.clear()].wait;
   }
 
   /// Until the page has told the server where the last title stopped.

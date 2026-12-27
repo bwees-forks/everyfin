@@ -19,6 +19,10 @@ import 'platform/screen_keeper.dart';
 /// A title that another app wants open, and when it said so.
 typedef TitleWish = ({TitleAddress address, DateTime at});
 
+/// The way from this device to Chromecasts, and our own page on them, which is empty where there is none. Whoever opens a
+/// line gets one of its own.
+typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open, String ownPage});
+
 /// What the whole app shares, whoever is signed in.
 class Services {
   Services({
@@ -669,10 +673,16 @@ class Session {
         },
       ),
       store: _services.platform.store,
-      open: (device) {
-        _services._hosts.add(device.address);
-        return open(device);
-      },
+      carry: (device, {required mayTrust}) => CastStage(
+        open: () {
+          _services._hosts.add(device.address);
+          return open(device);
+        },
+        check: (proof) => checkProof(proof, now: _services.now()),
+        mayTrust: mayTrust,
+        steady: () => _services.clock.steady,
+        logger: _services.logger,
+      ),
       findBitrate: () async => switch (await connection.getLimit()) {
         (:final chosen, :final measured, automatic: _, custom: _) => chosen ?? measured,
       },
@@ -683,7 +693,6 @@ class Session {
         is24Hour: reading.value.is24Hour,
         language: reading.value.language.language,
       ),
-      check: (proof) => checkProof(proof, now: _services.now()),
       steady: () => _services.clock.steady,
       logger: _services.logger,
     ),

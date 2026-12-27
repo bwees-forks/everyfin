@@ -95,7 +95,6 @@ class Stage {
   static const _app = 'app';
 
   final _watch = Stopwatch()..start();
-  late final _reach = (ways: const SystemWays(), open: (CastNeighbour _) => _openAsApp());
 
   /// Our own line, for all that has nothing to do with a film.
   CastDevice? _device;
@@ -234,7 +233,7 @@ class Stage {
       return;
     }
 
-    now.hear(message);
+    now.hear((namespace: message.namespace, words: message.words));
     if (message.words case {'status': [{'videoInfo': final Object info}]}) {
       video = info;
     }
@@ -390,7 +389,7 @@ class Stage {
   // Films
 
   CastAddress _newAddress(TestServer server) =>
-      CastAddress(ways: _reach.ways, check: ServerConnector(server.client.transport, notes).check);
+      CastAddress(ways: const SystemWays(), check: ServerConnector(server.client.transport, notes).check);
 
   /// Where the device finds [server].
   Future<Uri> findOutside(TestServer server) async =>
@@ -412,13 +411,18 @@ class Stage {
     ),
     address: _newAddress(server),
     store: server.store,
-    open: _reach.open,
+    carry: (_, {required mayTrust}) => CastStage(
+      open: _openAsApp,
+      check: (proof) => checkProof(proof, now: DateTime.now()),
+      mayTrust: mayTrust,
+      steady: () => _watch.elapsed,
+      logger: notes,
+    ),
     findBitrate: () async => null,
     findPage: () => page ?? server.user.configuration?.castReceiverId,
     // This walk is about Jellyfin's page.
     ownPage: '',
     findWishes: CastWishes.new,
-    check: (proof) => checkProof(proof, now: DateTime.now()),
     steady: () => _watch.elapsed,
     logger: notes,
   );

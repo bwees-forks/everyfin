@@ -174,6 +174,7 @@ export 'src/playback/viewing_settings.dart';
 export 'src/realtime/server_events.dart';
 export 'src/realtime/server_notices.dart';
 export 'src/remote/cast_address.dart';
+export 'src/remote/cast_carrier.dart';
 export 'src/remote/cast_link.dart';
 export 'src/remote/cast_news.dart';
 export 'src/remote/cast_page.dart';

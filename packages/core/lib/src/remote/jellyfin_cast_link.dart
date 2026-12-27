@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -10,11 +9,11 @@ import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../ports.dart';
+import 'cast_carrier.dart';
 import 'cast_link.dart';
 import 'cast_news.dart';
 import 'cast_page.dart';
 import 'cast_server.dart';
-import 'cast_stage.dart';
 import 'remote_link.dart';
 
 /// A film on its way to the screen or on it, until the next.
@@ -67,11 +66,7 @@ class JellyfinCastLink implements CastLink {
   /// here.
   JellyfinCastLink({
     required this.device,
-    required CastStage Function({
-      required void Function(CastMessage message) onSaid,
-      required void Function(CastChange change) onChanged,
-    })
-    openStage,
+    required this.carrier,
     required CastServer server,
     required void Function(CastStep step) onStep,
     required void Function(CastTrouble trouble) onTrouble,
@@ -86,7 +81,7 @@ class JellyfinCastLink implements CastLink {
        _onLeft = onLeft,
        _steady = steady,
        _logger = logger {
-    stage = openStage(onSaid: _hear, onChanged: _onChanged);
+    carrier.follow(onSaid: _hear, onChanged: _onChanged);
   }
 
   static final _keys = RegExp('api_?key=', caseSensitive: false);
@@ -108,7 +103,7 @@ class JellyfinCastLink implements CastLink {
   final Duration Function() _steady;
   final Logger _logger;
   @override
-  late final CastStage stage;
+  final CastCarrier carrier;
   @override
   late CastSender sender;
   @override
@@ -228,7 +223,7 @@ class JellyfinCastLink implements CastLink {
   @override
   SessionInfoDto get session {
     final film = _film;
-    final volume = stage.volume;
+    final volume = carrier.volume;
     return SessionInfoDto({
       'Id': device.id,
       'DeviceId': device.id,
@@ -292,7 +287,7 @@ class JellyfinCastLink implements CastLink {
       (_playing.sourceId, _playing.audioIndex, _playing.subtitleIndex, _playing.canSeek),
       _playing.item == null,
       _items,
-      (stage.volume?.level, stage.volume?.isMuted),
+      (carrier.volume?.level, carrier.volume?.isMuted),
     );
     final rest = _toldAt == null ? Duration.zero : _toldAt! + castTellInterval - _steady();
     if (said != _told || rest <= Duration.zero) {
@@ -312,9 +307,9 @@ class JellyfinCastLink implements CastLink {
 
   // What the page says
 
-  void _hear(CastMessage message) {
+  void _hear(CastSaying said) {
     final CastPlaying(:hasSpoken, :phase, :session, :itemId, :place) = _playing;
-    if (!_playing.hear(message)) {
+    if (!_playing.hear(said)) {
       return;
     }
 
@@ -363,10 +358,10 @@ class JellyfinCastLink implements CastLink {
   }
 
   /// The page looks for the text that was chosen, and finding none it leaves on the last one.
-  void _hideText() => stage
+  void _hideText() => carrier
       .askPlayer({'type': 'EDIT_TRACKS_INFO', 'mediaSessionId': _playing.session, 'activeTrackIds': const <int>[]})
       .then<void>((_) {})
-      .onError<CastException>((error, _) => _logger.debug('Could not switch the text off: $error'))
+      .onError<CastFailure>((error, _) => _logger.debug('Could not switch the text off: $error'))
       .ignore();
 
   void _report(CastStop stop, {required String deviceId}) =>
@@ -539,15 +534,15 @@ class JellyfinCastLink implements CastLink {
     switch (change) {
       case CastChange.volume:
         _tell();
-      case CastChange.away || CastChange.resting:
+      case CastChange.away:
         _isAway = true;
-        _isAsleep = change == CastChange.resting;
+        _isAsleep = _isResting;
         _playing.isBehind = true;
         _isAsleep ? null : _onStep(CastStep.connecting);
       case CastChange.back:
         _isAway = _isAsleep = false;
         _sayStep();
-        greet().onError<CastException>((error, _) => _logger.debug('Could not look at the page: $error')).ignore();
+        greet().onError<CastFailure>((error, _) => _logger.debug('Could not look at the page: $error')).ignore();
       case CastChange.cleared:
         _onCleared();
       case CastChange.lost:
@@ -590,21 +585,21 @@ class JellyfinCastLink implements CastLink {
     await _beginning;
     await _stopped.onError((_, _) {}).timeout(castStopLimit, onTimeout: () {});
     if (_isResting && !isLeft) {
-      stage.rest();
+      carrier.isWatched = false;
     }
   }
 
   @override
   void wake() {
     _isResting = false;
-    stage.wake();
+    carrier.isWatched = true;
   }
 
   /// Asks what is on. Changes nothing there.
   Future<void> look() async {
     _lookedAt = _steady();
-    if (stage.hasPage) {
-      await stage.askPlayer({'type': 'GET_STATUS'});
+    if (carrier.hasPage) {
+      await carrier.askPlayer({'type': 'GET_STATUS'});
     }
   }
 
@@ -627,9 +622,9 @@ class JellyfinCastLink implements CastLink {
   @override
   Future<void> launch() async {
     await _ending;
-    await stage.launch();
+    final isFound = await carrier.launch(patience: castLaunchLimit);
     if (!_playing.hasSpoken && !_playing.isSilent) {
-      stage.isFound ? _playing.assume() : null;
+      isFound ? _playing.assume() : null;
       look().ignore();
     }
   }
@@ -638,7 +633,7 @@ class JellyfinCastLink implements CastLink {
   Future<bool> join(CastSent sent, {required Duration patience}) async {
     _items = sent.items;
     _index = -1;
-    if (!await stage.join()) {
+    if (!await carrier.join()) {
       return false;
     }
 
@@ -733,11 +728,11 @@ class JellyfinCastLink implements CastLink {
         await _tellToPlay(film);
         _wait();
       }
-    } on CastException catch (error) {
+    } on CastFailure catch (error) {
       if (_film == film) {
         _film = null;
         _tell();
-        error is CastRefused && !stage.hasPage ? await _refuse(CastTrouble.refused, '$error') : null;
+        error.kind == CastFailureKind.refused && !carrier.hasPage ? await _refuse(CastTrouble.refused, '$error') : null;
         rethrow;
       }
     }
@@ -779,7 +774,7 @@ class JellyfinCastLink implements CastLink {
     // What someone else has on is none of the page's business with our token.
     _isOurs
         ? await _ask(CastCommand.stop)
-        : stage.askPlayer({'type': 'STOP', 'mediaSessionId': _playing.session}).ignore();
+        : carrier.askPlayer({'type': 'STOP', 'mediaSessionId': _playing.session}).ignore();
     await _until(() => _playing.phase == CastPhase.idle, limit: castStopLimit);
     if (_playing.phase != CastPhase.idle) {
       await _endPage();
@@ -795,8 +790,8 @@ class JellyfinCastLink implements CastLink {
     if (_isUnnamed) {
       await _askForName();
     }
-    if (stage.hasPage) {
-      await stage.end();
+    if (carrier.hasPage) {
+      await carrier.end();
     }
     final deviceId = _deviceId;
     final CastPlaying(:itemId, :start, :sourceId, :isStopTold) = _playing;
@@ -930,12 +925,12 @@ class JellyfinCastLink implements CastLink {
   }
 
   void _tellAgain(_Film film) => unawaited(
-    _tellToPlay(film).onError<CastException>((error, _) => _logger.debug('Could not tell the page again: $error')),
+    _tellToPlay(film).onError<CastFailure>((error, _) => _logger.debug('Could not tell the page again: $error')),
   );
 
   void _giveUp(CastTrouble trouble) {
     _withdraw();
-    _end().onError<CastException>((error, _) => _logger.debug('Could not stop the page: $error')).ignore();
+    _end().onError<CastFailure>((error, _) => _logger.debug('Could not stop the page: $error')).ignore();
     _tell();
     _onTrouble(trouble);
   }
@@ -965,7 +960,7 @@ class JellyfinCastLink implements CastLink {
   /// Nobody wants to see any more what was on or should have been.
   void _withdraw() {
     _film = _overAt = null;
-    stage.callOff();
+    carrier.callOff();
   }
 
   /// Shows the wish at once. The page is faster by itself than with everything sent anew. It does not listen while a film
@@ -1030,9 +1025,9 @@ class JellyfinCastLink implements CastLink {
   @override
   Future<void> obey(GeneralCommandType command, Map<String, Object> arguments) => _try(
     () => switch ((command, arguments)) {
-      (GeneralCommandType.setVolume, {'Volume': final int level}) => stage.setVolume(level / PlaybackVolume.highest),
-      (GeneralCommandType.mute, _) => stage.setMuted(isMuted: true),
-      (GeneralCommandType.unmute, _) => stage.setMuted(isMuted: false),
+      (GeneralCommandType.setVolume, {'Volume': final int level}) => carrier.setVolume(level / PlaybackVolume.highest),
+      (GeneralCommandType.mute, _) => carrier.setMuted(isMuted: true),
+      (GeneralCommandType.unmute, _) => carrier.setMuted(isMuted: false),
       (GeneralCommandType.setAudioStreamIndex, {'Index': final int index}) => _choose(audio: index),
       (GeneralCommandType.setSubtitleStreamIndex, {'Index': final int index}) => _choose(subtitle: index),
       _ => _refuse(CastTrouble.impossible, 'The page has no word for ${command.value}'),
@@ -1055,7 +1050,7 @@ class JellyfinCastLink implements CastLink {
 
     if (film.isTaken && !_isComing) {
       // It only tells by itself now and then where it is.
-      await stage.askPlayer({'type': 'GET_STATUS'});
+      await carrier.askPlayer({'type': 'GET_STATUS'});
     }
     if (_film != film) {
       return;
@@ -1076,7 +1071,7 @@ class JellyfinCastLink implements CastLink {
 
   Future<void> _ask(CastCommand command, [Json options = const {}]) {
     _isUnheard = false;
-    return stage.tell(jellyfinNamespace, sender.write(command, options, limit: _isLess ? castLessBitrate : null));
+    return carrier.tell(jellyfinNamespace, sender.write(command, options, limit: _isLess ? castLessBitrate : null));
   }
 
   Future<void> _refuse(CastTrouble trouble, String reason) {
@@ -1087,7 +1082,7 @@ class JellyfinCastLink implements CastLink {
   Future<void> _try(Future<void> Function() work) async {
     try {
       await work();
-    } on CastException catch (error) {
+    } on CastFailure catch (error) {
       if (_left == null && !_isLost) {
         _onTrouble(CastTrouble.unanswered);
       }
@@ -1127,7 +1122,7 @@ class JellyfinCastLink implements CastLink {
     _beat?.cancel();
     _later?.cancel();
     if (_isLost || (_film?.isUnderway ?? false)) {
-      stage.leave();
+      carrier.leave();
       return _onLeft(isDone: false);
     }
 
@@ -1137,7 +1132,7 @@ class JellyfinCastLink implements CastLink {
       await _stopped.timeout(answerLimit);
     } on Exception catch (error) {
       _logger.debug('Could not stop what plays on the Chromecast: $error');
-      stage.leave();
+      carrier.leave();
       return _onLeft(isDone: false);
     }
 
@@ -1147,7 +1142,7 @@ class JellyfinCastLink implements CastLink {
       await _awaitReport(played, until: until);
     }
     // A device that hangs does not keep its sign-in.
-    await [_onLeft(isDone: true), isPageKept || _isTheirs ? Future.sync(stage.leave) : stage.clear()].wait;
+    await [_onLeft(isDone: true), isPageKept || _isTheirs ? Future.sync(carrier.leave) : carrier.clear()].wait;
   }
 
   /// The page tells the server where a title stopped after it has told us, and has to be let in for that. Returns whether

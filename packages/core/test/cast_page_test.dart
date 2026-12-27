@@ -3,11 +3,10 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
-CastMessage _say(String namespace, Json words) =>
-    CastMessage.words(source: 'page', target: '*', namespace: namespace, words: words);
+CastSaying _say(String namespace, Json? words) => (namespace: namespace, words: words);
 
 /// As Google's player in the page tells it.
-CastMessage _tell(
+CastSaying _tell(
   String state, {
   num? place,
   num rate = 1,
@@ -36,7 +35,7 @@ CastMessage _tell(
 });
 
 /// As the page tells it in its own words.
-CastMessage _report(String type, {String id = 'a', num ticks = 0, Json more = const {}}) => _say(jellyfinNamespace, {
+CastSaying _report(String type, {String id = 'a', num ticks = 0, Json more = const {}}) => _say(jellyfinNamespace, {
   'type': type,
   'data': {
     'ItemId': id,
@@ -49,7 +48,7 @@ void main() {
   late CastPlaying sut;
   setUp(() => sut = CastPlaying());
 
-  void hear(List<CastMessage> messages) => messages.forEach(sut.hear);
+  void hear(List<CastSaying> messages) => messages.forEach(sut.hear);
 
   test('the first words after its start say that nothing is on', () {
     hear([
@@ -265,7 +264,7 @@ void main() {
   for (final (what, message) in [
     ('about something else', _say(deviceNamespace, {'type': 'RECEIVER_STATUS'})),
     ('without a film in them', _say(jellyfinNamespace, {'type': 'playbackprogress', 'data': 7})),
-    ('that are not words', CastMessage(source: 'page', target: '*', namespace: mediaNamespace, text: '{"type":')),
+    ('that are not words', _say(mediaNamespace, null)),
   ]) {
     test('does not listen to words $what', () {
       expect(sut.hear(message), isFalse);
@@ -326,9 +325,14 @@ void main() {
       'MediaType': 'Video',
       'Overview': 'long ' * 200,
     });
-    final message = _say(jellyfinNamespace, {
-      'items': [for (var i = 0; i < 2 * remoteQueueLimit; i++) shortenForCast(item)],
-    });
+    final message = CastMessage.words(
+      source: 'page',
+      target: '*',
+      namespace: jellyfinNamespace,
+      words: {
+        'items': [for (var i = 0; i < 2 * remoteQueueLimit; i++) shortenForCast(item)],
+      },
+    );
 
     expect(message.write().length, lessThan(longestMessage));
   });

@@ -1,10 +1,10 @@
 import 'dart:convert';
 
-import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../library/item_facts.dart';
 import '../playback/playback.dart';
+import 'cast_carrier.dart';
 
 /// The channel on which Jellyfin's page for Chromecasts takes what it should do, and says what it does.
 const jellyfinNamespace = 'urn:x-cast:com.connectsdk';
@@ -191,13 +191,13 @@ class CastPlaying {
   /// Whether the server did not answer the page.
   bool get isCutOff => refusal?['type'] == 'connectionerror';
 
-  /// Returns whether [message] was about this.
-  bool hear(CastMessage message) {
+  /// Returns whether what was [said] is about this.
+  bool hear(CastSaying said) {
     isPlaceNew = false;
-    switch ((message.namespace, message.words)) {
+    switch ((said.namespace, said.words)) {
       case (mediaNamespace, {'type': 'MEDIA_STATUS', 'status': final List<Object?> status}):
-        final said = status.firstOrNull;
-        said is Json ? _hearPlayer(said) : phase = CastPhase.idle;
+        final last = status.firstOrNull;
+        last is Json ? _hearPlayer(last) : phase = CastPhase.idle;
       case (jellyfinNamespace, {'type': 'error' || 'playbackerror' || 'connectionerror'} && final Json words):
         refusal = words;
       case (jellyfinNamespace, {'data': {'PlayState': final Json state} && final Json data} && final Json words):

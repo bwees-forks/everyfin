@@ -56,9 +56,7 @@ void main() {
   });
 
   test('reads all that the page says', () {
-    final state = EveryfinState.read(
-      CastMessage.words(source: 'page', target: '*', namespace: everyfinNamespace, words: _words['page']! as Json),
-    )!;
+    final state = EveryfinState.read((namespace: everyfinNamespace, words: _words['page']! as Json))!;
 
     expect((state.run, state.phase, state.index, state.itemId), ('5f2c', EveryfinPhase.playing, 1, 'b2'));
     expect(state.trouble, null);
@@ -71,14 +69,10 @@ void main() {
   });
 
   test('a page that is newer than this app says something that it can still show, unless it speaks otherwise', () {
-    EveryfinState? read({required int version}) => EveryfinState.read(
-      CastMessage.words(
-        source: 'page',
-        target: '*',
-        namespace: everyfinNamespace,
-        words: {'type': 'state', 'version': version, 'run': 'a', 'phase': 'dreaming', 'offer': 'Next', 'at': 'soon'},
-      ),
-    );
+    EveryfinState? read({required int version}) => EveryfinState.read((
+      namespace: everyfinNamespace,
+      words: {'type': 'state', 'version': version, 'run': 'a', 'phase': 'dreaming', 'offer': 'Next', 'at': 'soon'},
+    ));
 
     final state = read(version: 2)!;
     expect((state.phase, state.offer, state.place), (EveryfinPhase.opening, null, Duration.zero));
