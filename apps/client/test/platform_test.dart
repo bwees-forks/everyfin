@@ -193,7 +193,7 @@ void main() {
     const beyondLine = 24 << 20;
 
     /// As a player does that hangs: it asks, and keeps its line.
-    Future<void> readNothing(Uri uri) async {
+    Future<void> readNothing(LoopbackRelay relay, Uri uri) async {
       final player = await Socket.connect(uri.host, uri.port);
       final stuck = player.listen(null)..pause();
       addTearDown(() {
@@ -201,6 +201,9 @@ void main() {
         player.destroy();
       });
       player.write('GET ${uri.path} HTTP/1.1\r\nHost: tv\r\n\r\n');
+      while (relay.answers.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
     }
 
     test('learns the size of a piece from its first byte', () async {
@@ -399,21 +402,20 @@ void main() {
             response.contentLength = beyondLine;
             await response.addStream(Stream.fromIterable([for (var part = 0; part < 24; part++) Uint8List(1 << 20)]));
           };
-          final relay = LoopbackRelay();
+          final over = Completer<RelayAnswer>();
+          final relay = LoopbackRelay()..onAnswered = over.complete;
           final sut = await relay.fetch(piece);
           final before = heldForVideo['pieces'] ?? 0;
-          await readNothing(sut.address);
+          await readNothing(relay, sut.address);
           await sut.whole;
           expect(heldForVideo['pieces'], before + beyondLine);
-          expect(relay.answers, hasLength(1));
 
           relay.hangUp();
           sut.drop();
           await Future<void>.delayed(const Duration(milliseconds: 50));
 
           expect(heldForVideo['pieces'], before);
-          await Future<void>.delayed(hangUpLimit);
-          expect(relay.answers, isEmpty, reason: 'its line is cut');
+          expect('${await over.future.timeout(hangUpLimit * 5)}', endsWith('hung up)'), reason: 'its line is cut');
         },
       );
 
@@ -500,16 +502,15 @@ void main() {
     });
 
     test('keeps no line on which a player that hangs does not read its list', () async {
-      final sut = LoopbackRelay();
-      await readNothing(await sut.offer(() async => '#' * beyondLine));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(sut.answers, hasLength(1));
+      final over = Completer<RelayAnswer>();
+      final sut = LoopbackRelay()..onAnswered = over.complete;
+      await readNothing(sut, await sut.offer(() async => '#' * beyondLine));
 
       sut.hangUp();
       final next = await sut.offer(() async => 'the next');
-      await Future<void>.delayed(hangUpLimit + const Duration(milliseconds: 100));
 
-      expect(sut.answers, isEmpty);
+      expect('${await over.future.timeout(hangUpLimit * 5)}', endsWith('hung up)'));
+      sut.onAnswered = null;
       expect(await utf8.decodeStream(await get(next)), 'the next');
     });
 
