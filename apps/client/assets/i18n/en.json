@@ -1304,7 +1304,7 @@
   "series_recording_planned": "The series will be recorded",
   "server": "Server",
   "server_address": "Server address",
-  "server_address_hint": "films.example.org or 192.168.1.20",
+  "server_address_hint": "films.example.org or 10.0.0.20",
   "server_at_home": "On your home network",
   "server_away": "Over the internet",
   "server_back": "Your server is back",
