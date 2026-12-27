@@ -34,8 +34,13 @@ def make_token():
     return (token + b"." + encode(join_numbers(signature))).decode()
 
 
-def ask(path, filters):
-    request = urllib.request.Request(f"{API}{path}?{urllib.parse.urlencode(filters)}", headers={"Authorization": f"Bearer {make_token()}"})
+def ask(path, filters={}, wanted=None):
+    """Asks for what there is, or for something new when wanted says what that is."""
+    query = f"?{urllib.parse.urlencode(filters)}" if filters else ""
+    request = urllib.request.Request(f"{API}{path}{query}", headers={"Authorization": f"Bearer {make_token()}"})
+    if wanted:
+        request.data = json.dumps({"data": wanted}).encode()
+        request.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(request, timeout=60) as answer:
         return json.load(answer)["data"]
 
