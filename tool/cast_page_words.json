@@ -25,7 +25,7 @@
     "PAUSE": {"type": "PAUSE", "mediaSessionId": 1},
     "STOP": {"type": "STOP", "mediaSessionId": 1},
     "SEEK": {"type": "SEEK", "mediaSessionId": 1, "currentTime": 120.0},
-    "QUEUE_UPDATE": {"type": "QUEUE_UPDATE", "mediaSessionId": 1, "jump": 1},
+    "QUEUE_UPDATE": {"type": "QUEUE_UPDATE", "mediaSessionId": 1, "jump": 1, "customData": {"owner": "5a1e"}},
     "QUEUE_INSERT": {
       "type": "QUEUE_INSERT",
       "mediaSessionId": 1,

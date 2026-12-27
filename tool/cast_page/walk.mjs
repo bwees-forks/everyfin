@@ -183,7 +183,7 @@ for (const file of CAST_SERVERS.split(':')) {
         ctx.device.order('PLAY');
         await ctx.moves(30);
         for (const [jump, index] of [[1, 1], [1, 2], [-1, 1]]) {
-          ctx.device.order('QUEUE_UPDATE', { jump });
+          ctx.device.order('QUEUE_UPDATE', { jump, customData: { owner } });
           await ctx.state((state) => state.index === index && state.phase !== 'opening');
         }
       });
@@ -429,6 +429,7 @@ for (const file of CAST_SERVERS.split(':')) {
           ctx.device.press('QUEUE_INSERT', { items: [{ media: other, autoplay: true, preloadTime: 0 }] }),
           ctx.device.press('QUEUE_INSERT', { items: [{ media: { contentId: 'x1' } }], customData: { owner: 'somebody', isNext: true } }),
           ctx.device.press('QUEUE_UPDATE', { jump: 5 }),
+          ctx.device.press('QUEUE_UPDATE', { jump: -1, customData: { owner: 'somebody' } }),
         ];
         await ctx.wait('a no to each of them', () => added.every((id) => ctx.device.answersTo(id).includes('INVALID_REQUEST')));
         ctx.device.press('PAUSE');

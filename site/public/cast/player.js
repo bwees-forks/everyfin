@@ -146,7 +146,7 @@ export function takePlayer(context, film, hear, asked) {
     lined = null;
     return request;
   });
-  player.setMessageInterceptor(MessageType.QUEUE_UPDATE, (request) => settle(request, !!request.jump && asked.step(request.jump)));
+  player.setMessageInterceptor(MessageType.QUEUE_UPDATE, (request) => settle(request, !!request.jump && asked.step(request)));
   player.setMessageInterceptor(MessageType.EDIT_TRACKS_INFO, (request) => settle(request, !!request.activeTrackIds && asked.tracks(request.activeTrackIds)));
   player.setMessageInterceptor(MessageType.SEEK, (request) => {
     const { currentTime, relativeTime } = request;

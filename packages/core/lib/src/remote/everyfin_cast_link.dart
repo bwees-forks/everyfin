@@ -605,7 +605,11 @@ class EveryfinCastLink implements CastLink, OwnLink {
     _wish = _Wish(index, since: _steady());
     _tell();
     await _order(
-      {'type': 'QUEUE_UPDATE', 'jump': by},
+      {
+        'type': 'QUEUE_UPDATE',
+        'jump': by,
+        'customData': {'owner': sender.userId},
+      },
       isDone: () => _wish == null && _state?.index == index,
       isWanted: () => _wish?.index == index,
     );

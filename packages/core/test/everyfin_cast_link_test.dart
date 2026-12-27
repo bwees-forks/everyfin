@@ -405,7 +405,9 @@ void main() {
         final example = _appWords[asked['type']]! as Json;
         expect(asked.keys, unorderedEquals([...example.keys, 'requestId']), reason: '${asked['type']}');
       }
-      final [next, last] = [...ctx.ours.asked.where((words) => words['type'] == 'QUEUE_INSERT')];
+      List<Json> find(String type) => [...ctx.ours.asked.where((words) => words['type'] == type)];
+      expect(find('QUEUE_UPDATE').map((words) => words['customData']), everyElement({'owner': 'u1'}));
+      final [next, last] = find('QUEUE_INSERT');
       expect(next['customData'], {'owner': 'u1', 'isNext': true});
       expect(last['items'], [
         {

@@ -31,7 +31,7 @@ const screen = showOn(document);
 const player = takePlayer(context, document.getElementById('film'), hear, {
   load: (request) => load(request),
   add: (request) => add(request),
-  step: (by) => step(by),
+  step: (request) => step(request),
   tracks: (ids) => choose(ids),
 });
 
@@ -422,10 +422,11 @@ function add({ items, customData }) {
   return true;
 }
 
-/** To a title beside this one, which the remote of the TV may as well. */
-function step(by) {
+/** To a title beside this one. The remote of the TV may do that as well, and has no name. Another person may not. */
+function step({ jump: by, customData }) {
+  const { owner } = customData || {};
   const to = index + by;
-  if (!server || !(to >= 0 && to < queue.length)) return false;
+  if (!server || (owner && owner !== server.user) || !(to >= 0 && to < queue.length)) return false;
   if (by === 1) goOn();
   else open(to, { like: likeThis() });
   return true;
