@@ -193,13 +193,15 @@ void main() {
       expect(calls.last, isMethodCall('keepScreenOn', arguments: true));
     });
 
-    test('Back on the first page leads to the start of the Apple TV', () async {
+    test('leaves it to tvOS to lead out of the app, and says beforehand when Back does', () async {
       final sut = await load();
+      expect((sut.backAtStart, sut.wayOut.value), (BackAtStart.hides, true));
 
-      expect(sut.backAtStart, BackAtStart.hides);
+      sut.wayOut.value = false;
+      sut.wayOut.value = true;
       await sut.exit();
 
-      expect(calls.last, isMethodCall('leave', arguments: null));
+      expect(calls.skip(1), [isMethodCall('setWayOut', arguments: false), isMethodCall('setWayOut', arguments: true)]);
     });
   });
 }

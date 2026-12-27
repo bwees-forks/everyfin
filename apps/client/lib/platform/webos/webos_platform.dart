@@ -249,6 +249,9 @@ class WebosPlatform implements ClientPlatform {
   BackAtStart get backAtStart => BackAtStart.asks;
 
   @override
+  Observable<bool>? get wayOut => null;
+
+  @override
   Future<void> exit() => SystemNavigator.pop();
 
   /// Only a computer puts this app on a TV.

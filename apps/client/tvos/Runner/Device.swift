@@ -5,7 +5,7 @@ import UIKit
 final class Device {
   private let channel: FlutterMethodChannel
 
-  init(_ messenger: FlutterBinaryMessenger, isComingBack: Bool) {
+  init(_ messenger: FlutterBinaryMessenger, isComingBack: Bool, setWayOut: @escaping (Bool) -> Void) {
     channel = FlutterMethodChannel(name: "client/device", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       switch (call.method, call.arguments) {
@@ -16,9 +16,8 @@ final class Device {
         result(nil)
       case ("openSettings", _):
         UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) { _ in result(nil) }
-      case ("leave", _):
-        // What Home on the remote does. Flutter knows how only where nothing is around its own page.
-        UIApplication.shared.perform(#selector(URLSessionTask.suspend))
+      case ("setWayOut", let isOpen as Bool):
+        setWayOut(isOpen)
         result(nil)
       case ("isKeptFrom", let neighbour as String):
         HomeAccess.isDenied(to: neighbour) { result($0) }

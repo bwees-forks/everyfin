@@ -622,6 +622,10 @@ abstract interface class ClientPlatform {
 
   BackAtStart get backAtStart;
 
+  /// Whether the next Back leads out of the app. The app keeps this up to date for a system that does it by itself, which
+  /// has to know before the press. Null where [exit] does it.
+  Observable<bool>? get wayOut;
+
   Future<void> exit();
 
   /// What can be done here about a new version of the app. Null where somebody else sees to that, such as a shop.

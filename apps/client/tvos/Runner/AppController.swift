@@ -7,6 +7,7 @@ final class AppController: UIViewController {
   private let flutter: FlutterViewController
   private let picture = PictureView()
   private lazy var screen = ScreenMode(picture)
+  private lazy var wayOut = WayOut(of: flutter.view)
   /// They only listen to the app.
   private var helpers: [AnyObject] = []
 
@@ -22,7 +23,8 @@ final class AppController: UIViewController {
     videos.restScreen = { [unowned self] in screen.rest() }
     let screened = Abilities(messenger, hasScreenRates: { [unowned self] in screen.isMatching })
     helpers = [
-      Device(messenger, isComingBack: isComingBack), Kept(messenger), screened, Sound(messenger), controls, videos,
+      Device(messenger, isComingBack: isComingBack) { [unowned self] in wayOut.isOpen = $0 },
+      Kept(messenger), screened, Sound(messenger), controls, videos,
       Keyboard(messenger) { [weak self] in self?.view },
     ]
     Links.shared.listen(to: messenger)
@@ -45,6 +47,7 @@ final class AppController: UIViewController {
       view.addSubview(layer)
     }
     flutter.didMove(toParent: self)
+    _ = wayOut
   }
 
   /// What the remote does goes to the app, which has a highlight of its own.

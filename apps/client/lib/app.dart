@@ -56,6 +56,9 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   late Session? _session;
   late GlobalKey<NavigatorState> _navigator;
 
+  /// Whether something on the pages has a use for Back.
+  bool _hasWayBack = false;
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +67,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
       widget.running.session.listen((_) => setState(_enter)),
       _services.accounts.question.listen((_) => _findSession() == _session ? null : setState(_enter)),
       reading.listen(_onReading),
+      _services.idle.isIdle.listen((_) => _tellWayOut()),
     ];
     WidgetsBinding.instance.addObserver(this);
   }
@@ -103,6 +107,16 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _typeface = session?.preferences.typeface ?? Observable(Typeface.ordinary);
   }
 
+  /// Another person starts with pages of their own, which say this anew.
+  bool _onNavigation(NavigationNotification notification) {
+    _hasWayBack = notification.canHandlePop;
+    _tellWayOut();
+    return true;
+  }
+
+  /// The first press while the screensaver is there only ends that.
+  void _tellWayOut() => _services.platform.wayOut?.value = !_hasWayBack && !_services.idle.isIdle.value;
+
   /// The Back key. Screens that want it for themselves use [PopScope].
   @override
   Future<bool> didPopRoute() async {
@@ -127,6 +141,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
         color: Palette.background,
         textStyle: TextStyles.body,
         debugShowCheckedModeBanner: false,
+        onNavigationNotification: _services.platform.wayOut == null ? null : _onNavigation,
         // Focus moves only where our own areas say.
         shortcuts: const {},
         builder: (context, _) => RepaintBoundary(

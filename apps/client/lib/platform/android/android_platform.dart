@@ -260,6 +260,9 @@ class AndroidPlatform implements ClientPlatform {
   @override
   BackAtStart get backAtStart => _hand == null ? BackAtStart.closes : BackAtStart.hides;
 
+  @override
+  Observable<bool>? get wayOut => null;
+
   /// `MainActivity.kt` says what becomes of the app then.
   @override
   Future<void> exit() => SystemNavigator.pop();

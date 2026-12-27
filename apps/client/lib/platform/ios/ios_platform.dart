@@ -247,6 +247,9 @@ class IosPlatform implements ClientPlatform {
   @override
   BackAtStart get backAtStart => BackAtStart.nothing;
 
+  @override
+  Observable<bool>? get wayOut => null;
+
   /// No app for iOS closes itself. People leave it.
   @override
   Future<void> exit() async {}

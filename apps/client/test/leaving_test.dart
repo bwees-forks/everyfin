@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:client/app.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/libraries_view.dart';
+import 'package:client/screens/people_screen.dart';
+import 'package:client/screens/person_sheet.dart';
+import 'package:client/screens/player_screen.dart';
 import 'package:client/icons.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +126,103 @@ void main() {
       expect(wantsBack, isTrue);
       await ctx.finish();
     }
+  });
+
+  group('a system that leads out by itself hears beforehand what Back does', () {
+    Future<TestContext> openOn(WidgetTester tester, {bool isSignedIn = true}) async {
+      final ctx = TestContext(tester, answers);
+      ctx.platform
+        ..backAtStart = BackAtStart.hides
+        ..wayOut = Observable(true);
+      await ctx.start(isSignedIn: isSignedIn);
+      return ctx;
+    }
+
+    /// What was said has to be what a press then does.
+    Future<void> expectBack(TestContext ctx, {required bool leadsOut}) async {
+      expect(ctx.platform.wayOut!.value, leadsOut);
+      final before = ctx.platform.exits;
+
+      await ctx.back();
+
+      expect(ctx.platform.exits - before, leadsOut ? 1 : 0);
+    }
+
+    testWidgets('on the first page, and on one over it', (tester) async {
+      final ctx = await openOn(tester);
+      await expectBack(ctx, leadsOut: true);
+
+      Navigator.of(tester.element(home)).push(screenRoute<void>(const Placeholder())).ignore();
+      await ctx.settle();
+
+      await expectBack(ctx, leadsOut: false);
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('in another place', (tester) async {
+      final ctx = await openOn(tester);
+      ctx.session.places.add(Place.settings);
+      await ctx.settle();
+
+      // To the line with the places, and home from there.
+      await expectBack(ctx, leadsOut: false);
+      await expectBack(ctx, leadsOut: false);
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('in a menu', (tester) async {
+      final ctx = await openOn(tester);
+      unawaited(openPersonMenu(tester.element(home)));
+      await ctx.settle();
+
+      await expectBack(ctx, leadsOut: false);
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('in a film', (tester) async {
+      final ctx = await openOn(tester);
+      await ctx.play(newFilm(1));
+
+      while (find.byType(PlayerScreen).evaluate().isNotEmpty) {
+        await expectBack(ctx, leadsOut: false);
+      }
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('while the screensaver is there', (tester) async {
+      final ctx = await openOn(tester);
+      ctx.services.idle.rest();
+      await ctx.settle();
+
+      await expectBack(ctx, leadsOut: false);
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('before anybody is signed in', (tester) async {
+      final ctx = await openOn(tester, isSignedIn: false);
+
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('where it asks who is watching, also from within a page', (tester) async {
+      final ctx = await openOn(tester);
+      Navigator.of(tester.element(home)).push(screenRoute<void>(const Placeholder())).ignore();
+      await ctx.settle();
+      expect(ctx.platform.wayOut!.value, isFalse);
+
+      await ctx.services.accounts.activate(null);
+      await ctx.settle();
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
   });
 
   testWidgets('Back does nothing at the top of home where it leads nowhere', (tester) async {

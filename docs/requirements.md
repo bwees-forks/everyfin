@@ -1472,11 +1472,13 @@ It is at `https://everyfin.org/cast/`, and used by devices that know it (CST-9).
 
 - The app is among the apps of the TV with its name and its icon, whose parts move against each other while it is highlighted. In the first row of apps its picture fills the top of the screen. It is for tvOS 15 or later.
 - From the press on that icon until the first page the screen has the background of the app. Nothing flashes in between.
-- Back goes back or closes what is open. On the first page it leads to the home page of the TV, without a question, as Apple asks of every app. The app stays as it was left, for as long as the TV has the room.
+- Back goes back or closes what is open. On the first page it leads to the home page of the TV, without a question, as Apple asks of every app. So it does where the app asks who is watching or for a server. The app stays as it was left, for as long as the TV has the room.
+- Each press of Back does one of these, however quickly it follows: right after OK it closes what that has opened, and never leaves the app instead. With the screensaver on, it only ends that.
+- Nothing in the app closes it, as in every app for Apple TV.
 - Who is signed in, and everything that was set, is still there after the TV was off, after it needed the room of the app, and after a newer version was put over the older one.
 - Where several people are signed in, the app asks at its start who is watching, as on every TV.
 
-**Check:** open a film's page, press Back until the home page of the TV is there, and open the app again: it is as it was. Close it in the list of open apps and start it: nobody has to sign in again. Highlight its icon in the first row and look at the top of the screen.
+**Check:** open a film's page, press Back until the home page of the TV is there, and open the app again: it is as it was. Do that with a film that plays, with the menu behind your picture, with the search and the keyboard over it, and where the app asks who is watching. Press OK on a title and Back at once: the first page is there again. Leave the app alone until its screensaver comes, and press Back twice: the first one ends it, the second one leaves. Close it in the list of open apps and start it: nobody has to sign in again. Highlight its icon in the first row and look at the top of the screen.
 
 ### APT-2: the remote
 

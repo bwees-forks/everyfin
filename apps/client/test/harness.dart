@@ -913,6 +913,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   BackAtStart backAtStart = BackAtStart.asks;
 
   @override
+  Observable<bool>? wayOut;
+
+  @override
   final Observable<AtHand> atHand = Observable(nothingInHand);
 
   @override

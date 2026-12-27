@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -229,8 +230,14 @@ class TvosPlatform implements ClientPlatform {
   @override
   BackAtStart get backAtStart => BackAtStart.hides;
 
+  /// tvOS shows its home page when it gets a Back itself.
   @override
-  Future<void> exit() => _device.leave();
+  late final Observable<bool> wayOut = Observable(true)
+    ..listen((isOpen) => unawaited(_device.setWayOut(isOpen: isOpen)));
+
+  /// No app for tvOS closes itself. People leave it.
+  @override
+  Future<void> exit() async {}
 
   /// Only a computer or a shop puts apps on it.
   @override

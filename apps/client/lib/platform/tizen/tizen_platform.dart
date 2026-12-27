@@ -278,6 +278,9 @@ class TizenPlatform implements ClientPlatform {
   BackAtStart get backAtStart => BackAtStart.asks;
 
   @override
+  Observable<bool>? get wayOut => null;
+
+  @override
   Future<void> exit() async {
     await _onlooker?.leave();
     await SystemNavigator.pop();

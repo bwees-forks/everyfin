@@ -184,6 +184,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   BackAtStart get backAtStart => BackAtStart.nothing;
 
+  @override
+  Observable<bool>? get wayOut => null;
+
   /// As with the button of the window, or with Cmd+Q on a Mac, where the app goes on without one. The window goes at
   /// once, and the app does behind it what is left to do.
   @override

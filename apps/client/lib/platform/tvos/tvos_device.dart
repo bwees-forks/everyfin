@@ -42,8 +42,8 @@ class TvosDevice extends Computer {
   Future<bool> isKeptFrom(InternetAddress neighbour) async =>
       (await Computer.channel.invokeMethod<bool>('isKeptFrom', neighbour.address))!;
 
-  /// Shows the home page of the TV. The app stays as it is, until tvOS needs the room.
-  Future<void> leave() => Computer.channel.invokeMethod('leave');
+  /// Whether tvOS gets the next Back, which then leads to the home page of the TV. It does until this says otherwise.
+  Future<void> setWayOut({required bool isOpen}) => Computer.channel.invokeMethod('setWayOut', isOpen);
 
   /// Shows what this app may do, for its owner to change.
   Future<void> openSettings() => Computer.channel.invokeMethod('openSettings');

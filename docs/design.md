@@ -35,7 +35,7 @@ Plezy and Fladder are open-source Flutter clients for Jellyfin, and both have un
 | Android TV, Google TV, Fire OS, phones, tablets | Flutter | High |
 | iPhone, iPad, Mac, Windows, Linux | Flutter | High |
 | LG webOS 26 and later | LG's own `flutter-webos` SDK, released June 2026 | Good. LG updates its TVs of 2022 and later to webOS 26; older ones stay out. It has not run on a TV yet |
-| Apple TV with tvOS 15 and later | `flutter-tvos`, a community project | Moderate; not backed by Google or Apple. It has only run on a simulated one yet |
+| Apple TV with tvOS 15 and later | `flutter-tvos`, a community project | Moderate; not backed by Google or Apple. It was on a real one for the first time on 26 December 2026 |
 | Fire TV on Vega OS | React Native or web only | Needs its own UI |
 | Roku | Roku's own language only (from memory, not re-checked) | Needs its own UI |
 
@@ -761,7 +761,12 @@ A TV as every other one: the pages, the highlight and the size of everything are
 
 - **The toolkit** is `flutter-tvos`, pinned with its commit in `tool/env.sh`, and its engine with the sum of each file in `tool/toolchain/tvos.txt`. It is made for the very version of Flutter that everything else is built with, and takes that one from beside it. Its packages for Dart are not used: the engine does what the app needs without them, and the app asks its own Swift for the rest. `TVOS_ENGINE_SKIP_SIGNING` keeps it from signing with a certificate of whoever uses the Mac.
 - **The remote** is a matter of the engine. The ring and swipes arrive as arrows, which repeat while they are held, OK as Enter, and Back as the wish to go back, unless something takes the key. All of that `RemoteKey` knew from other TVs. The engine also makes keys of what the TV asks an app that plays, and `MediaControls` takes its listeners off, or one press would pause and go on at once.
-- **Leaving**: the engine knows the way to the home page only for an app that is nothing but its own controller. Ours has one around it, for the picture of a video, so `Device.swift` does it.
+- **Leaving** is what tvOS does by itself, with a press of Back that nothing in the app has taken. Apple's advice is to [pass it on](https://developer.apple.com/forums/thread/22202), and no function that it publishes leaves an app. But the engine takes every Back with a gesture and only then asks the pages, when nothing can be passed on any more. So the pages say beforehand whether the next Back leads out (`ClientPlatform.wayOut`), and `WayOut.swift` has that gesture off for as long.
+  - Flutter knows it already, because Android wants to hear the same (`NavigationNotification`). The app adds the screensaver, whose end takes a press.
+  - It is known one picture after a page has opened or closed, which took some 30 ms in the simulator. OK and Back right after each other, pressed by a machine, did what they should every time.
+  - A press stays with whoever had its beginning. The one that ends the screensaver says so while it is still down, and would otherwise be cut in half.
+  - A new version of the engine may take its presses in another way. Then Back on the first page does nothing, so that is to be tried with each (APT-1).
+  - Samsung and LG TVs ask before Back closes the app, and Android TV closes it at once. No TV has another way out in a menu of the app.
 - **What is kept** is in `UserDefaults`, the sign-ins too (`Kept.swift`, `KeptStore`). There is nothing else: an app may write into two folders, and tvOS empties both when it needs the room. It allows an app 500 KB there and ends one that takes 1 MB, so ours refuses whatever would take it beyond 400, and goes on keeping the rest. A person, their server and their settings take about 1 KB. Not the keychain: it outlives the app, so whoever takes the app off the TV would still be signed in there, and nothing else on an Apple TV reads the settings of an app. Pictures are in the folder that tvOS may empty.
 - **Typing** is a text field that nobody sees, which has tvOS show its keyboard (`Keyboard.swift`). The engine could do that for the fields of Flutter, but then each page would need such a field, and our pages for TVs have rows. `ClientPlatform.keyboard` stands for it, and where that is there no keyboard of ours is drawn.
 - **The edges**: tvOS asks for 80 points on each side and 60 above and below, as an iPhone does for its notch. `TvCanvas` leaves them out, because the pages for TVs have edges of their own.
@@ -772,7 +777,7 @@ A TV as every other one: the pages, the highlight and the size of everything are
 - **In the simulator** Flutter always makes its tree for screen readers. tvOS then moves a highlight of its own through that, and scrolls the page to it. The app ignores that there, or nothing would look as on a TV.
 - **How long it takes**, in the simulator on a Mac with an M3 Pro, where other work was going on, so it only says that nothing hangs: 1.9 seconds from the press to the first page, 2.1 to 2.5 until it has titles. That is a build for development, whose Dart is compiled while it runs. One for a real Apple TV is compiled before.
 
-What only a real Apple TV can show: whether HDR, Dolby Vision and the rate of the screen change as they should and how long that takes, Dolby through a receiver, how fast it is, how swiping feels, dictation and the keyboard of an iPhone, the control centre, how long tvOS keeps the app in its memory, and VoiceOver.
+What only a real Apple TV can show: whether Back leads out of the app as in the simulator (since 27 December 2026 it is tvOS that does it), whether HDR, Dolby Vision and the rate of the screen change as they should and how long that takes, Dolby through a receiver, how fast it is, how swiping feels, dictation and the keyboard of an iPhone, the control centre, how long tvOS keeps the app in its memory, and VoiceOver.
 
 ### Windows specifics
 
