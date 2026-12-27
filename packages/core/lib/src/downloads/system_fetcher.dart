@@ -32,6 +32,8 @@ class SystemFetcher implements Fetcher {
       isLineCostly: isLineCostly,
       countAhead: _source.countAhead,
       isHere: _source.isHere,
+      // A system does not let what it loads already cost anything later.
+      isBound: (order) => !order.isInPieces,
     );
     _plain.reports.listen(_onReport);
     _source.changes.listen(_onMore);

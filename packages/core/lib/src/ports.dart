@@ -309,14 +309,17 @@ class FetchOrder {
   /// Whether a part of it is good for something after a break.
   bool get canGoOn => size != null || isInPieces;
 
-  (String, Uri, String, FetchLane, int?, bool, bool, bool, int?, FileOriginal?) get _facts =>
-      (name, uri, authorization, lane, size, mayCost, isPaused, isInPieces, about, original);
+  /// Whether what comes for this one already is as good for [other]: it differs in nothing, or may cost something by now.
+  bool isGoodFor(FetchOrder other) => other._facts == _facts && (other.mayCost || !mayCost);
+
+  (String, Uri, String, FetchLane, int?, bool, bool, int?, FileOriginal?) get _facts =>
+      (name, uri, authorization, lane, size, isPaused, isInPieces, about, original);
 
   @override
-  bool operator ==(Object other) => other is FetchOrder && other._facts == _facts;
+  bool operator ==(Object other) => other is FetchOrder && other._facts == _facts && other.mayCost == mayCost;
 
   @override
-  int get hashCode => _facts.hashCode;
+  int get hashCode => Object.hash(_facts, mayCost);
 }
 
 enum FetchPhase { waiting, running, done, failed }

@@ -28,7 +28,8 @@ Duration fetchPause(int tries) {
 /// pieces.
 class PlainFetcher implements Fetcher {
   /// [isLineCostly] is for devices that also have a mobile network. [countAhead] says how many bytes of a file are on the
-  /// device already, after what is in [folder], and [isHere] whether those from a place on are among them.
+  /// device already, after what is in [folder], and [isHere] whether those from a place on are among them. [isBound] says
+  /// whether the [source] has to be asked anew for a file that may cost something by now.
   PlainFetcher({
     required DownloadFolder folder,
     required FileSource source,
@@ -37,13 +38,15 @@ class PlainFetcher implements Fetcher {
     bool Function()? isLineCostly,
     int Function(String name, {required int from})? countAhead,
     bool Function(String name, int place)? isHere,
+    bool Function(FetchOrder order)? isBound,
   }) : _folder = folder,
        _source = source,
        _logger = logger,
        _now = now,
        _isLineCostly = isLineCostly ?? (() => false),
        _countAhead = countAhead ?? ((_, {required from}) => 0),
-       _isHere = isHere ?? ((_, _) => false);
+       _isHere = isHere ?? ((_, _) => false),
+       _isBound = isBound ?? ((_) => false);
 
   final DownloadFolder _folder;
   final FileSource _source;
@@ -52,6 +55,7 @@ class PlainFetcher implements Fetcher {
   final bool Function() _isLineCostly;
   final int Function(String name, {required int from}) _countAhead;
   final bool Function(String name, int place) _isHere;
+  final bool Function(FetchOrder order) _isBound;
   final _reports = StreamController<FetchReport>.broadcast(sync: true);
   late final _ends = ConversionEnds(folder: _folder, source: _source, logger: _logger, now: _now, pause: fetchPause);
 
@@ -86,8 +90,9 @@ class PlainFetcher implements Fetcher {
     _files = {
       for (final order in orders)
         order.name: switch (known[order.name]) {
-          // Somebody may have pressed for it meanwhile.
-          final _File file when file.order == order => file..order = order,
+          // Somebody may have pressed for it meanwhile, or let it cost something. What waits for that begins anew.
+          final _File file when file.order == order || (_goesOn(file) && file.order.isGoodFor(order)) =>
+            file..order = order,
           _ => _File(order, received: order.canGoOn ? present[partOf(order)] ?? 0 : 0),
         },
     };
@@ -113,6 +118,8 @@ class PlainFetcher implements Fetcher {
     _isUnaskedHeld = isHeld;
     isHeld ? _makeWay() : _startNext();
   }
+
+  bool _goesOn(_File file) => file.report.phase == FetchPhase.running && !_isBound(file.order);
 
   /// Throws away what was begun of files that nobody wants, or that have become others.
   Future<void> _clearUp(Iterable<String> present) async {

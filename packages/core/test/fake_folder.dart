@@ -217,6 +217,9 @@ class FakeSource implements FileSource {
 
   /// What each piece waits for.
   Future<void>? Function()? hold;
+
+  /// Answers that the server takes its time with, each for one question, by the path that is asked for.
+  final late = <String, Future<FileAnswer>>{};
   int openNow = 0;
 
   /// The most at the same time so far.
@@ -227,6 +230,10 @@ class FakeSource implements FileSource {
     asked.add('$start ${uri.path}');
     if (isAway) {
       throw const ServerUnreachable('gone');
+    }
+
+    if (late.remove(uri.path) case final Future<FileAnswer> answer?) {
+      return answer;
     }
 
     final file = files[uri.path];

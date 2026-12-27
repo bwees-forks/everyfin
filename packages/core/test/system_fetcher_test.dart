@@ -373,6 +373,32 @@ void main() {
       expect(loader.kept, isEmpty);
     });
 
+    test('has what is under way loaded anew once it may cost something, without a word of trouble', () async {
+      loader.files['/film'] = bytesOf(1000);
+      final sut = newFetcher();
+      await want(sut, [order('film', isAsked: false)]);
+      await finish(['film.1000.0']);
+      loader.log.clear();
+
+      await want(sut, [order('film', mayCost: true)]);
+      expect(loader.underWay.keys, unorderedEquals(['film.1000.400', 'film.1000.800']));
+      expect(loader.underWay.values.map((load) => load.mayCost).toSet(), {true});
+      expect(loader.log.where((entry) => entry.startsWith('begin')), hasLength(2));
+
+      await finish(['film.1000.400', 'film.1000.800']);
+      expect(folder.files, {'film': bytesOf(1000)});
+      expect(reports.map((report) => report.problem).nonNulls, isEmpty);
+    });
+
+    test('goes on with what the server makes piece by piece once it may cost something', () async {
+      source.late['/film'] = Completer<FileAnswer>().future;
+      final sut = newFetcher();
+      await want(sut, [order('film', isInPieces: true, isAsked: false)]);
+      await want(sut, [order('film', isInPieces: true, mayCost: true)]);
+      expect(source.asked, ['0 /film']);
+      expect((await look(sut, 'film')).phase, FetchPhase.running);
+    });
+
     test('hears of what has come only after it began to wait', () async {
       final sut = newCostly();
       isCostly = true;

@@ -755,6 +755,39 @@ void main() {
       });
     }
 
+    for (final size in [1000, null]) {
+      test('may come to be used without a break${size == null ? ', whatever the length of the file' : ''}', () async {
+        final held = Completer<void>();
+        source.hold = () => held.future;
+        final sut = newFetcher();
+        await want(sut, [order('film', size: size, isAsked: false)]);
+        await want(sut, [order('film', size: size, mayCost: true)]);
+        isCostly = true;
+        held.complete();
+        await pumpEventQueue();
+        expect(source.asked, ['0 /film']);
+        expect(folder.files, {'film': bytesOf(1000)});
+      });
+    }
+
+    test('is used at once by what waits for another one, as soon as it may be', () async {
+      isCostly = true;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      await want(sut, [order('film', mayCost: true)]);
+      expect(folder.files, {'film': bytesOf(1000)});
+    });
+
+    test('is left at once by what may not use it any more', () async {
+      isCostly = true;
+      source.hold = () => Completer<void>().future;
+      final sut = newFetcher();
+      await want(sut, [order('film', mayCost: true)]);
+      await want(sut, [order('film')]);
+      expect(source.asked, ['0 /film']);
+      expect((await look(sut))['film']!.problem, FetchProblem.costlyNetwork);
+    });
+
     test('is used for what may cost something', () async {
       isCostly = true;
       await want(newFetcher(), [order('film', mayCost: true)]);

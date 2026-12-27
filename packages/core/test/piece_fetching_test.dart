@@ -39,6 +39,8 @@ void main() {
     String host = 'server',
     FetchLane lane = FetchLane.videos,
     int? originalSize,
+    bool mayCost = false,
+    bool isAsked = true,
   }) => FetchOrder(
     name: name,
     uri: Uri.parse(
@@ -46,6 +48,8 @@ void main() {
     ),
     authorization: token,
     lane: lane,
+    mayCost: mayCost,
+    isAsked: isAsked,
     isInPieces: true,
     about: about,
     original: originalSize == null ? null : (uri: Uri.parse('http://$host/items/1/file'), size: originalSize),
@@ -529,6 +533,20 @@ void main() {
     expect(reports.last.problem, FetchProblem.costlyNetwork);
     expect(source.pieces, [0, 1, 2]);
     expect(source.running, isEmpty);
+  });
+
+  test('goes on with what the server is making when the line may cost something by now', () async {
+    final held = Completer<void>();
+    source.hold = () => source.pieces.length == 3 ? held.future : null;
+    final sut = newFetcher();
+    await want(sut, [order(isAsked: false)]);
+    await want(sut, [order(mayCost: true)]);
+    isCostly = true;
+    held.complete();
+    await untilItRests();
+    expectFilm();
+    expect(source.pieces, [0, 1, 2, 3, 4, 5]);
+    expect(source.told, hasLength(1));
   });
 
   test('waits for room, and keeps what there is', () async {
