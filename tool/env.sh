@@ -45,14 +45,22 @@ windows_player_image=${WINDOWS_PLAYER_IMAGE:-everyfin-windows-build-player}
 android_image=${ANDROID_IMAGE:-everyfin-android-build}
 webos_image=${WEBOS_IMAGE:-everyfin-webos-build}
 
-# What Android, Apple and the shops go by to tell which of two builds is newer: the minutes from the beginning of 2026 to the
-# newest change in git. So it rises by itself, is the same for everything that is built of that change, and is there without
-# the rest of the history. BUILD_NUMBER hands it on to where there is no git.
+# What Android, Apple and the shops go by to tell which of two builds is newer: the seconds from the beginning of 2026 to the
+# newest change in git, and at least one more than the change before it has, because a rebase gives many the same second. So it
+# rises by itself with every change, and is the same for everything that is built of one. BUILD_NUMBER hands it on to where
+# there is no git.
 build_number() {
-  local changed
+  local is_shallow
   [ -z "${BUILD_NUMBER:-}" ] || { echo "$BUILD_NUMBER"; return; }
-  changed=$(git -C "$root" log -1 --format=%ct) || return
-  echo $(((changed - 1767225600) / 60))
+  is_shallow=$(git -C "$root" rev-parse --is-shallow-repository) || return
+  [ "$is_shallow" = false ] || { echo "The number of a build needs the whole history: git fetch --unshallow" >&2; return 1; }
+  git -C "$root" rev-list --topo-order --reverse --timestamp --parents HEAD | awk '
+    {
+      number = $1 - 1767225600
+      for (i = 3; i <= NF; i++) if (number <= numbers[$i]) number = numbers[$i] + 1
+      numbers[$2] = number
+    }
+    END { print number }'
 }
 
 # Ends the build when what it made for shops still looks for new versions somewhere in the folder $1. See `isForShops` in Dart.

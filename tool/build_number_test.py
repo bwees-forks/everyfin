@@ -40,19 +40,51 @@ class BuildNumber(unittest.TestCase):
         self.assertLess(int(self.read(HERE.parent)), HIGHEST)
 
     def test_rises_with_every_change(self):
+        # A rebase gives many changes the same second, and the clock of a computer can be behind that of another.
+        for moment in ["2026-12-26T20:00:00Z", "2026-12-26T20:00:00Z", "2026-12-26T20:00:20Z", "2026-12-26T20:01:00Z", "2026-12-26T19:00:00Z"]:
+            with self.subTest(moment):
+                before = int(self.read())
+
+                self.commit(moment)
+
+                self.assertGreater(int(self.read()), before)
+
+    def test_rises_when_the_newest_change_is_made_anew(self):
         before = int(self.read())
 
-        self.commit("2026-12-26T20:01:00Z")
+        self.git("commit", "--quiet", "--amend", "--allow-empty", "--no-edit", GIT_COMMITTER_DATE="2026-12-26T20:00:01Z")
 
-        self.assertEqual(int(self.read()), before + 1)
+        self.assertGreater(int(self.read()), before)
+
+    def test_is_above_both_sides_that_were_brought_together(self):
+        self.git("switch", "--quiet", "--create", "other")
+        for _ in range(3):
+            self.commit("2026-12-26T20:00:00Z")
+        other = int(self.read())
+        self.git("switch", "--quiet", "-")
+        self.commit("2026-12-26T20:00:01Z")
+
+        self.git("merge", "--quiet", "--no-edit", "other", GIT_COMMITTER_DATE="2026-12-26T20:00:01Z")
+
+        self.assertGreater(int(self.read()), other)
 
     def test_is_the_same_wherever_the_same_change_is_built(self):
-        self.commit("2026-12-26T22:30:00+02:00")
+        self.commit("2026-12-26T20:00:00Z")
+        copy = self.folder / "copy"
+
+        subprocess.run(["git", "clone", "--quiet", self.code.as_uri(), copy], check=True)
+
+        self.assertEqual(self.read(copy), self.read())
+
+    def test_is_none_without_the_whole_history_which_would_make_it_lower(self):
+        self.commit("2026-12-26T20:00:00Z")
         newest = self.folder / "newest"
 
         subprocess.run(["git", "clone", "--quiet", "--depth", "1", self.code.as_uri(), newest], check=True)
 
-        self.assertEqual(self.read(newest), self.read())
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            self.read(newest)
+        self.assertIn("git fetch --unshallow", failure.exception.stderr)
 
     def test_can_be_handed_on_to_a_place_without_the_history(self):
         shutil.rmtree(self.code / ".git")
