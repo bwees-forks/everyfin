@@ -266,11 +266,7 @@ class _VideoHandState extends State<VideoHand> {
     unawaited(Feedback.forLongPress(context));
     _usualSpeed = _playback.state.value.speed;
     unawaited(widget.player.setSpeed(_fast));
-    _show(
-      HandSign(icon: AppIcons.forward, text: describeSpeed(_fast)),
-      at: const Alignment(0, -_aside),
-      isLasting: true,
-    );
+    _show(const _SpeedSign(speed: _fast), at: const Alignment(0, -_aside), isLasting: true);
   }
 
   void _slowDown() {
@@ -472,15 +468,36 @@ class HandSign extends StatelessWidget {
   );
 }
 
-class _Ground extends StatelessWidget {
-  const _Ground({required this.child});
+/// Smaller than a [HandSign], because it stays for as long as a finger does.
+class _SpeedSign extends StatelessWidget {
+  const _SpeedSign({required this.speed});
 
+  final double speed;
+
+  @override
+  Widget build(BuildContext context) => _Ground(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [
+        const Icon(AppIcons.forward, size: 16, color: Palette.text),
+        Text(describeSpeed(speed), style: TextStyles.small.copyWith(color: Palette.text)),
+      ],
+    ),
+  );
+}
+
+class _Ground extends StatelessWidget {
+  const _Ground({this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12), required this.child});
+
+  final EdgeInsets padding;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.all(8),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    padding: padding,
     decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
     child: child,
   );
