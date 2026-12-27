@@ -24,8 +24,8 @@ export async function openDoor(port, address) {
       door.turnedAway += 1;
       return request.socket.destroy();
     }
+    const told = { method: request.method, url: request.url, isSigned: !!request.headers.authorization, body: '' };
     if (request.method !== 'OPTIONS') {
-      const told = { method: request.method, url: request.url, isSigned: !!request.headers.authorization, body: '' };
       door.asked.push(told);
       request.on('data', (data) => (told.body += data));
     }
@@ -46,7 +46,8 @@ export async function openDoor(port, address) {
     });
     onward.on('error', () => response.destroy());
     response.on('close', () => onward.destroy());
-    return request.pipe(onward);
+    // What was said along with it has come and gone during a delay.
+    return wait ? onward.end(told.body) : request.pipe(onward);
   });
   await new Promise((done, fail) => server.once('error', fail).listen(port, '127.0.0.1', done));
   return door;
