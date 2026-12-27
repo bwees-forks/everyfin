@@ -2394,7 +2394,7 @@ What someone has taken along to where the server cannot be reached.
 - Where the device takes the app only from a computer or a shop, as an iPhone and the TVs of Samsung and LG do, nothing comes up. A line beside the version in the settings says which one is out.
 - "About Everyfin" says which version runs, when the client last looked and what it found, and has "Look for a new version now".
 - A version for development never asks, and neither does one that a shop has installed.
-- What goes to a shop is a version of its own (`FOR_SHOPS=yes`, the same for every system). The shop brings new versions, so nothing in it can look for them or install them, "About Everyfin" says nothing about them, and on Android it does not ask for the right to install.
+- What goes to a shop is a version of its own (`FOR_SHOPS=yes`, the same for every system). The shop brings new versions, so nothing in it can look for them or install them, "About Everyfin" says nothing about them, and on Android it does not ask for the right to install. It does not know our own page for Chromecasts either, and takes Jellyfin's everywhere.
 
 **Check:** put up a page with a newer version, and open the client five times within an hour: it asks for the file once. Press Later, and open it again: it is quiet. Play a film for a day: nothing is asked and nothing comes up. Do the same without internet. Read what goes over the line: there is nothing of the device, the person or the server in it. Put a version for shops on an Android phone: under "Install unknown apps" in its settings the app is not there, and "About Everyfin" has no line about new versions.
 

@@ -63,11 +63,14 @@ build_number() {
     END { print number }'
 }
 
-# Ends the build when what it made for shops still looks for new versions somewhere in the folder $1. See `isForShops` in Dart.
+# Ends the build when what it made for shops still looks for new versions, or knows our own page for Chromecasts, somewhere in the
+# folder $1. See `isForShops` in Dart.
 check_for_shops() {
   [ "${FOR_SHOPS:-}" = yes ] || return 0
-  ! grep -rlF latest/download/newest.json "$1" || {
-    echo "The files above look for new versions by themselves, which no copy for a shop may do"
+  local page; page=$(sed -n "s/^const everyfinCastPage = '\(.*\)';/\1/p" "$root/packages/core/lib/src/constants.dart")
+  [ "$page" ] || { echo "No ID of our page for Chromecasts in constants.dart"; exit 1; }
+  ! grep -rlF -e latest/download/newest.json -e "$page" "$1" || {
+    echo "The files above look for new versions by themselves or know our page for Chromecasts, which no copy for a shop may do"
     exit 1
   }
 }
