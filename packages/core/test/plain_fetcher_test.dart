@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fake_folder.dart';
@@ -667,6 +668,30 @@ void main() {
       await pumpEventQueue();
       expect(source.asked, ['0 /film', '0 /song', '0 /other']);
     });
+
+    for (final (name, answer) in <(String, FileAnswer Function(StreamController<List<int>> bytes))>[
+      ('answers late', (bytes) => FileAnswer(statusCode: 200, total: 1000, bytes: bytes.stream)),
+      ('gives up late', (_) => throw const ServerUnreachable('gone')),
+    ]) {
+      test('makes way before the server has said anything, also when that $name', () async {
+        final (said, bytes) = (Completer<void>(), StreamController<List<int>>());
+        source.late['/film'] = said.future.then((_) => answer(bytes));
+        final sut = newFetcher();
+        await want(sut, [order('film', isAsked: false)]);
+        await want(sut, [order('film', isAsked: false), order('other')]);
+        expect(source.asked, ['0 /film', '0 /other', '0 /film']);
+        expect(folder.files, {'other': bytesOf(1000), 'film': bytesOf(1000)});
+
+        final log = [...folder.log];
+        var isTurnedAway = false;
+        bytes.onCancel = () => isTurnedAway = true;
+        said.complete();
+        await pumpEventQueue();
+        expect(isTurnedAway, name == 'answers late');
+        expect(folder.log, log);
+        expect(reports.last.phase, FetchPhase.done);
+      });
+    }
 
     test('waits for as long as the system gives no time for it, and goes on from there', () async {
       final held = holdAfterBlock();

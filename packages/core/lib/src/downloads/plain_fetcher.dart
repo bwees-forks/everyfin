@@ -177,6 +177,8 @@ class PlainFetcher implements Fetcher {
       if (await _receive(file)) {
         _tell(file, FetchPhase.done);
       }
+    } on _Stopped {
+      _logger.debug('A file was stopped before the server said anything');
     } on _Trouble catch (trouble) {
       _rest(file, trouble.problem);
     } on NoRoomLeft {
@@ -311,10 +313,15 @@ class PlainFetcher implements Fetcher {
       _tellNow(file);
       await _checkWay(file);
       final piece = await _open(file, list[next]);
-      // Only now does the server have the head that belongs to them.
-      if (!isSameKind && !made.isOf(await _getHead(file, list))) {
+      try {
+        // Only now does the server have the head that belongs to them.
+        if (!isSameKind && !made.isOf(await _getHead(file, list))) {
+          _refuse(piece);
+          return false;
+        }
+      } on Exception {
         _refuse(piece);
-        return false;
+        rethrow;
       }
 
       isSameKind = true;
@@ -406,11 +413,17 @@ class PlainFetcher implements Fetcher {
   }
 
   void _endConversion(_File file) {
-    if (_addressOf(file, '../../Videos/ActiveEncodings') case final Uri address) {
-      unawaited(_ends.tell(address, authorization: file.order.authorization));
-    }
+    _tellEnd(file, _endOf(file));
     file.conversion = null;
   }
+
+  void _tellEnd(_File file, Uri? end) {
+    if (end != null) {
+      unawaited(_ends.tell(end, authorization: file.order.authorization));
+    }
+  }
+
+  static Uri? _endOf(_File file) => _addressOf(file, '../../Videos/ActiveEncodings');
 
   Future<void> _ping(_File file) async {
     final address = _addressOf(file, '../../Sessions/Playing/Ping');
@@ -445,16 +458,42 @@ class PlainFetcher implements Fetcher {
 
   Future<Uint8List> _get(_File file, Uri uri) async {
     final answer = await _open(file, uri);
-    final bytes = await answer.bytes.toList().timeout(
-      fetchSilenceLimit,
-      onTimeout: () => throw const ServerUnreachable('Nothing more came'),
-    );
+    final bytes = await _unlessStopped(
+      file,
+      answer.bytes.toList(),
+    ).timeout(fetchSilenceLimit, onTimeout: () => throw const ServerUnreachable('Nothing more came'));
     return Uint8List.fromList([for (final block in bytes) ...block]);
   }
 
-  Future<FileAnswer> _ask(_File file, Uri uri, {required int start}) => _source
-      .open(uri, authorization: file.order.authorization, start: start)
-      .timeout(fetchAnswerLimit, onTimeout: () => throw const ServerUnreachable('No answer'));
+  /// An answer that nobody waits for any more is turned away when it comes. The server may have begun to convert for it only
+  /// after it was told to stop.
+  Future<FileAnswer> _ask(_File file, Uri uri, {required int start}) async {
+    if (file.isStopped) {
+      throw const _Stopped();
+    }
+
+    final end = _endOf(file);
+    final answer = _source.open(uri, authorization: file.order.authorization, start: start);
+    try {
+      return await _unlessStopped(
+        file,
+        answer,
+      ).timeout(fetchAnswerLimit, onTimeout: () => throw const ServerUnreachable('No answer'));
+    } on Exception {
+      answer.then((late) {
+        _refuse(late);
+        _tellEnd(file, end);
+      }).ignore();
+      rethrow;
+    }
+  }
+
+  /// What the server says, which can take minutes. Another file may need the place of one that was stopped before that.
+  static Future<T> _unlessStopped<T>(_File file, Future<T> answer) {
+    final stopped = Completer<T>();
+    file.onStop = () => stopped.completeError(const _Stopped());
+    return Future.any([answer, stopped.future]);
+  }
 
   Future<FileAnswer> _open(_File file, Uri uri, {int start = 0}) async {
     final answer = await _ask(file, uri, start: start);
@@ -661,6 +700,11 @@ class _File {
     rest?.cancel();
     onStop?.call();
   }
+}
+
+/// Somebody has stopped the file while the server was asked.
+class _Stopped implements Exception {
+  const _Stopped();
 }
 
 class _Trouble implements Exception {

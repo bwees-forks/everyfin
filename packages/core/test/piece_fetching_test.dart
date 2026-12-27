@@ -549,6 +549,72 @@ void main() {
     expect(source.told, hasLength(1));
   });
 
+  group('what nobody pressed for makes way at once while the server', () {
+    Future<void> makeWay({required void Function() stall}) async {
+      stall();
+      final sut = newFetcher();
+      await want(sut, [order(name: 'other', isAsked: false)]);
+      expect(reports.last.phase, FetchPhase.running);
+      await want(sut, [order(name: 'other', isAsked: false), order()]);
+      expect(
+        [
+          for (final report in reports)
+            if (report.phase == FetchPhase.done) report.name,
+        ],
+        ['film', 'other'],
+      );
+      expect(source.running, isEmpty);
+    }
+
+    for (final (what, path) in [
+      ('begins', 'master.m3u8'),
+      ('looks for its first bytes', 'hls1/main/-1.mp4'),
+      ('makes a piece', 'hls1/main/2.mp4'),
+    ]) {
+      test(what, () => makeWay(stall: () => source.late['/videos/1/$path'] = Completer<FileAnswer>().future));
+    }
+
+    test('looks for its first bytes again, and turns away the piece that waits for them', () async {
+      source.breakAt = (piece: 3, after: 700);
+      final sut = newFetcher();
+      await want(sut, [order(name: 'other', isAsked: false)]);
+      expect(reports.last.problem, FetchProblem.serverAway);
+
+      var isTurnedAway = false;
+      final piece = StreamController<List<int>>(onCancel: () => isTurnedAway = true);
+      source
+        ..breakAt = null
+        ..late.addAll({
+          '/videos/1/hls1/main/2.mp4': Future.value(FileAnswer(statusCode: 200, bytes: piece.stream)),
+          '/videos/1/hls1/main/-1.mp4': Completer<FileAnswer>().future,
+        });
+      await time.run(sut.retry);
+      await pumpEventQueue();
+      expect((source.pieces.last, isTurnedAway), (2, false));
+      await want(sut, [order(name: 'other', isAsked: false), order()]);
+      expect(isTurnedAway, isTrue);
+      expect(folder.files.keys, unorderedEquals(['film', 'other']));
+    });
+
+    test('makes a piece, and is told once more when it began only after it heard that nobody waits', () async {
+      final late = Completer<FileAnswer>();
+      await makeWay(stall: () => source.late['/videos/1/hls1/main/2.mp4'] = late.future);
+      final told = [...source.told];
+      late.complete(const FileAnswer(statusCode: 200));
+      await pumpEventQueue();
+      expect(source.told, [...told, told.first]);
+    });
+
+    test('breaks off in the middle of its list', () async {
+      final isFirst = [true];
+      await makeWay(
+        stall: () =>
+            source.hold = () =>
+                source.asked.last.endsWith('main.m3u8') && isFirst.remove(true) ? Completer<void>().future : null,
+      );
+    });
+  });
+
   test('waits for room, and keeps what there is', () async {
     folder.space = roomToKeep + 20000;
     await want(newFetcher(), [order(about: 60000)]);
