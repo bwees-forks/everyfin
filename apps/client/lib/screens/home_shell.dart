@@ -469,10 +469,15 @@ class _TabsState extends State<_Tabs> {
   /// The page that is open already is left alone, because building it again takes a while.
   void _show(int index) {
     if (index != _index) {
+      final hasLedOut = _leadsOut;
       setState(() {
         _index = index;
         _dropPages();
       });
+      if (_leadsOut != hasLedOut) {
+        // [PopScope] says so too, but only once the page is drawn. Someone may press Back before that.
+        NavigationNotification(canHandlePop: !_leadsOut).dispatch(context);
+      }
       if (_libraryOf(_tabs[index]) case final BaseItemDto library) {
         _session.home.lastLibrary.value = library;
       }
@@ -556,6 +561,9 @@ class _TabsState extends State<_Tabs> {
 
   /// Whether Back leads out of the app without a word, once there is nothing left to go back to.
   bool get _isLeftByBack => _platform.backAtStart == BackAtStart.hides;
+
+  /// Whether Back does so right now.
+  bool get _leadsOut => _isLeftByBack && _index == _homeIndex && !_page.isScrolled.value && _page.begun.value == null;
 
   void _onBack() {
     if (_page.begun.value case final VoidCallback end) {
@@ -661,11 +669,11 @@ class _TabsState extends State<_Tabs> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: _page.isScrolled,
-    builder: (context, isScrolled, child) => Observe(
+    builder: (context, _, child) => Observe(
       _page.begun,
-      builder: (context, begun) => PopScope(
+      builder: (context, _) => PopScope(
         // The system shows beforehand where this leads, so it has to know.
-        canPop: _isLeftByBack && _index == _homeIndex && !isScrolled && begun == null,
+        canPop: _leadsOut,
         onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
         child: child!,
       ),

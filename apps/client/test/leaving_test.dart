@@ -4,6 +4,7 @@ import 'package:client/app.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/platform/platform.dart';
+import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/libraries_view.dart';
 import 'package:client/screens/people_screen.dart';
@@ -156,6 +157,35 @@ void main() {
       await ctx.settle();
 
       await expectBack(ctx, leadsOut: false);
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('before the picture of what a press has opened is there', (tester) async {
+      final ctx = await openOn(tester);
+
+      await tester.sendKeyEvent(select);
+      expect(ctx.platform.wayOut!.value, isFalse);
+      await tester.pump();
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      await expectBack(ctx, leadsOut: false);
+
+      expect(find.byType(DetailsScreen), findsNothing);
+      await expectBack(ctx, leadsOut: true);
+      await ctx.finish();
+    });
+
+    testWidgets('before the picture of the place that was chosen is there', (tester) async {
+      final ctx = await openOn(tester);
+
+      ctx.session.places.add(Place.settings);
+      await ctx.settleMessages();
+      expect(ctx.platform.wayOut!.value, isFalse);
+      ctx.session.places.add(Place.home);
+      await ctx.settleMessages();
+
+      expect(ctx.platform.wayOut!.value, isTrue);
+      await ctx.settle();
       await expectBack(ctx, leadsOut: true);
       await ctx.finish();
     });

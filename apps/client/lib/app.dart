@@ -107,11 +107,16 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _typeface = session?.preferences.typeface ?? Observable(Typeface.ordinary);
   }
 
-  /// Another person starts with pages of their own, which say this anew.
+  /// What changes within a page.
   bool _onNavigation(NavigationNotification notification) {
-    _hasWayBack = notification.canHandlePop;
-    _tellWayOut();
+    _setWayBack(notification.canHandlePop);
     return true;
+  }
+
+  /// Another person starts with pages of their own, which say this anew.
+  void _setWayBack(bool hasWayBack) {
+    _hasWayBack = hasWayBack;
+    _tellWayOut();
   }
 
   /// The first press while the screensaver is there only ends that.
@@ -227,6 +232,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             observers: [
               if (devBridgeUrl.isNotEmpty) PageObserver(),
               if (_services.hands case final Hands hands) HandsOnPages(hands),
+              if (_services.platform.wayOut != null) _WayBackOfPages(_setWayBack),
             ],
             // What the first page has at its lower edge, it puts there itself.
             onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false, hasStrip: false),
@@ -235,6 +241,18 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
       ),
     ),
   );
+}
+
+/// Hears whether a page has a use for Back as soon as it is in front. [NavigationNotification] waits until it is drawn, and
+/// someone may press Back before that.
+class _WayBackOfPages extends NavigatorObserver {
+  _WayBackOfPages(this._onChange);
+
+  final ValueChanged<bool> _onChange;
+
+  @override
+  void didChangeTop(Route<Object?> top, Route<Object?>? previous) =>
+      _onChange(top.popDisposition != RoutePopDisposition.bubble);
 }
 
 /// Every screen has a corner with who is watching, and the music that plays there or at its lower edge, except those that
