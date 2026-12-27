@@ -70,8 +70,8 @@ let wanted = {};
 let isUp = false;
 let isPreparing = false;
 let preparedAt = 0;
-/** Whether the server knows of everything that is over here. */
-let isSettled = true;
+/** How many titles are over here that the server has not heard of yet. */
+let untold = 0;
 
 const now = () => Date.now();
 const whereItIs = () => {
@@ -88,7 +88,7 @@ const pack = (stream) => {
 
 /** Everything but the place, in as many words as fit into a message. No address and no token are in it. */
 function describe(isWhole) {
-  const state = { type: 'state', version: VERSION, run, owner: server && server.user, phase, index, trouble, offer: offer.type || null, isTold: isSettled };
+  const state = { type: 'state', version: VERSION, run, owner: server && server.user, phase, index, trouble, offer: offer.type || null, isTold: !untold };
   if (title) {
     Object.assign(state, { item: title.id, source: title.source.Id, audio: title.audio, subtitle: title.subtitle, end: title.end });
   }
@@ -127,10 +127,9 @@ function close(place = title ? whereItIs() : 0) {
   jump = null;
   if (waiting) reports.stop(waiting, { at: 0 });
   if (!ending) return;
-  isSettled = false;
-  const mine = reports.stop(ending, { at: place });
-  mine.then(() => {
-    isSettled = true;
+  untold += 1;
+  reports.stop(ending, { at: place }).then(() => {
+    untold -= 1;
     tell();
   });
 }

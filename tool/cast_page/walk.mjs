@@ -200,6 +200,27 @@ for (const file of CAST_SERVERS.split(':')) {
         assert.equal(played, other.Id);
       });
 
+      test('says that the server knows of the end only when it knows of all', async () => {
+        let answer;
+        const stops = '/Sessions/Playing/Stopped';
+        ctx.door.answers.set(stops, new Promise((done) => (answer = done)));
+        ctx.play([ctx.find('The Glass Harbour'), ctx.find('Copper Valley')]);
+        await ctx.moves(0);
+        ctx.device.order('QUEUE_UPDATE', { jump: 1 });
+        await ctx.state(({ index, phase }) => index === 1 && phase === 'playing');
+        ctx.device.order('STOP');
+        await ctx.state(({ phase }) => phase === 'ready');
+        ctx.door.answers.delete(stops);
+        ctx.door.delay = (path) => (path === stops ? 2000 : 0);
+        answer(204);
+        await ctx.wait('the second end at the server', () => ctx.door.asked.filter(({ url }) => url === stops).length === 2);
+        const said = ctx.device.states.length;
+        ctx.device.say({ type: 'hello' });
+        await ctx.wait('an answer', () => ctx.device.states.length > said);
+        assert.equal(ctx.device.states.pop().isTold, false);
+        await ctx.state(({ phase, isTold }) => phase === 'ready' && isTold);
+      });
+
       test('passes over an intro when asked, and others by itself', async () => {
         const film = ctx.find('The Glass Harbour');
         const part = (Type, start, end) => ({ Type, StartTicks: start * TICKS, EndTicks: end * TICKS });
