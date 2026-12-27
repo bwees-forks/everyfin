@@ -40,17 +40,15 @@ class FakeReleases implements ReleasePage {
 }
 
 class FakeInstaller implements AppInstaller {
+  /// The version is what is in the file that it keeps.
+  FakeInstaller({String version = '0.2.0'})
+    : facts = PackageFacts(sha256: _sum, version: version, isThisApp: true, hasOwnKey: true, fitsSystem: true);
+
   final log = <String>[];
   bool isOwnerWilling = true;
   PermitPlace place = PermitPlace.list;
   int room = 1000;
-  PackageFacts facts = const PackageFacts(
-    sha256: _sum,
-    version: '0.2.0',
-    isThisApp: true,
-    hasOwnKey: true,
-    fitsSystem: true,
-  );
+  PackageFacts facts;
 
   /// Never completes as long as nothing goes wrong, because the system ends the app.
   Completer<InstallProblem> answer = Completer();

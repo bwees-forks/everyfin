@@ -16,20 +16,23 @@ import '../../../packages/core/test/fake_releases.dart';
 import 'harness.dart';
 import 'music_server.dart';
 
-const _offer = 'Everyfin 0.2.0 is there';
+/// Newer than any version that this will ever be tried with.
+const _newer = '99.0.0';
+
+const _offer = 'Everyfin $_newer is there';
 const _news = 'Films start sooner, and the guide remembers where you were.';
 
 void main() {
   late FakeInstaller installer;
 
-  /// An app that has just been opened, with 0.2.0 out.
+  /// An app that has just been opened, with a newer one out.
   Future<TestContext> open(WidgetTester tester, {VersionWay? way, Size? window}) async {
-    installer = FakeInstaller();
+    installer = FakeInstaller(version: _newer);
     final ctx = TestContext(tester, {
       'GET /Items/Latest': [newFilm(1)],
     });
     ctx
-      ..releases = FakeReleases(newRelease('0.2.0', news: _news))
+      ..releases = FakeReleases(newRelease(_newer, news: _news))
       ..platform.versionWay = way ?? VersionInstalled(installer)
       ..platform.otherApps = FakeApps();
     await ctx.start(window: window);
@@ -41,7 +44,7 @@ void main() {
 
   /// The system has had the last word, which otherwise ends the app.
   Future<void> finishInstalled(TestContext ctx) async {
-    expect(find.text('Installing Everyfin 0.2.0'), findsOneWidget);
+    expect(find.text('Installing Everyfin $_newer'), findsOneWidget);
     installer.answer.complete(InstallProblem.declined);
     await ctx.settle();
     await ctx.finish();
@@ -242,10 +245,10 @@ void main() {
 
       await ctx.press([up, for (var i = 0; i < 12; i++) right, down, for (var i = 0; i < 12; i++) down]);
       await ctx.shoot('new_version_told');
-      expect(find.text('Version $appVersion, on Test TV. 0.2.0 is out'), findsOneWidget);
+      expect(find.text('Version $appVersion, on Test TV. $_newer is out'), findsOneWidget);
       await ctx.press([select]);
       await ctx.shoot('new_version_told_about');
-      expect(find.textContaining('0.2.0 is out. Looked on'), findsOneWidget);
+      expect(find.textContaining('$_newer is out. Looked on'), findsOneWidget);
       expect(find.text(_offer), findsNothing);
       await ctx.finish();
     });
@@ -263,7 +266,7 @@ void main() {
 
       await ctx.press([select]);
       await ctx.shoot('new_version_loading');
-      expect(find.text('Fetching Everyfin 0.2.0'), findsOneWidget);
+      expect(find.text('Fetching Everyfin $_newer'), findsOneWidget);
       expect(find.text('42%'), findsOneWidget);
       expect(ctx.isHighlighted('Carry on meanwhile'), isTrue);
 
@@ -278,7 +281,7 @@ void main() {
       final ctx = await openOffered(tester);
       final end = holdFile(ctx);
       await ctx.press([select, select]);
-      expect(find.text('Fetching Everyfin 0.2.0'), findsNothing);
+      expect(find.text('Fetching Everyfin $_newer'), findsNothing);
 
       await ctx.openSettings('Profile');
       end.complete();
@@ -290,7 +293,7 @@ void main() {
       await ctx.back();
       await rest(ctx);
       await ctx.shoot('new_version_ready');
-      expect(find.text('Everyfin 0.2.0 is ready'), findsOneWidget);
+      expect(find.text('Everyfin $_newer is ready'), findsOneWidget);
       await ctx.press([select]);
       expect(installer.log, ['keep 200', 'install']);
       await finishInstalled(ctx);
@@ -313,7 +316,7 @@ void main() {
 
         unawaited(ctx.session.player.stop());
         await ctx.settle();
-        expect(find.text('Everyfin 0.2.0 is ready'), findsOneWidget);
+        expect(find.text('Everyfin $_newer is ready'), findsOneWidget);
         await ctx.press([select]);
         expect(installer.log, ['keep 200', 'install']);
         await finishInstalled(ctx);
@@ -396,7 +399,7 @@ void main() {
       final end = holdFile(ctx);
 
       await ctx.settle(const Duration(seconds: 5));
-      expect(find.text('Fetching Everyfin 0.2.0'), findsOneWidget);
+      expect(find.text('Fetching Everyfin $_newer'), findsOneWidget);
       end.complete();
       await ctx.settle();
       await finishInstalled(ctx);
@@ -414,30 +417,30 @@ void main() {
         await ctx.settle();
         await ctx.shoot('new_version_${problem.name}');
 
-        expect(find.text("Everyfin 0.2.0 isn't installed"), findsOneWidget);
+        expect(find.text("Everyfin $_newer isn't installed"), findsOneWidget);
         expect(find.textContaining(words), findsOneWidget);
         expect(ctx.isHighlighted(answer), isTrue);
 
         await ctx.back();
         await rest(ctx);
-        expect(find.textContaining('0.2.0'), findsNothing);
+        expect(find.textContaining(_newer), findsNothing);
         await ctx.finish();
       });
     }
 
     testWidgets('or it is said that there is no other one any longer', (tester) async {
       final ctx = await openOffered(tester);
-      ctx.releases!.newest = newRelease('0.1.1');
+      ctx.releases!.newest = newRelease(appVersion);
       await ctx.press([select]);
       await ctx.shoot('new_version_withdrawn');
 
-      expect(find.text("Everyfin 0.2.0 isn't installed"), findsOneWidget);
+      expect(find.text("Everyfin $_newer isn't installed"), findsOneWidget);
       expect(find.textContaining('It has been withdrawn'), findsOneWidget);
       expect(ctx.isHighlighted('OK'), isTrue);
 
       await ctx.press([select]);
       await rest(ctx);
-      expect(find.textContaining('0.2.0'), findsNothing);
+      expect(find.textContaining(_newer), findsNothing);
       expect(installer.log, ['clear']);
       await ctx.finish();
     });
@@ -521,10 +524,10 @@ void main() {
       await ctx.shoot('new_version_about_newest');
       expect(find.textContaining('This is the newest. Looked on'), findsOneWidget);
 
-      ctx.releases!.newest = newRelease('0.2.0', news: _news);
+      ctx.releases!.newest = newRelease(_newer, news: _news);
       await ctx.press([select]);
       await ctx.shoot('new_version_about');
-      expect(find.textContaining('0.2.0 is out. Looked on'), findsOneWidget);
+      expect(find.textContaining('$_newer is out. Looked on'), findsOneWidget);
       expect(ctx.isHighlighted('Look for a new version now'), isTrue);
 
       await ctx.press([down, select]);
@@ -539,8 +542,8 @@ void main() {
       addTearDown(() => clock.setTimeZone(null));
 
       for (final (newest, words) in [
-        (newRelease('0.2.0'), '0.2.0 is out. Looked on 1 July 2026, 08:00'),
-        (newRelease('0.1.1'), 'This is the newest. Looked on 1 July 2026, 08:00'),
+        (newRelease(_newer), '$_newer is out. Looked on 1 July 2026, 08:00'),
+        (newRelease(appVersion), 'This is the newest. Looked on 1 July 2026, 08:00'),
       ]) {
         final ctx = TestContext(tester, const {})..releases = FakeReleases();
         ctx.platform
@@ -570,7 +573,7 @@ void main() {
       ('is made for development', (ctx) => ctx.releases = null),
     ]) {
       testWidgets('says nothing of new versions in one that $what', (tester) async {
-        final ctx = TestContext(tester, const {})..releases = FakeReleases(newRelease('0.2.0'));
+        final ctx = TestContext(tester, const {})..releases = FakeReleases(newRelease(_newer));
         arrange(ctx);
         await ctx.start();
         await rest(ctx);
