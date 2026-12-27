@@ -65,15 +65,13 @@ final class Hands: XCTestCase {
     ]
 
     private func touch(_ words: [String]) -> Bool {
-      guard words[0] == "press", words.count > 1, let button = Self.buttons[words[1]] else { return false }
+      let seconds = Double(words.last!)
+      let names = words.dropFirst().dropLast(seconds == nil ? 0 : 1)
+      let pressed = names.compactMap { Self.buttons[$0] }
+      guard words[0] == "press", !pressed.isEmpty, pressed.count == names.count else { return false }
 
-      if words.last == "twice" {
-        XCUIRemote.shared.press(button)
-        XCUIRemote.shared.press(button)
-      } else if words.count > 2, let seconds = Double(words[2]) {
-        XCUIRemote.shared.press(button, forDuration: seconds)
-      } else {
-        XCUIRemote.shared.press(button)
+      for button in pressed {
+        seconds.map { XCUIRemote.shared.press(button, forDuration: $0) } ?? XCUIRemote.shared.press(button)
       }
       return true
     }
