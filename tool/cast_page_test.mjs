@@ -6,7 +6,7 @@ import { describe, keepContrast } from '../site/public/cast/abilities.js';
 import { watchOffers } from '../site/public/cast/offers.js';
 import { hideToken, isServer, reach, Refused } from '../site/public/cast/server.js';
 import { findLines, findStrength, readLines, readStyled } from '../site/public/cast/subtitles.js';
-import { findNextTry, openTitle, rememberTracks } from '../site/public/cast/title.js';
+import { findNextTry, markWords, openTitle, rememberTracks } from '../site/public/cast/title.js';
 import { speak, t } from '../site/public/cast/words.js';
 import { findHeaders } from './cast_page/site.mjs';
 
@@ -241,6 +241,21 @@ suite('title', () => {
     const { body } = server.asked.find(({ path }) => /PlaybackInfo/.test(path));
     assert.deepEqual([body.MediaSourceId, body.SubtitleStreamIndex, body.StartTimeTicks, body.MaxStreamingBitrate], ['b1', 3, 125000000, 5e6]);
     assert.deepEqual([opened.isConverted, opened.type, opened.end, opened.url], [true, 'application/x-mpegurl', 60, 'http://server/videos/b/master.m3u8']);
+  });
+
+  test('has the server draw the words that failed here, and draws them itself where it may not', async () => {
+    const without = [markWords(3)];
+    const isDrawn = ({ body }) => !body.DeviceProfile.SubtitleProfiles.length;
+    const wishesOf = ({ asked }) => asked.filter(({ path }) => /PlaybackInfo/.test(path));
+    const [server, other, strict] = [newServer(), newServer(), newServer()];
+    const { ask } = strict;
+    strict.ask = (path, more) => (more && isDrawn(more) ? Promise.reject(new Refused(403)) : ask(path, more));
+    await openTitle(server, 'b', { tracks: { subtitle: 3 }, without, limit: 1, device });
+    assert.deepEqual(wishesOf(server).map(isDrawn), [true]);
+    await openTitle(other, 'b', { tracks: { subtitle: 4 }, without, limit: 1, device });
+    assert.deepEqual(wishesOf(other).map(isDrawn), [false]);
+    const opened = await openTitle(strict, 'b', { tracks: { subtitle: 3 }, without, limit: 1, device });
+    assert.equal(opened.subtitle, 3);
   });
 
   test('takes the languages of the title before', async () => {

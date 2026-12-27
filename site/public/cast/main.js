@@ -4,7 +4,7 @@ import { takePlayer } from './player.js';
 import { reportTo } from './reports.js';
 import { showOn } from './screen.js';
 import { isServer, reach, Refused } from './server.js';
-import { findNextTry, openTitle, rememberTracks } from './title.js';
+import { findNextTry, markWords, openTitle, rememberTracks } from './title.js';
 import { speak } from './words.js';
 
 /** The channel that this page and the app speak on. docs/design.md says what is said there. */
@@ -198,11 +198,13 @@ function begin(opened) {
   if (opened.lateWords) opened.lateWords.then((words) => takeWords(opened, words));
 }
 
-/** The film is on already by then. What cannot be drawn here needs another one from the server. */
+/** The film is on already by then. What cannot be drawn here needs another one from the server, which is asked for that once. */
 function takeWords(to, words) {
   if (!words || title !== to) return;
-  if (words.isBeyond) openAgain();
-  else to.words = words;
+  const mark = markWords(to.subtitle);
+  if (!words.isBeyond || to.without.includes(mark)) return void (to.words = words);
+  to.without = to.without.concat(mark);
+  openAgain();
 }
 
 /** Finds out about the next title while there is time. Its film is fetched beside the one that plays, where that can be. */

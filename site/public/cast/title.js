@@ -59,15 +59,19 @@ function findPreviews({ Trickplay }, sourceId) {
   return kinds.find((kind) => kind.Width >= 240) || kinds.pop() || null;
 }
 
+/** Stands for the track [subtitle] among what failed with a title, because its words cannot be drawn here. */
+export const markWords = (subtitle) => `words ${subtitle}`;
+
 /**
  * [tracks] has what somebody has chosen. Those that are [like] the ones before are taken for the rest. [without] is what failed
- * with this title already, see `describe`.
+ * with this title already, see `describe` and `markWords`.
  */
 export async function openTitle(server, id, { from = 0, tracks = {}, like, without = [], limit, device }) {
   const item = await server.ask(`/Items/${id}?userId=${server.user}`);
   const isSong = item.MediaType === 'Audio';
   const chosen = Object.assign(like ? carry(like, item) : {}, tracks);
   const [own = {}] = item.MediaSources || [];
+  const isKnownBeyond = without.includes(markWords(chosen.subtitle));
 
   const choose = async (areWordsDrawn) => {
     const { profile } = describe(Object.assign({ limit, without, areWordsDrawn }, device));
@@ -99,6 +103,8 @@ export async function openTitle(server, id, { from = 0, tracks = {}, like, witho
       subtitle: pick(pick(chosen.subtitle, source.DefaultSubtitleStreamIndex), -1),
     };
   };
+  // Where the server may not do that, what can be drawn here is better than nothing.
+  const draw = () => orElse(choose(true), null);
   const readWords = async ({ source, subtitle }) => {
     const track = listTracks(source, 'Subtitle').find((stream) => stream.Index === subtitle);
     if (!track || track.DeliveryMethod !== 'External' || track.IsExternalUrl || !track.DeliveryUrl) return null;
@@ -111,15 +117,14 @@ export async function openTitle(server, id, { from = 0, tracks = {}, like, witho
   const [segments, lyrics, first] = await Promise.all([
     isSong ? null : orElse(server.ask(`/MediaSegments/${id}`), null),
     isSong && item.HasLyrics !== false ? orElse(server.ask(`/Audio/${id}/Lyrics`), null) : null,
-    choose(false),
+    isKnownBeyond ? draw().then((drawn) => drawn || choose(false)) : choose(false),
   ]);
   let opened = first;
   const reading = orElse(readWords(first), null);
   let words = await Promise.race([reading, new Promise((done) => setTimeout(done, GRACE))]);
   const isLate = words === undefined;
-  if (words && words.isBeyond) {
-    // Where the server may not do that, what can be drawn here is better than nothing.
-    const drawn = await orElse(choose(true), null);
+  if (words && words.isBeyond && !isKnownBeyond) {
+    const drawn = await draw();
     if (drawn) [opened, words] = [drawn, null];
   }
 

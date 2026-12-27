@@ -289,6 +289,16 @@ for (const file of CAST_SERVERS.split(':')) {
         await ctx.moves(place);
       });
 
+      test('has the server draw them for good, however long they take', async () => {
+        const film = ctx.find('Painted Voices');
+        const words = film.MediaSources[0].MediaStreams.find(({ Type }) => Type === 'Subtitle');
+        ctx.door.delay = (path) => (path.endsWith('/Stream.ass') ? 2500 : 0);
+        ctx.play([film], { tracks: { subtitle: words.Index } });
+        await ctx.wait('the server drawing them', () => ctx.door.asked.some(({ url }) => /SubtitleMethod=Encode/.test(url)));
+        await ctx.state(({ phase }) => phase === 'playing');
+        assert.equal(ctx.door.asked.filter(({ url }) => /PlaybackInfo/.test(url)).length, 2);
+      });
+
       test('has the server draw what it cannot draw itself', async () => {
         for (const name of ['Painted Voices', 'Printed Captions']) {
           const film = ctx.find(name);
