@@ -23,7 +23,9 @@ class BuildNumber(unittest.TestCase):
     def git(self, *command, **environment):
         settings = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, **environment}
         who = ["-c", "user.name=Someone", "-c", "user.email=someone@example.org"]
-        subprocess.run(["git", "-C", self.code, *who, *command], check=True, env={**os.environ, **settings})
+        # Git tidies up behind a commit, and would still do so while a test takes its folder away.
+        still = ["-c", "maintenance.auto=false"]
+        subprocess.run(["git", "-C", self.code, *who, *still, *command], check=True, env={**os.environ, **settings})
 
     def commit(self, moment):
         self.git("add", ".")
