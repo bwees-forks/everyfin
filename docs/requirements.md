@@ -2385,6 +2385,28 @@ What someone has taken along to where the server cannot be reached.
 
 **Check:** press "Privacy" on a phone, on a computer and on a TV: the first two open the page in the browser, and the code on the TV leads a phone to it. Leave the client alone for a day in a network that writes down every name that is asked for, then search by voice, look at something in Seerr and open a trailer: every name is on the page. `tool/test_site.sh` holds it against the addresses in the code.
 
+## On a Jellyfin server
+
+### SRV-1: the web app from the server
+
+- With the plugin, a Jellyfin server has Everyfin at its own address with `/everyfin` at the end, with or without a slash behind it. That also works behind a proxy, when the server is in a folder of its address, and over plain http at home.
+- Everybody can open the page, as with Jellyfin's own. Whoever wants to see more than that signs in.
+- The second visit fetches only the first page anew. After an update everybody gets the new version the next time they open it, without emptying anything.
+- The page loads nothing from anywhere but the server, and no other site can show it inside its own.
+- Nothing but the web app can be fetched there: nothing else of the plugin or the server.
+- A server starts as quickly as without it, and needs no more memory worth naming.
+
+**Check:** `tool/test_plugin.sh` and `tool/test_plugin_in_jellyfin.py`. Open the page in a browser with its tools for developers open, and load it a second time: only the first page and what has no checksum in its name is asked for, and answered with 304. Everything comes from the server.
+
+### SRV-2: installing the plugin
+
+- An administrator adds one address to Jellyfin's repositories, installs Everyfin from the list and restarts the server. It is the same with Jellyfin 10.11 and 12.4.
+- Jellyfin finds and installs newer versions by itself. They count from the next restart on, and nothing of the older one stays.
+- The menu of the dashboard has Everyfin under Plugins. The page there has a button that opens it and says which version it is. There is nothing to set.
+- Once it is taken off, the page is gone at once, and after a restart so is everything of it on the disk.
+
+**Check:** `tool/test_plugin_in_jellyfin.py` does all of it with new servers. Then once by hand after [plugin/README.md](../plugin/README.md), with the release: every name in there is on the screen.
+
 ## New versions
 
 ### VER-1: hearing of one

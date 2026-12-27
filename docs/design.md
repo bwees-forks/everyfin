@@ -185,6 +185,7 @@ apps/client/            the app: screens, components, one platform folder each
 packages/jellyfin_api/  generated from the server's API description
 packages/core/          all rules and state, pure Dart, no Flutter
 packages/cast/          the line to Chromecasts, pure Dart, knows nothing of Jellyfin
+plugin/                 hands out the web app from a Jellyfin server, in C#
 conformance/            behaviour cases as JSON, shared with non-Flutter clients
 tool/                   pinned toolchain, containers, test server, device scripts
 ```
@@ -1276,6 +1277,24 @@ Real channels were played on the Frame afterwards, for over a minute each. The H
 
 Dispatcharr collects about 1 MB before it lets the first viewer in. With a New Client Buffer of 0 that viewer starts after it, and waits for as much again. A channel that is kept open uses one of the provider's connections for that long.
 
+### The plugin that hands out the web app
+
+`plugin/` is a plugin for Jellyfin, in C#. It hands out the folder that `tool/build_web.sh` makes at `<server>/everyfin/`, and does nothing else. So the app has the address of the server: no browser stops it from asking, nobody types an address, and a proxy needs no change.
+
+- **One package for Jellyfin 10.11 and 12.4.** It is built against the parts of 10.11.0, for .NET 9, and .NET 10 in Jellyfin 12.4 runs that as well. Jellyfin offers a package to every server that is as new as its `targetAbi` or newer, so a second one would only be the same again. When a later Jellyfin needs another one, the catalogue names both, each with its own `targetAbi`. `tool/test_plugin_in_jellyfin.py` finds that out.
+- **It uses as little of Jellyfin as it can**: the class that every plugin has, and the page in the menu. The rest is ASP.NET. What it does not use cannot break it.
+- **The names of the files say how long a browser keeps them.** A file or folder with a checksum in its name (eight or more of the digits 0 to 9 and a to f, between dots, dashes or slashes) never changes, so it is kept for ever. Everything else is asked for each time and answered with a 304 while it is the same. That is told from its content, because all files in a package have one date.
+- **Nothing is packed while somebody waits.** `main.js.br` and `main.js.gz` beside `main.js` go out as they are, to browsers that can unpack them. Browsers take brotli only over https, so at home it is gzip. What lies there without either is packed by Jellyfin, as it does with its own page.
+- **Nothing is read or kept before somebody asks.** There is no list of the files, no service and no setting.
+- **The page may load only what comes from the server** (`Content-Security-Policy`). Scripts have to be files: one that is written into the page does not run, while styles do. Pictures, videos and workers that the page makes itself are let in, as hls.js needs them, and so is WebAssembly. No other site can put the page into a frame.
+- **The page does not know its folder**, because only the browser knows what a proxy puts before it. So `/everyfin` leads to `everyfin/` without naming the server, and the web app has to name its own files without a slash at the beginning.
+- **Jellyfin goes on asking a plugin that was taken off until it starts again**, and its folder is already gone by then. So the plugin looks whether it is there each time.
+- **The package is the same every time** that the same code is built: one date for all files, in order, in a container that is fixed by its checksum, with the parts from nuget.org fixed by the lock files. The catalogue has the date of the newest commit. Jellyfin wants an MD5 in there, and compares it with what it has fetched.
+- **The catalogue names one version**, that of its release. `releases/latest/download/manifest.json` always leads to the newest one, which is all that Jellyfin needs for an update.
+- **The licence of the package is the GPL**, version 3, because Jellyfin's parts are under it. The source stays under the MPL, which allows that in so many words (3.3).
+
+What it costs a server, measured on a busy PC with the web app of the study in it, over eight starts with it and eight without by turns: no more time to start (3.0 s of one processor both ways with 12.4, 5.7 s with it and 6.1 s without with 10.11), and 0 to 4 MB of about 95. The first page is there after 1 ms, 1.6 MB of WebAssembly after 6 to 7 ms. Chromium 156, Firefox 128 and 157, and WebKit 27.2 on Linux drew the app under this policy, and none of them reported anything as kept away.
+
 ## Feature plan
 
 What is there already, compared with the official app: [parity.md](parity.md).
@@ -1765,4 +1784,4 @@ On Android TV a file from GitHub comes first, too. Android installs the next ver
 
 ## Licence
 
-Mozilla Public License 2.0. Changes to these files stay open, and it may go into every app store. Nothing is copied from other clients.
+Mozilla Public License 2.0. Changes to these files stay open, and it may go into every app store. Nothing is copied from other clients. The package of the plugin for Jellyfin alone goes out under the GPL, version 3 ([why](#the-plugin-that-hands-out-the-web-app)).
