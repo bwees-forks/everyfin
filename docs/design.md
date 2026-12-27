@@ -1703,6 +1703,21 @@ The rules are in `core` (`NewVersions`): which version is newer, when to ask, wh
 - **An app that is not in front may not open itself** from Android 10 on. The app tries, because older ones let it, and says beforehand what to do.
 - **Where this has run:** emulators with Android 7.1, 9 and 11, and a TV with 16, from an older copy to a newer one with the same signature, and with somebody signed in who still was afterwards. The first three asked once more, the last did not. The first two opened the app again.
 
+### What Apple wants to know
+
+- **Why the app uses what could tell one device from another.** Apple [has a list](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) of such functions, and takes no app without a reason for each. The reasons are in `PrivacyInfo.xcprivacy`, one file for each of the two apps:
+
+  | Who | What | Reason |
+  | --- | --- | --- |
+  | iPhone and iPad (`Titles.swift`) | How much room there is | It is shown on the page of the downloads (85F4.1), and a download that would not fit does not begin (E174.1) |
+  | Apple TV (`Kept.swift`) | Settings that only the app reads | Sign-ins and settings are kept there (CA92.1) |
+  | Flutter's engine, both | When files were changed, and how long the device has been running | It brings a file of its own |
+  | The engine of the Apple TV | The settings of the app | It looks for a switch that would have it write down where the highlight goes (CA92.1). Its own file says nothing of that, so `put_flutter_in.sh` adds it |
+
+  The file of the app does not count for a library in it, so the engine needs a file of its own.
+- **`tool/apple_app.py` compares both with the finished app,** by the names that each program asks the system for. The build stops when a reason is missing, and when the app gives one for something that it does not use any more. The names say what is used, and the code has to say why. So whoever uses something new of that list gives the reason in the file. `tool/check.sh` compares our own code with it on any PC.
+- **That the app collects nothing,** which is in the same file and in the form of the shop. For Apple [only what we or somebody working with us could read](https://developer.apple.com/app-store/app-privacy-details/) counts, for longer than an answer takes. What goes to somebody's own server does not.
+
 ## Getting it on the TV
 
 The app's ID is `org.everyfin`. It is permanent: a different ID is a different app, and everyone would have to sign in again.

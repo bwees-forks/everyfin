@@ -82,6 +82,7 @@ if grep -rlF "$root" "$app"; then
   exit 1
 fi
 check_for_shops "$app"
+python3 "$root/tool/apple_app.py" "$app"
 # It has what it always had, and asks for nothing new. What it asks for and what it does out of sight count as well.
 list_content() {
   (cd "$folder/Payload" && find . -type f | sed 's|^\./||')

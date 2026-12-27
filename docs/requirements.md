@@ -2377,6 +2377,7 @@ What someone has taken along to where the server cannot be reached.
 - "About Everyfin" has "Privacy". It leads to `https://everyfin.org/privacy`. Where there is no browser, as on a TV, a page of the client says the main thing in three sentences, and has a QR code for the rest.
 - That page names every place that the client ever asks, with what it hands over, in which case and on which system: the person's server, Seerr, GitHub, TMDB, YouTube, Chromecasts, what turns speech into text, and our own site. It says what the device keeps, what is left when the client is taken off, and what each permission is for. One version of it is true for every copy, from a shop or not.
 - A change to the client that asks another place, or hands over something else, changes that page as well, and the date on it. The shops ask the same questions in their forms, so what stands there has to agree.
+- On an iPhone, an iPad and an Apple TV the client has a file for Apple that says why it looks at what could tell one device from another. That is how much room there is, for the downloads, and its own settings. Nobody is followed, and nothing is collected.
 - "About Everyfin" names TMDB, with its logo and the sentence that it wants, because posters from there can be on the screen.
 - `https://everyfin.org/support` says where to write to, what to say, what helps most often, and how to end a sign-in when signing out could not reach the server. The shops lead people there.
 

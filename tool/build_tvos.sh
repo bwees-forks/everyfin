@@ -87,6 +87,7 @@ if (($(grep -rhoaF "$root" "$app" | wc -l) != $(grep -rhoaF "$made" "$app" | wc 
   exit 1
 fi
 check_for_shops "$app"
+python3 "$root/tool/apple_app.py" "$app"
 # As with an iPhone, it has what it always had.
 list_content() {
   (cd "$folder/Payload" && find . -type f | sed 's|^\./||')

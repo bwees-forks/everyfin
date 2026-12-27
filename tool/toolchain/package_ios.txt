@@ -50,6 +50,7 @@ Everyfin.app/Frameworks/Flutter.framework/_CodeSignature/CodeResources
 Everyfin.app/Frameworks/Flutter.framework/icudtl.dat
 Everyfin.app/Info.plist
 Everyfin.app/PkgInfo
+Everyfin.app/PrivacyInfo.xcprivacy
 NSCameraUsageDescription
 NSLocalNetworkUsageDescription
 NSMicrophoneUsageDescription

@@ -108,6 +108,7 @@ run icons python3 "$root/tool/make_icons.py" --check
 run test-icons python3 "$root/tool/make_icons_test.py"
 run test-release python3 "$root/tool/describe_release_test.py"
 run test-build-number python3 "$root/tool/build_number_test.py"
+run test-apple-app python3 "$root/tool/apple_app_test.py"
 run test-package-lists python3 "$root/tool/package_lists_test.py"
 run test-tvos-parts python3 "$root/tool/toolchain/tvos_parts_test.py"
 run test-site "$root/tool/test_site.sh"

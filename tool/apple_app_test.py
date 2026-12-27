@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Checks what apple_app.py finds in a finished app, and that both of ours say what Apple wants to know. Only a Mac builds for
+Apple, and its shop would be late to find out."""
+import pathlib, plistlib, re, subprocess, sys, tempfile, unittest
+
+sys.dont_write_bytecode = True  # Keeps the source folder clean.
+TOOL = pathlib.Path(__file__).with_name("apple_app.py")
+CLIENT = TOOL.parent.parent / "apps/client"
+# The folders that each app is made of, as its project has them.
+APPS = {
+    "ios": ("ios/Runner", "apple/shared", "apple/uikit", "apple/neighbours"),
+    "tvos": ("tvos/Runner", "apple/shared", "apple/uikit"),
+}
+# How Swift calls what Apple wants a reason for.
+IN_SWIFT = {
+    "FileTimestamp": r"\b(creationDate|modificationDate|fileModificationDate|contentModificationDate(Key)?|creationDateKey|(f|l|fstat)?stat\(|f?getattrlist\w*\()",
+    "SystemBootTime": r"\b(systemUptime|mach_absolute_time)\b",
+    "DiskSpace": r"\b(volume(Available|Total)Capacity\w*|systemFreeSize|systemSize|f?statv?fs\()",
+    "ActiveKeyboards": r"\bactiveInputModes\b",
+    "UserDefaults": r"\b(UserDefaults|AppStorage)\b",
+}
+
+
+def write_reasons(folder, **reasons):
+    said = [{"NSPrivacyAccessedAPIType": f"NSPrivacyAccessedAPICategory{name}", "NSPrivacyAccessedAPITypeReasons": why} for name, why in reasons.items()]
+    (folder / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps({"NSPrivacyAccessedAPITypes": said}))
+
+
+class FinishedApp(unittest.TestCase):
+    def setUp(self):
+        self.app = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory())) / "Everyfin.app"
+        self.engine = self.app / "Frameworks/Flutter.framework"
+        self.write(self.app, "Everyfin", "_malloc")
+        self.write(self.engine, "Flutter", "_malloc")
+
+    def write(self, folder, name, *names):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": name}))
+        (folder / name).write_bytes(b"\0".join([b"\xcf\xfa\xed\xfe", *(each.encode() for each in names), b""]))
+
+    def check(self):
+        done = subprocess.run([sys.executable, TOOL, self.app], capture_output=True, text=True)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_is_fine_when_nothing_needs_a_reason(self):
+        self.assertEqual(self.check(), (0, ""))
+
+    def test_is_fine_with_a_reason_for_everything(self):
+        self.write(self.app, "Everyfin", "_NSURLVolumeTotalCapacityKey", "_OBJC_CLASS_$_NSUserDefaults")
+        write_reasons(self.app, DiskSpace=["E174.1", "85F4.1"], UserDefaults=["CA92.1"])
+        self.write(self.engine, "Flutter", "_stat", "systemUptime")
+        write_reasons(self.engine, FileTimestamp=["C617.1"], SystemBootTime=["35F9.1"])
+
+        self.assertEqual(self.check(), (0, ""))
+
+    def test_names_what_has_no_reason(self):
+        for name, category in (
+            ("_fstat", "FileTimestamp"),
+            ("_NSURLContentModificationDateKey", "FileTimestamp"),
+            ("_mach_absolute_time", "SystemBootTime"),
+            ("_NSURLVolumeAvailableCapacityForImportantUsageKey", "DiskSpace"),
+            ("activeInputModes", "ActiveKeyboards"),
+            ("_OBJC_CLASS_$_NSUserDefaults", "UserDefaults"),
+        ):
+            with self.subTest(name):
+                self.write(self.app, "Everyfin", name)
+
+                code, said = self.check()
+
+                self.assertEqual(code, 1)
+                self.assertIn(f"Everyfin uses {name}, and PrivacyInfo.xcprivacy gives no reason for {category}", said)
+
+    def test_a_part_is_not_covered_by_the_reasons_of_the_app(self):
+        self.write(self.app, "Everyfin", "_OBJC_CLASS_$_NSUserDefaults")
+        write_reasons(self.app, UserDefaults=["CA92.1"])
+        self.write(self.engine, "Flutter", "_OBJC_CLASS_$_NSUserDefaults")
+        write_reasons(self.engine, FileTimestamp=["C617.1"])
+
+        code, said = self.check()
+
+        self.assertEqual(code, 1)
+        self.assertEqual(said.count("gives no reason"), 1)
+        self.assertIn("Flutter uses _OBJC_CLASS_$_NSUserDefaults", said)
+
+    def test_the_app_gives_no_reason_for_what_it_leaves_alone(self):
+        write_reasons(self.app, DiskSpace=["E174.1"])
+        write_reasons(self.engine, FileTimestamp=["C617.1"])
+
+        code, said = self.check()
+
+        self.assertEqual(code, 1)
+        self.assertIn("Everyfin gives a reason for DiskSpace, and uses nothing of it", said)
+        self.assertNotIn("FileTimestamp", said)
+
+    def test_a_name_inside_another_one_is_nothing(self):
+        self.write(self.app, "Everyfin", "_statistics", "our_stat", "the systemUptime")
+
+        self.assertEqual(self.check(), (0, ""))
+
+
+class OurCode(unittest.TestCase):
+    def test_gives_a_reason_for_what_it_uses_and_for_nothing_else(self):
+        for system, folders in APPS.items():
+            code = "\n".join(file.read_text() for folder in folders for file in (CLIENT / folder).glob("*.swift"))
+            used = {name for name, pattern in IN_SWIFT.items() if re.search(pattern, code)}
+
+            with self.subTest(system):
+                file = CLIENT / system / "Runner/PrivacyInfo.xcprivacy"
+                self.assertTrue(file.exists(), f"{file} is not there")
+                said = plistlib.loads(file.read_bytes())
+                reasons = {each["NSPrivacyAccessedAPIType"].removeprefix("NSPrivacyAccessedAPICategory"): each["NSPrivacyAccessedAPITypeReasons"] for each in said["NSPrivacyAccessedAPITypes"]}
+                self.assertEqual(set(reasons), used)
+                self.assertTrue(all(reasons.values()))
+                self.assertEqual((said["NSPrivacyTracking"], said["NSPrivacyTrackingDomains"], said["NSPrivacyCollectedDataTypes"]), (False, [], []))
+
+
+if __name__ == "__main__":
+    unittest.main()
