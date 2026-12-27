@@ -18,6 +18,8 @@ Everything is at [App Store Connect](https://appstoreconnect.apple.com), once Ap
    Then say that the keys are there. We make the rest with `setup`.
 4. **Make the app**, once we say that its ID is registered. No key can do this. **Apps**, the **+**, **New App**: tick iOS and tvOS, name `Everyfin`, language English, bundle ID `org.everyfin`, SKU `everyfin`, Full Access. If the name is taken, it says so here.
 
+   **Not in France at first,** as decided on 27 December 2026, because France alone [wants a declaration about encryption](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/). So when the app is offered in the shop: the app, **Pricing and Availability**, **App Availability**, [**Set Up Availability**](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/manage-availability-for-your-app-on-the-app-store/), **Specific Countries or Regions**, and tick all of them but France. Both `Info.plist` files say that Apple needs no papers about encryption, and that is only right without France. TestFlight needs nothing for this: Apple wants that paper only from an app that is on the App Store in France.
+
 You have nothing to do on GitHub.
 
 ## How a key gets into Infisical
@@ -45,24 +47,21 @@ Apple gives out the file of a key **only once**, and keeps no copy. It is a shor
 
 ## What we make with it
 
-Once, and again every year, because the certificate and what comes with it end after one. A build says so when that has happened. It takes a folder that is deleted afterwards. The key of the certificate is made in there and leaves it only for Infisical and GitHub.
+Once, and again every year, because the certificate and what comes with it end after one. A build says so when that has happened. It takes an empty folder outside of this repository, and `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` and `APPLE_ISSUER_ID`, either in the environment, where `infisical run` puts them, or as files with these names in that folder.
 
-1. Register `org.everyfin` with the [API of App Store Connect](https://developer.apple.com/documentation/appstoreconnectapi) and the key `setup`.
-2. Make the certificate, of the kind `DISTRIBUTION`, out of `request.csr`:
-
-   ```sh
-   umask 077
-   openssl req -new -newkey rsa:2048 -nodes -keyout key.pem -out request.csr -subj "/CN=Everyfin"
-   ```
-3. Put the answer (`distribution.cer`), its key and [the certificate between it and Apple's own](https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer) into one file:
+1. See what Apple has already. This changes nothing, and says when an agreement is missing:
 
    ```sh
-   openssl rand -hex 24 >password
-   for name in distribution AppleWWDRCAG3; do openssl x509 -inform der -in $name.cer -out $name.pem; done
-   openssl pkcs12 -export -inkey key.pem -in distribution.pem -certfile AppleWWDRCAG3.pem -passout file:password -out distribution.p12
+   tool/toolchain/make_apple_keys.py --look <folder>
    ```
-4. Make two profiles with this certificate, of the kinds `IOS_APP_STORE` and `TVOS_APP_STORE`, as `ios.mobileprovision` and `tvos.mobileprovision`.
-5. Put four more secrets into Infisical, and seven into the environment `release` on GitHub. `gh secret set <name> --env release <file` reads a value without showing it.
+2. Make the rest:
+
+   ```sh
+   tool/toolchain/make_apple_keys.py <folder>
+   ```
+
+   It registers `org.everyfin` for all systems of Apple and makes the certificate and a profile each for iOS and tvOS. When it stops halfway it says why, and goes on when it is run again with the same folder. It takes nothing away at Apple. So when there is a certificate already whose key is not in the folder, it stops. If that key is lost, the owner has to [revoke the certificate](https://developer.apple.com/account/resources/certificates/list) first. Apps in the shop [stay there](https://developer.apple.com/help/account/certificates/certificates-overview/).
+3. Put four more secrets into Infisical, and seven into the environment `release` on GitHub. `gh secret set <name> --env release <file` reads a value without showing it.
 
    | Secret | What goes in | On GitHub |
    | --- | --- | --- |
@@ -72,6 +71,7 @@ Once, and again every year, because the certificate and what comes with it end a
    | `APPLE_PROFILE_TVOS` | `tvos.mobileprovision` in base64 | yes |
    | `APPLE_UPLOAD_KEY`, `APPLE_UPLOAD_KEY_ID`, `APPLE_ISSUER_ID` | As above | yes |
    | `APPLE_SETUP_KEY`, `APPLE_SETUP_KEY_ID` | As above | **no** |
+4. Delete the folder. The key of the certificate was made in there, and is now only in Infisical and on GitHub.
 
 ## Sending a build
 
