@@ -194,9 +194,12 @@ if __name__ == "__main__":
         older = {"version": "0.1.0.0", "folder": folder / "older", "web": WEB}
         newer = {"version": "0.1.0.1", "folder": folder / "newer", "web": web}
         build(older["web"], "0.1.0", older["folder"])
-        build(older["web"], "0.1.0", folder / "again")
+        # Whatever else lies where the package lands stays there, also the web app that goes into it.
+        shutil.copytree(older["web"], folder / "again/web")
+        build(folder / "again/web", "0.1.0", folder / "again")
         first, second = [hashlib.sha256((built / "everyfin-0.1.0-jellyfin.zip").read_bytes()).hexdigest() for built in (older["folder"], folder / "again")]
         expect("the package, built a second time", second, first)
+        expect("what lies beside the package", sorted(path.name for path in (folder / "again").iterdir()), ["everyfin-0.1.0-jellyfin.zip", "everyfin.png", "manifest.json", "web"])
         build(newer["web"], "0.1.0.1", newer["folder"])
         for server in sys.argv[1:] or SERVERS:
             try_with(server, folder / server, older, newer)
